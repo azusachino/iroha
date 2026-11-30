@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EmptyNote from "../../components/EmptyNote.svelte";
   import { disambiguateLabels } from "../../domain/report";
 
   export type ReportFact = {
@@ -9,20 +10,41 @@
 
   let { facts }: { facts: ReportFact[] } = $props();
 
+  function isEmptyFact(fact: ReportFact): boolean {
+    const normalized = fact.value.trim().toLowerCase();
+    return (
+      normalized === "" ||
+      normalized === "0" ||
+      normalized === "—" ||
+      normalized.startsWith("unavailable") ||
+      normalized === "no records"
+    );
+  }
+
   // Report data controls the labels, so repeated labels (e.g. one metric
   // under two unit spellings) must not crash the each-block.
-  const keyedFacts = $derived(disambiguateLabels(facts));
+  const keyedFacts = $derived(
+    disambiguateLabels(facts.filter((fact) => !isEmptyFact(fact))),
+  );
+  const emptyFacts = $derived(facts.filter((fact) => isEmptyFact(fact)));
 </script>
 
-<dl class="report-facts">
-  {#each keyedFacts as fact (fact.key)}
-    <div>
-      <dt>{fact.label}</dt>
-      <dd>{fact.value}</dd>
-      {#if fact.detail}<small>{fact.detail}</small>{/if}
-    </div>
-  {/each}
-</dl>
+{#if keyedFacts.length}
+  <dl class="report-facts">
+    {#each keyedFacts as fact (fact.key)}
+      <div>
+        <dt>{fact.label}</dt>
+        <dd>{fact.value}</dd>
+        {#if fact.detail}<small>{fact.detail}</small>{/if}
+      </div>
+    {/each}
+  </dl>
+{/if}
+{#if emptyFacts.length}
+  <EmptyNote
+    text={`Unavailable or empty: ${emptyFacts.map((fact) => fact.label).join(", ")}`}
+  />
+{/if}
 
 <style>
   .report-facts {

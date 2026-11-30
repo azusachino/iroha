@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { MediaDetailThemeProps } from "../../domain/media";
+  import EmptyNote from "../../components/EmptyNote.svelte";
+  import PanelFrame from "../../components/PanelFrame.svelte";
   import BarChart from "../components/BarChart.svelte";
   import MediaUpdateList from "../components/MediaUpdateList.svelte";
   import { mediaEventLabel } from "../../domain/media";
@@ -7,6 +9,14 @@
   let { detail, progress, hasKnownTotal, theme }: MediaDetailThemeProps = $props();
   const progressEvents = $derived(
     detail.events.filter((event) => event.progress_percent != null),
+  );
+  const provenanceRows = $derived(
+    [
+      { label: "People", value: String(detail.creators.length) },
+      { label: "Relations", value: String(detail.relations.length) },
+      { label: "Events", value: String(detail.events.length) },
+      { label: "Provider updates", value: String(detail.updates.length) },
+    ].filter((row) => row.value !== "0"),
   );
 </script>
 
@@ -36,18 +46,14 @@
       alt=""
       referrerpolicy="no-referrer"
     />{/if}
-  <section class="chart-panel">
-    <header>
-      <div>
-        <p class="kicker">Continuity</p>
-        <h2>Progress through the record</h2>
-      </div>
+  <PanelFrame title="Progress through the record">
+    {#snippet meta()}
       {#if hasKnownTotal}
-        <strong>{Math.round(progress)}%</strong>
+        <strong class="progress-pct">{Math.round(progress)}%</strong>
       {:else}
-        <span class="muted">Total not reported</span>
+        <span>Total not reported</span>
       {/if}
-    </header>
+    {/snippet}
     {#if hasKnownTotal}
       <div class="progress">
         <span style={`width:${Math.min(Math.max(progress, 0), 100)}%`}></span>
@@ -59,14 +65,9 @@
         : ""}
       {detail.progress?.unit || ""}
     </p>
-  </section>
-  {#if progressEvents.length}<section class="chart-panel">
-      <header>
-        <div>
-          <p class="kicker">Comparison over events</p>
-          <h2>Progress history</h2>
-        </div>
-      </header>
+  </PanelFrame>
+  {#if progressEvents.length}
+    <PanelFrame title="Progress history">
       <BarChart
         categories={progressEvents.map(
           (event, index) =>
@@ -81,13 +82,13 @@
         primaryType="line"
         height={260}
       />
-    </section>{/if}
+    </PanelFrame>
+  {/if}
   <div class="record-grid">
-    <section>
-      <header>
-        <p class="kicker">Event log</p>
-        <h2>{detail.events.length} exact events</h2>
-      </header>
+    <PanelFrame title="Event log">
+      {#snippet meta()}
+        <span>{detail.events.length} exact events</span>
+      {/snippet}
       {#if detail.events.length}<ol>
           {#each detail.events.slice(0, 20) as event (event.id)}<li>
               <time>{event.event_at?.slice(0, 10) || "Undated"}</time><span
@@ -96,43 +97,33 @@
                   >{Math.round(event.progress_percent)}%</strong
                 >{/if}
             </li>{/each}
-        </ol>{:else}<p class="muted">No exact events recorded.</p>{/if}
-    </section>
+        </ol>{:else}<EmptyNote text="No exact events recorded." />{/if}
+    </PanelFrame>
     {#if detail.updates.length}
-      <section>
-        <header>
-          <p class="kicker">Provider record</p>
-          <h2>{detail.updates.length} dated updates</h2>
-        </header>
+      <PanelFrame title="Provider record">
+        {#snippet meta()}
+          <span>{detail.updates.length} dated updates</span>
+        {/snippet}
         <MediaUpdateList updates={detail.updates} />
-      </section>
+      </PanelFrame>
     {/if}
-    <aside>
-      <p class="kicker">Provenance</p>
-      <h2>Held in context</h2>
+    <PanelFrame title="Held in context">
+      {#snippet meta()}
+        <span>Provenance</span>
+      {/snippet}
       <dl>
-        <div>
-          <dt>People</dt>
-          <dd>{detail.creators.length}</dd>
-        </div>
-        <div>
-          <dt>Relations</dt>
-          <dd>{detail.relations.length}</dd>
-        </div>
-        <div>
-          <dt>Events</dt>
-          <dd>{detail.events.length}</dd>
-        </div>
-        <div>
-          <dt>Provider updates</dt>
-          <dd>{detail.updates.length}</dd>
-        </div>
+        {#each provenanceRows as row (row.label)}
+          <div>
+            <dt>{row.label}</dt>
+            <dd>{row.value}</dd>
+          </div>
+        {/each}
         <div>
           <dt>Work kind</dt>
           <dd>{detail.work.work_kind}</dd>
         </div>
       </dl>
-    </aside>
+    </PanelFrame>
   </div>
 </article>
 
@@ -140,10 +131,9 @@
   .grapher-media-detail {
     display: grid;
     gap: 1rem;
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
   }
   h1,
-  h2,
   p {
     margin: 0;
   }
@@ -153,10 +143,6 @@
     font-size: clamp(1.8rem, 3.2vw, 3.2rem);
     letter-spacing: -0.05em;
     line-height: 0.95;
-  }
-  h2 {
-    font-family: var(--font-sans);
-    font-size: 1.15rem;
   }
   .kicker {
     margin-bottom: 0.45rem;
@@ -201,30 +187,11 @@
     object-fit: cover;
     border: 1px solid var(--border);
   }
-  .chart-panel,
-  .record-grid > section,
-  .record-grid > aside {
-    border: 1px solid var(--border);
-    background: var(--surface);
-    padding: 1rem;
-  }
-  .chart-panel {
-    border-top: 4px solid var(--accent);
-  }
-  .chart-panel header {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    align-items: end;
-    margin-bottom: 0.7rem;
-  }
-  .chart-panel header > div {
-    min-width: 0;
-  }
-  .chart-panel header > strong {
+  .progress-pct {
     color: var(--accent);
-    font-family: var(--font-sans);
-    font-size: 2rem;
+    font-family: var(--font-mono);
+    font-size: 1.25rem;
+    font-variant-numeric: tabular-nums;
   }
   .progress {
     height: 0.75rem;
@@ -280,10 +247,6 @@
     }
     .record-grid {
       grid-template-columns: minmax(0, 1fr);
-    }
-    .chart-panel header {
-      flex-wrap: wrap;
-      align-items: flex-start;
     }
     li {
       grid-template-columns: 5.5rem minmax(0, 1fr) auto;

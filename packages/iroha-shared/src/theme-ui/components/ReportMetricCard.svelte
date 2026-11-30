@@ -22,12 +22,11 @@
   class="report-metric-card"
   aria-label={title}
 >
-  <header>
-    <div>
-      <p>{label}</p>
-      <h3>{title}</h3>
+  <header class="panel-frame-header">
+    <h3 class="panel-frame-title">{title}</h3>
+    <div class="panel-frame-meta">
+      <span>{label}{summary ? ` · ${summary}` : ""}</span>
     </div>
-    {#if summary}<span>{summary}</span>{/if}
   </header>
   <div class="metric-body">
     {@render children()}
@@ -38,64 +37,44 @@
   .report-metric-card {
     display: grid;
     min-width: 0;
-    gap: 0.85rem;
+    gap: var(--space-3);
     border: 1px solid var(--border);
-    padding: 1rem;
-    background: var(--surface);
+    border-radius: var(--radius);
+    padding: var(--pad-card);
+    background: var(--tile-surface, var(--surface));
+    box-shadow: var(--tile-shadow), var(--tile-rim);
   }
 
   .report-metric-card.feature {
     border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
-    box-shadow: var(--tile-shadow);
   }
 
   .report-metric-card.quiet {
     background: color-mix(in srgb, var(--surface) 88%, var(--surface-2));
   }
 
-  header {
+  .panel-frame-header {
     display: flex;
-    align-items: start;
+    flex-wrap: wrap;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 1rem;
+    gap: var(--space-2) var(--space-3);
   }
 
-  p,
-  h3 {
+  .panel-frame-title {
     margin: 0;
+    font-size: var(--type-title-small);
+    font-weight: 700;
+    line-height: 1.25;
   }
 
-  header p {
-    color: var(--accent);
-    font-size: 0.66rem;
-    font-weight: 750;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-  }
-
-  h3 {
-    margin-top: 0.2rem;
-    font-size: 1.05rem;
-    letter-spacing: -0.03em;
-  }
-
-  header > span {
+  .panel-frame-meta {
+    margin-left: auto;
     color: var(--text-muted);
-    font-size: 0.72rem;
-    text-align: right;
+    font-size: var(--type-caption);
   }
 
   .metric-body {
     min-width: 0;
-  }
-
-  @media (max-width: 640px) {
-    header {
-      display: grid;
-    }
-
-    header > span {
-      text-align: left;
-    }
   }
 </style>

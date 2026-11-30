@@ -1,6 +1,11 @@
 <script lang="ts">
   import type { MediaThemeProps } from "../../domain/media";
   import { RefreshCw } from "@lucide/svelte";
+  import EmptyNote from "../../components/EmptyNote.svelte";
+  import FocalBand, {
+    type FocalSecondaryItem,
+  } from "../../components/FocalBand.svelte";
+  import PanelFrame from "../../components/PanelFrame.svelte";
   import MediaBarChart from "../components/MediaBarChart.svelte";
   import MediaAssetCard from "../components/MediaAssetCard.svelte";
   import RetryNotice from "../components/RetryNotice.svelte";
@@ -58,6 +63,56 @@
     { value: "book", label: "Books" },
     { value: "game", label: "Games" },
   ];
+
+  const secondaryItems = $derived.by<FocalSecondaryItem[]>(() => {
+    const list: FocalSecondaryItem[] = [];
+    if (aggregatesReady && currentCompletedCount != null && currentCompletedCount > 0) {
+      list.push({
+        label: "Completed",
+        value: String(currentCompletedCount),
+      });
+    }
+    if (activeCount != null && activeCount > 0) {
+      list.push({
+        label: "In progress",
+        value: String(activeCount),
+        detail: activeScope ? `Observed facet: ${activeScope}` : undefined,
+      });
+    }
+    if (aggregatesReady && aggregates && scores.length > 0) {
+      list.push({
+        label: "Average score",
+        value: aggregates.totals.average_rating.toFixed(1),
+      });
+    }
+    if (aggregatesReady && aggregates && aggregates.totals.this_year_completed > 0) {
+      list.push({
+        label: "This year",
+        value: String(aggregates.totals.this_year_completed),
+      });
+    }
+    return list.slice(0, 3);
+  });
+
+  const emptyStatusesNote = $derived.by(() => {
+    if (!aggregatesReady) {
+      return "Status counts unavailable until library totals load.";
+    }
+    const missing: string[] = [];
+    if (currentCompletedCount == null || currentCompletedCount === 0) {
+      missing.push("no completions");
+    }
+    if (!aggregates || aggregates.totals.this_year_completed === 0) {
+      missing.push("none completed this year");
+    }
+    if (activeCount === 0) {
+      missing.push("none in progress");
+    }
+    if (!scores.length) {
+      missing.push("no ratings recorded");
+    }
+    return missing.length ? `Empty statuses: ${missing.join(" · ")}` : undefined;
+  });
 </script>
 
 <section class="grapher-media" aria-labelledby="grapher-media-title">
@@ -129,82 +184,57 @@
           ? "Updating library totals…"
           : "Loading library totals…"}
       </p>{/if}
-    {#if aggregatesScope}<p>Observed totals: {aggregatesScope}</p>{/if}
-    <p class="muted">
-      <strong class="media-count"
-        ><span>{aggregates?.totals.item_count ?? "—"}</span> titles</strong
-      >
-    </p>
+    {#if aggregatesScope}<p class="scope-statement">Observed totals: {aggregatesScope}</p>{/if}
+    <FocalBand
+      heading="Library summary"
+      secondary={secondaryItems}
+      empty={emptyStatusesNote}
+    >
+      {#snippet primary()}
+        <div class="focal-primary-label">Library titles</div>
+        <div class="focal-primary-metric">
+          <span class="focal-primary-value media-count"
+            >{aggregates?.totals.item_count ?? "—"}</span
+          >
+          <span class="focal-primary-unit">titles</span>
+        </div>
+        <p class="focal-primary-detail">
+          {aggregatesReady
+            ? completedYear
+              ? `Scoped to ${completedYear}`
+              : "All observed periods"
+            : "Library totals unavailable"}
+        </p>
+      {/snippet}
+    </FocalBand>
   </section>
   <div class="chart-grid" aria-label="Library charts">
-    <article class="chart-panel">
-      <header>
-        <p class="kicker">Time</p>
-        <h2>Completions by year</h2>
-      </header>
+    <PanelFrame title="Completions by year">
       {#if completions.length}<MediaBarChart
           title="Completions by year"
           labels={completions.map((bucket) => bucket.year)}
           values={completions.map((bucket) => bucket.count)}
           color="--accent"
-        />{:else if aggregatesReady}<p class="empty">
-          No completion records.
-        </p>{:else}<p class="empty">Completion history unavailable.</p>{/if}
-    </article>
-    <article class="chart-panel">
-      <header>
-        <p class="kicker">Score</p>
-        <h2>Score distribution</h2>
-      </header>
+        />{:else if aggregatesReady}<EmptyNote text="No completion records." />{:else}<EmptyNote text="Completion history unavailable." />{/if}
+    </PanelFrame>
+    <PanelFrame title="Score distribution">
       {#if scores.length}<MediaBarChart
           title="Score distribution"
           labels={scores.map((bucket) => bucket.score)}
           values={scores.map((bucket) => bucket.count)}
           color="--accent-2"
-        />{:else if aggregatesReady}<p class="empty">
-          No ratings recorded.
-        </p>{:else}<p class="empty">Ratings unavailable.</p>{/if}
-    </article>
-    <article class="chart-panel kind-panel">
-      <header>
-        <p class="kicker">Composition</p>
-        <h2>By kind</h2>
-      </header>
-      {#if typeFamilies.length}<MediaBarChart
-          title="By kind"
-          labels={typeFamilies.map((item) => item.type)}
-          values={typeFamilies.map((item) => item.count)}
-          color="--mark-teal"
-          horizontal
-        />{:else if aggregatesReady}<p class="empty">
-          No kind breakdown.
-        </p>{:else}<p class="empty">Kind breakdown unavailable.</p>{/if}
-    </article>
-  </div>
-
-  <div class="stats" role="region" aria-label="Library summary">
-    <div>
-      <span>Completed</span><strong>{currentCompletedCount ?? "—"}</strong>
-    </div>
-    <div>
-      <span>This year</span><strong
-        >{aggregates?.totals.this_year_completed ?? "—"}</strong
-      >
-    </div>
-    <div>
-      <span>Average score</span><strong
-        >{aggregates && scores.length
-          ? aggregates.totals.average_rating.toFixed(1)
-          : "—"}</strong
-      >
-    </div>
-    <div>
-      <span>In progress</span><strong>{activeCount ?? "—"}</strong>
-      <small
-        >Counts across statuses · {activeScope
-          ? `Observed facet: ${activeScope}`
-          : "Facet unavailable"}</small
-      >
+        />{:else if aggregatesReady}<EmptyNote text="No ratings recorded." />{:else}<EmptyNote text="Ratings unavailable." />{/if}
+    </PanelFrame>
+    <div class="kind-panel">
+      <PanelFrame title="By kind">
+        {#if typeFamilies.length}<MediaBarChart
+            title="By kind"
+            labels={typeFamilies.map((item) => item.type)}
+            values={typeFamilies.map((item) => item.count)}
+            color="--mark-teal"
+            horizontal
+          />{:else if aggregatesReady}<EmptyNote text="No kind breakdown." />{:else}<EmptyNote text="Kind breakdown unavailable." />{/if}
+      </PanelFrame>
     </div>
   </div>
   <section
@@ -226,21 +256,16 @@
       </p>{/if}
     {#if recordsScope}<p>Observed records: {recordsScope}</p>{/if}
     <header>
-      <div>
-        <p class="kicker">Exact records</p>
-        <h2>{recordsReady ? items.length : "—"} visible titles</h2>
-      </div>
+      <h2>{recordsReady ? items.length : "—"} visible titles</h2>
       <span>Chart values stay above the rows.</span>
     </header>
     {#if items.length}<div class="record-grid">
         {#each items as item (item.id)}
           <MediaAssetCard {item} {theme} />
         {/each}
-      </div>{:else if recordsReady && !recordsLoading && !recordsError}<p
-        class="empty"
-      >
-        No titles match this selection.
-      </p>{/if}
+      </div>{:else if recordsReady && !recordsLoading && !recordsError}<EmptyNote
+        text="No titles match this selection."
+      />{/if}
     {#if loadMoreError}
       <RetryNotice
         message={`Could not load the next library page: ${loadMoreError}. Observed titles and cursor are retained.`}
@@ -289,12 +314,42 @@
     font-size: 1.1rem;
     letter-spacing: -0.04em;
   }
-  .kicker {
-    margin-bottom: 0.45rem;
-    color: var(--accent);
-    font-size: 0.64rem;
-    letter-spacing: 0.12em;
+  .scope-statement {
+    margin-bottom: var(--space-2);
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+  }
+  .focal-primary-label {
+    color: var(--text-muted);
+    font-size: var(--type-label);
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+  .focal-primary-metric {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+  }
+  .focal-primary-value {
+    color: var(--text);
+    font-size: var(--type-hero);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+  .focal-primary-unit {
+    color: var(--text-muted);
+    font-size: var(--type-title-small);
+    font-weight: 600;
+  }
+  .focal-primary-detail {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--type-label);
+    line-height: 1.4;
   }
   .domain-header {
     display: flex;
@@ -390,7 +445,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1rem;
   }
-  .chart-panel,
   .records {
     border: 1px solid var(--border);
     border-radius: var(--radius, 14px);
@@ -398,41 +452,13 @@
     box-shadow: var(--tile-shadow);
     padding: 1rem;
   }
-  .chart-panel {
-    border-top: 4px solid var(--accent);
-  }
-  .chart-panel header {
-    margin-bottom: 0.5rem;
-  }
   .kind-panel {
     grid-column: 1 / -1;
   }
-  .stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.65rem;
-  }
-  .stats div {
-    display: grid;
-    gap: 0.35rem;
-    min-width: 0;
-    padding: 0.8rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius, 14px);
-    background: var(--tile-surface, var(--surface));
-    box-shadow: var(--tile-shadow);
-  }
-  .stats span,
   .records header > span,
-  footer,
-  .empty {
+  footer {
     color: var(--text-muted);
     font-size: 0.68rem;
-  }
-  .stats strong {
-    font-family: var(--font-sans);
-    font-size: 1.35rem;
-    letter-spacing: -0.06em;
   }
   .records header {
     display: flex;
@@ -460,16 +486,6 @@
     }
     .kind-panel {
       grid-column: auto;
-    }
-    .stats {
-      grid-template-columns: 1fr;
-    }
-    .stats div {
-      border-right: 0;
-      border-bottom: 1px solid var(--border);
-    }
-    .stats div:last-child {
-      border-bottom: 0;
     }
   }
 </style>
