@@ -3,11 +3,11 @@
 The supported Podman Compose profile runs the stateful local dependencies:
 
 ```text
-PostgreSQL 18 + PostGIS 3.6  -> localhost:5432
+PostgreSQL 18 + PostGIS 3.7  -> localhost:5432
 
-The local database uses docker.io/postgis/postgis:18-3.6-alpine — the
-same image the k3s cluster runs for iroha-postgis, so local development and
-production share one PostGIS build (see ops/k8s/README.md).
+The local database uses docker.io/postgis/postgis:18-3.7-alpine — the
+newest stable PostGIS, shared across CI, local dev, and the cluster
+(see ops/k8s/README.md).
 Cache                       -> Postgres (`tb_cache_entries`)
 ```
 

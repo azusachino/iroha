@@ -320,9 +320,9 @@ No manual `uv` environment setup is needed. Run repo scripts through mise or Mak
 
 ## Postgres/PostGIS Runtime Shape
 
-The validated local image is `docker.io/postgis/postgis:18-3.6-alpine` — the
-same image the k3s cluster runs, so local and production share one PostGIS
-build (parity chosen over an independent pin; see `ops/k8s/README.md`).
+The validated local image is `docker.io/postgis/postgis:18-3.7-alpine` — the
+newest stable PostGIS, with one version across CI, local dev, and the cluster
+(parity chosen over an independent pin; see `ops/k8s/README.md`).
 
 Runtime requirements:
 
