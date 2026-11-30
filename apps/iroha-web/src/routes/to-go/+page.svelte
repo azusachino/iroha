@@ -86,22 +86,60 @@
     new Set(activeJobs.map((job) => job.kind)),
   );
 
-  const primaryMetric = $derived<FocalPrimaryMetric>({
-    label: "Open tasks",
-    value: tasksResource.ready ? String(openTasks.length) : "—",
-    unit: tasksResource.ready
-      ? openTasks.length === 1
-        ? "task"
-        : "tasks"
-      : undefined,
-    detail: tasksResource.ready
-      ? dueTodayCount > 0
-        ? `${dueTodayCount} due today`
-        : "Loaded inventory"
-      : tasksResource.error
-        ? "Inventory read failed"
-        : "Pending task read",
+  const primarySelection = $derived.by<{
+    key: "open" | "done" | "active_jobs" | "recent_jobs";
+    metric: FocalPrimaryMetric;
+  } | null>(() => {
+    if (tasksResource.ready && openTasks.length > 0) {
+      return {
+        key: "open",
+        metric: {
+          label: "Open tasks",
+          value: String(openTasks.length),
+          unit: openTasks.length === 1 ? "task" : "tasks",
+          detail: "Loaded inventory",
+        },
+      };
+    }
+    if (tasksResource.ready && completedTasks.length > 0) {
+      return {
+        key: "done",
+        metric: {
+          label: "Done today",
+          value: String(completedTasks.length),
+          unit: completedTasks.length === 1 ? "task" : "tasks",
+          detail: "from loaded inventory",
+        },
+      };
+    }
+    if (jobsResource.ready && activeJobs.length > 0) {
+      return {
+        key: "active_jobs",
+        metric: {
+          label: "Active syncs",
+          value: String(activeJobs.length),
+          unit: activeJobs.length === 1 ? "job" : "jobs",
+          detail: "running or queued",
+        },
+      };
+    }
+    if (jobsResource.ready && jobs.length > 0) {
+      return {
+        key: "recent_jobs",
+        metric: {
+          label: "Recent syncs",
+          value: String(jobs.length),
+          unit: jobs.length === 1 ? "job" : "jobs",
+          detail: `last ${JOB_READ_LIMIT} action jobs`,
+        },
+      };
+    }
+    return null;
   });
+
+  const primaryMetric = $derived<FocalPrimaryMetric | undefined>(
+    primarySelection?.metric,
+  );
 
   const secondaryItems = $derived.by<FocalSecondaryItem[]>(() => {
     const items: FocalSecondaryItem[] = [];
@@ -115,7 +153,11 @@
       });
     }
 
-    if (tasksResource.ready && completedTasks.length > 0) {
+    if (
+      primarySelection?.key !== "done" &&
+      tasksResource.ready &&
+      completedTasks.length > 0
+    ) {
       items.push({
         label: "Done today",
         value: String(completedTasks.length),
@@ -123,13 +165,21 @@
       });
     }
 
-    if (jobsResource.ready && activeJobs.length > 0) {
+    if (
+      primarySelection?.key !== "active_jobs" &&
+      jobsResource.ready &&
+      activeJobs.length > 0
+    ) {
       items.push({
         label: "Active syncs",
         value: String(activeJobs.length),
         detail: "running or queued",
       });
-    } else if (jobsResource.ready && jobs.length > 0) {
+    } else if (
+      primarySelection?.key !== "recent_jobs" &&
+      jobsResource.ready &&
+      jobs.length > 0
+    ) {
       items.push({
         label: "Recent syncs",
         value: String(jobs.length),
@@ -150,6 +200,9 @@
     }
     if (!tasksResource.ready && tasksResource.error) {
       return "Task inventory unavailable.";
+    }
+    if (!tasksResource.ready && !primarySelection) {
+      return "Loading task inventory…";
     }
     return undefined;
   });

@@ -194,7 +194,13 @@ for (const mode of ["light", "dark"] as const) {
     await expect(
       page.getByText("Observed: 2026-08", { exact: true }),
     ).toBeVisible();
-    await expect(page.locator(".focal-primary-value")).toHaveText("0");
+    await expect(page.locator(".focal-primary-value")).toHaveCount(0);
+    await expect(
+      page.getByText(
+        "No canonical records: Daily health, Expenses, Movement, Sleep, Media",
+        { exact: true },
+      ),
+    ).toBeVisible();
     await expect(
       page.getByRole("region", { name: "Observed monthly report" }),
     ).toContainText("No records");

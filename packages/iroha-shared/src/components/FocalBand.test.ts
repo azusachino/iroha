@@ -125,4 +125,20 @@ describe("FocalBand", () => {
       /<a[^>]*href="\/sleep"[^>]*aria-label="Explore sleep →"[^>]*>\s*Explore sleep →\s*<\/a>/,
     );
   });
+
+  it("renders only the heading and EmptyNote when primary is omitted", () => {
+    const { body } = render(FocalBand, {
+      props: {
+        heading: "Monthly summary",
+        secondary: [],
+        empty: "No canonical records: Daily health, Expenses",
+      },
+    });
+
+    expect(body).toContain("Monthly summary");
+    expect(body).toContain("No canonical records: Daily health, Expenses");
+    expect(body).toContain("empty-note");
+    expect(body).not.toContain("focal-grid");
+    expect(body).not.toContain("focal-primary-value");
+  });
 });

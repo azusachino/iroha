@@ -175,9 +175,9 @@
   );
 
   const primarySelection = $derived.by<{
-    key: "health" | "movement" | "sleep" | "expenses" | "media" | "none";
+    key: "health" | "movement" | "sleep" | "expenses" | "media";
     metric: FocalPrimaryMetric;
-  }>(() => {
+  } | null>(() => {
     if (health && health.observed_days > 0) {
       return {
         key: "health",
@@ -223,7 +223,9 @@
               )
             : String(expenses.expense_count),
           unit: primaryExpenseTotal ? undefined : "records",
-          detail: `${expenses.expense_count} records`,
+          detail: primaryExpenseTotal
+            ? `${expenses.expense_count} records`
+            : `No ${primaryCurrency} total`,
         },
       };
     }
@@ -238,36 +240,42 @@
         },
       };
     }
-    return {
-      key: "none",
-      metric: {
-        label: "Observed domains",
-        value: "0",
-        unit: "/ 5",
-        detail: "No canonical records in this month",
-      },
-    };
+    return null;
   });
 
-  const primaryMetric = $derived<FocalPrimaryMetric>(primarySelection.metric);
+  const primaryMetric = $derived<FocalPrimaryMetric | undefined>(
+    primarySelection?.metric,
+  );
 
   const secondaryItems = $derived.by<FocalSecondaryItem[]>(() => {
     const items: FocalSecondaryItem[] = [];
-    if (primarySelection.key !== "movement" && movement && movement.activity_count > 0) {
+    if (
+      primarySelection?.key !== "movement" &&
+      movement &&
+      movement.activity_count > 0
+    ) {
       items.push({
         label: "Movement",
         value: `${number(movement.distance_m / 1000)} km`,
         detail: `${movement.activity_count} sessions`,
       });
     }
-    if (primarySelection.key !== "sleep" && sleep && sleep.session_count > 0) {
+    if (
+      primarySelection?.key !== "sleep" &&
+      sleep &&
+      sleep.session_count > 0
+    ) {
       items.push({
         label: "Sleep",
         value: formatDuration(sleep.average_asleep_s),
         detail: `${Math.round(sleep.average_efficiency * 100)}% efficiency`,
       });
     }
-    if (primarySelection.key !== "expenses" && expenses && expenses.expense_count > 0) {
+    if (
+      primarySelection?.key !== "expenses" &&
+      expenses &&
+      expenses.expense_count > 0
+    ) {
       items.push({
         label: "Expenses",
         value: primaryExpenseTotal
@@ -277,10 +285,16 @@
               primaryExponent,
             )
           : `${expenses.expense_count} records`,
-        detail: `${expenses.expense_count} records`,
+        detail: primaryExpenseTotal
+          ? `${expenses.expense_count} records`
+          : `No ${primaryCurrency} total`,
       });
     }
-    if (primarySelection.key !== "media" && media && media.event_count > 0) {
+    if (
+      primarySelection?.key !== "media" &&
+      media &&
+      media.event_count > 0
+    ) {
       items.push({
         label: "Media",
         value: `${media.event_count} events`,
@@ -329,7 +343,6 @@
         <ReportMetricCard
           label="Daily health"
           title="Observation coverage"
-          summary={health ? health.observed_days + " observed days" : undefined}
           tone="feature"
         >
           <MetricPanel
@@ -361,7 +374,9 @@
         <ReportMetricCard
           label="Expenses"
           title="Category comparison"
-          summary={expenses ? expenses.expense_count + " records" : undefined}
+          summary={categoryTotals.length
+            ? `${categoryTotals.length} ${categoryTotals.length === 1 ? "category" : "categories"}`
+            : undefined}
           tone="feature"
         >
           <MetricPanel
@@ -401,7 +416,9 @@
         <ReportMetricCard
           label="Movement"
           title="Distance by sport"
-          summary={movement ? movement.activity_count + " sessions" : undefined}
+          summary={movement?.by_sport.length
+            ? `${movement.by_sport.length} ${movement.by_sport.length === 1 ? "sport" : "sports"}`
+            : undefined}
         >
           <MetricPanel
             metricId="movement.distance_m"
@@ -435,7 +452,9 @@
         <ReportMetricCard
           label="Sleep"
           title="Stage composition"
-          summary={sleep ? formatDuration(sleep.average_asleep_s) : undefined}
+          summary={sleep
+            ? `${sleep.session_count} ${sleep.session_count === 1 ? "session" : "sessions"}`
+            : undefined}
         >
           <MetricPanel
             metricId="sleep.stage_seconds"
@@ -465,7 +484,9 @@
         <ReportMetricCard
           label="Media"
           title="Events and completions"
-          summary={media ? media.event_count + " events" : undefined}
+          summary={media?.by_kind.length
+            ? `${media.by_kind.length} ${media.by_kind.length === 1 ? "kind" : "kinds"}`
+            : undefined}
         >
           <MetricPanel
             metricId="media.event_count"

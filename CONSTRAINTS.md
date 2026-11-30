@@ -80,4 +80,4 @@ Record an exception here only with a named owner, reason, and expiry. The floor 
 | E29 | test-deleted | scripts/check_web_coverage_test.py | replaced by tools/tests/check-web-coverage.test.ts, issue #238 cutover | haru | 2026-12-31 |
 | E30 | test-deleted | scripts/quality_floor_guard_test.py | replaced by tools/tests/quality-floor-guard.test.ts, issue #238 cutover | haru | 2026-12-31 |
 | E31 | test-deleted | scripts/web_bundle_report_test.py | replaced by tools/tests/web-bundle-report.test.ts, issue #238 cutover | haru | 2026-12-31 |
-| E32 | assertion-removed | apps/iroha-web/e2e/reports-states.spec.ts | Reports focal band replaced the heading-period assertion with a single scope statement (issue #236); the period is now asserted once, against the band's controls | haru | 2026-12-31 |
+| E32 | assertion-removed | apps/iroha-web/e2e/reports-states.spec.ts | Removed the monthly from→to date-range assertions on .generated and .grapher-heading .period (the single-month from→to range is no longer rendered on /reports; .scope-statement asserts the selected/observed month and .generated asserts the generation timestamp, issue #236) | haru | 2026-12-31 |
