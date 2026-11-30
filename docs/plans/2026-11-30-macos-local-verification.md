@@ -57,7 +57,7 @@ What is **not** verified on macOS and **must** pass on `harus-mini` before a rel
 
 ### 1. Web Loop (Available Today)
 
-- **Scope**: `apps/iroha-web`, `apps/iroha-public-site`, `packages/iroha-shared`
+- **Scope**: `apps/iroha-web`, `packages/iroha-shared`
 
 - **Done when**:
 
