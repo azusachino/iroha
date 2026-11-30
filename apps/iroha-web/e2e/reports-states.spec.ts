@@ -3,14 +3,14 @@ import { installReportsFixtures } from "./reports-fixtures";
 
 async function expectRetainedAugust(page: Page) {
   await expect(
-    page.getByText("Selected month: 2026-09", { exact: true }),
+    page.getByText("Selected: 2026-09 · Observed: 2026-08", { exact: true }),
   ).toBeVisible();
   expect(new URL(page.url()).searchParams.get("date")).toBe("2026-09");
   await expect(
-    page.getByText("Observed month: 2026-08", { exact: true }),
-  ).toBeVisible();
+    page.getByText("Observed: 2026-09", { exact: true }),
+  ).toHaveCount(0);
   await expect(
-    page.getByText("Monthly comparison / 2026-08", { exact: true }),
+    page.getByText("Monthly comparison", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", {
@@ -18,12 +18,8 @@ async function expectRetainedAugust(page: Page) {
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.locator(".generated")).toContainText(
-    "2026-08-01 → 2026-09-01",
-  );
-  await expect(page.locator(".grapher-heading .period")).toHaveText(
-    "2026-08-01 → 2026-09-01",
-  );
+  await expect(page.locator(".generated")).toContainText("Generated");
+  await expect(page.locator(".grapher-heading .period")).toHaveCount(0);
   await expect(page.locator(".report-comparison .period-range")).toHaveText(
     "2025-09 → 2026-08",
   );
@@ -43,7 +39,7 @@ for (const mode of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: mode });
     await page.goto("/reports?date=2026-08");
     await expect(
-      page.getByText("Monthly comparison / 2026-08", { exact: true }),
+      page.getByText("Observed: 2026-08", { exact: true }),
     ).toBeVisible();
     let release!: () => void;
     fixture.holds.set(
@@ -60,10 +56,12 @@ for (const mode of ["light", "dark"] as const) {
         page.getByRole("combobox", { name: "Filter by month" }),
       ).toHaveValue("9");
       await expect(
-        page.getByText("Monthly comparison / 2026-08", { exact: true }),
+        page.getByText("Selected: 2026-09 · Observed: 2026-08", {
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
-        page.getByText("Monthly comparison / 2026-09", { exact: true }),
+        page.getByText("Observed: 2026-09", { exact: true }),
       ).toHaveCount(0);
       await expectRetainedAugust(page);
     } finally {
@@ -78,7 +76,7 @@ for (const mode of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: mode });
     await page.goto("/reports?date=2026-08");
     await expect(
-      page.getByText("Monthly comparison / 2026-08", { exact: true }),
+      page.getByText("Observed: 2026-08", { exact: true }),
     ).toBeVisible();
     fixture.failures.add("2026-09");
     await page
@@ -86,10 +84,10 @@ for (const mode of ["light", "dark"] as const) {
       .selectOption("9");
     await expect(page.getByRole("alert").first()).toBeVisible();
     await expect(
-      page.getByText("Monthly comparison / 2026-08", { exact: true }),
+      page.getByText("Selected: 2026-09 · Observed: 2026-08", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText("Monthly comparison / 2026-09", { exact: true }),
+      page.getByText("Observed: 2026-09", { exact: true }),
     ).toHaveCount(0);
     await expectRetainedAugust(page);
     expect(fixture.unknown).toEqual([]);
@@ -137,7 +135,7 @@ for (const mode of ["light", "dark"] as const) {
     fixture.failures.delete("2026-08");
     await retry.press("Enter");
     await expect(
-      page.getByText("Observed month: 2026-08", { exact: true }),
+      page.getByText("Observed: 2026-08", { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("region", {
@@ -181,7 +179,7 @@ for (const mode of ["light", "dark"] as const) {
       release();
     }
     await expect(
-      page.getByText("Observed month: 2026-08", { exact: true }),
+      page.getByText("Observed: 2026-08", { exact: true }),
     ).toBeVisible();
     expect(fixture.unknown).toEqual([]);
   });
@@ -194,8 +192,9 @@ for (const mode of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: mode });
     await page.goto("/reports?date=2026-08");
     await expect(
-      page.getByText("Observed month: 2026-08", { exact: true }),
+      page.getByText("Observed: 2026-08", { exact: true }),
     ).toBeVisible();
+    await expect(page.locator(".focal-primary-value")).toHaveText("0");
     await expect(
       page.getByRole("region", { name: "Observed monthly report" }),
     ).toContainText("No records");
@@ -211,11 +210,13 @@ for (const mode of ["light", "dark"] as const) {
         .getByRole("combobox", { name: "Filter by month" })
         .selectOption("9");
       await expect(
-        page.getByText("Observed month: 2026-08", { exact: true }),
+        page.getByText("Selected: 2026-09 · Observed: 2026-08", {
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
-        page.getByText("Selected month: 2026-09", { exact: true }),
-      ).toBeVisible();
+        page.getByText("Observed: 2026-09", { exact: true }),
+      ).toHaveCount(0);
       await expect(
         page.getByText("Generating the monthly report…", { exact: true }),
       ).toHaveCount(0);
@@ -235,8 +236,9 @@ for (const mode of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: mode });
     await page.goto("/reports?date=2026-08");
     await expect(
-      page.getByText("Observed month: 2026-08", { exact: true }),
+      page.getByText("Observed: 2026-08", { exact: true }),
     ).toBeVisible();
+    await expect(page.locator(".focal-primary-value")).toHaveText("8");
     fixture.failures.add("2026-09");
     await page
       .getByRole("combobox", { name: "Filter by month" })
@@ -245,11 +247,11 @@ for (const mode of ["light", "dark"] as const) {
       page.getByRole("button", { name: "Retry monthly report", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText("Selected month: 2026-09", { exact: true }),
+      page.getByText("Selected: 2026-09 · Observed: 2026-08", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText("Observed month: 2026-08", { exact: true }),
-    ).toBeVisible();
+      page.getByText("Observed: 2026-09", { exact: true }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole("region", { name: "Observed monthly report" }),
     ).toContainText("8 km");
@@ -258,8 +260,9 @@ for (const mode of ["light", "dark"] as const) {
       .getByRole("button", { name: "Retry monthly report", exact: true })
       .press("Enter");
     await expect(
-      page.getByText("Observed month: 2026-09", { exact: true }),
+      page.getByText("Observed: 2026-09", { exact: true }),
     ).toBeVisible();
+    await expect(page.locator(".focal-primary-value")).toHaveText("9");
     await expect(
       page.getByRole("region", { name: "Observed monthly report" }),
     ).toContainText("9 km");
@@ -285,7 +288,7 @@ for (const mode of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: mode });
     await page.goto("/reports?date=2026-08");
     await expect(
-      page.getByText("Observed month: 2026-08", { exact: true }),
+      page.getByText("Observed: 2026-08", { exact: true }),
     ).toBeVisible();
     let release!: () => void;
     fixture.holds.set(
@@ -316,10 +319,10 @@ for (const mode of ["light", "dark"] as const) {
       await old;
       await page.evaluate(() => new Promise(requestAnimationFrame));
       await expect(
-        page.getByText("Observed month: 2026-09", { exact: true }),
+        page.getByText("Observed: 2026-09", { exact: true }),
       ).toHaveCount(0);
       await expect(
-        page.getByText("Monthly comparison / 2026-08", { exact: true }),
+        page.getByText("Observed: 2026-08", { exact: true }),
       ).toBeVisible();
     } finally {
       release();
@@ -335,11 +338,9 @@ for (const mode of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: mode });
     await page.goto("/reports?date=2026-08");
     await expect(
-      page.getByText("Observed month: 2026-08", { exact: true }),
+      page.getByText("Observed: 2026-08", { exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByText("Selected month: 2026-08", { exact: true }),
-    ).toBeVisible();
+    await expect(page.locator(".scope-statement")).toHaveCount(1);
     await expect(
       page.getByRole("combobox", { name: "Filter by year" }),
     ).toHaveValue("2026");
@@ -350,7 +351,7 @@ for (const mode of ["light", "dark"] as const) {
       .getByRole("combobox", { name: "Filter by month" })
       .selectOption("9");
     await expect(
-      page.getByText("Observed month: 2026-09", { exact: true }),
+      page.getByText("Observed: 2026-09", { exact: true }),
     ).toBeVisible();
     fixture.boundsFailure = false;
     await page
@@ -393,7 +394,7 @@ for (const mode of ["light", "dark"] as const) {
       .getByRole("button", { name: "Retry monthly report", exact: true })
       .press("Enter");
     await expect(
-      page.getByText("Observed month: 2026-08", { exact: true }),
+      page.getByText("Observed: 2026-08", { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", {
@@ -433,7 +434,7 @@ for (const mode of ["light", "dark"] as const) {
       await year.focus();
       release();
       await expect(
-        page.getByText("Observed month: 2026-08", { exact: true }),
+        page.getByText("Observed: 2026-08", { exact: true }),
       ).toBeVisible();
       await expect(year).toBeFocused();
     } finally {
@@ -449,7 +450,7 @@ for (const mode of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: mode });
     await page.goto("/reports?date=2026-08");
     await expect(
-      page.getByText("Observed month: 2026-08", { exact: true }),
+      page.getByText("Observed: 2026-08", { exact: true }),
     ).toBeVisible();
     let release!: () => void;
     fixture.holds.set(
@@ -483,11 +484,9 @@ for (const mode of ["light", "dark"] as const) {
       await page.evaluate(() => new Promise(requestAnimationFrame));
       await expect(page.getByRole("alert")).toHaveCount(0);
       await expect(
-        page.getByText("Selected month: 2026-08", { exact: true }),
+        page.getByText("Observed: 2026-08", { exact: true }),
       ).toBeVisible();
-      await expect(
-        page.getByText("Monthly comparison / 2026-08", { exact: true }),
-      ).toBeVisible();
+      await expect(page.locator(".scope-statement")).toHaveCount(1);
     } finally {
       release();
     }
@@ -503,11 +502,9 @@ for (const mode of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: mode });
       await page.goto(`/reports?${scope}&keep=synthetic`);
       await expect(
-        page.getByText("Selected month: 2026-08", { exact: true }),
+        page.getByText("Observed: 2026-08", { exact: true }),
       ).toBeVisible();
-      await expect(
-        page.getByText("Observed month: 2026-08", { exact: true }),
-      ).toBeVisible();
+      await expect(page.locator(".scope-statement")).toHaveCount(1);
       expect(new URL(page.url()).searchParams.get("date")).toBe("2026-08");
       expect(new URL(page.url()).searchParams.has("scope")).toBe(false);
       expect(new URL(page.url()).searchParams.get("keep")).toBe("synthetic");
@@ -564,7 +561,7 @@ for (const mode of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: mode });
     await page.goto("/reports?date=2025-01");
     await expect(
-      page.getByText("Observed month: 2025-01", { exact: true }),
+      page.getByText("Observed: 2025-01", { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("combobox", { name: "Filter by month" }),
@@ -574,11 +571,9 @@ for (const mode of ["light", "dark"] as const) {
       .getByRole("button", { name: "Retry report date range", exact: true })
       .press("Enter");
     await expect(
-      page.getByText("Selected month: 2025-08", { exact: true }),
+      page.getByText("Observed: 2025-08", { exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByText("Observed month: 2025-08", { exact: true }),
-    ).toBeVisible();
+    await expect(page.locator(".scope-statement")).toHaveCount(1);
     expect(new URL(page.url()).searchParams.get("date")).toBe("2025-08");
     const reports = fixture.requests.filter((value) =>
       value.startsWith("/api/v1/reports/monthly-series"),

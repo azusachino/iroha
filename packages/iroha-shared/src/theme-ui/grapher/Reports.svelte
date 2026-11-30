@@ -174,34 +174,100 @@
       null,
   );
 
-  const primaryMetric = $derived<FocalPrimaryMetric>({
-    label: "Observation coverage",
-    value: health && health.observed_days > 0 ? String(health.observed_days) : "—",
-    unit:
-      health && health.observed_days > 0 ? `/ ${periodDays} days` : undefined,
-    detail:
-      health && health.observed_days > 0
-        ? `${health.metric_averages.length} health metrics averaged in ${month}`
-        : `No canonical daily-health observations in ${month}`,
+  const primarySelection = $derived.by<{
+    key: "health" | "movement" | "sleep" | "expenses" | "media" | "none";
+    metric: FocalPrimaryMetric;
+  }>(() => {
+    if (health && health.observed_days > 0) {
+      return {
+        key: "health",
+        metric: {
+          label: "Observation coverage",
+          value: String(health.observed_days),
+          unit: `/ ${periodDays} days`,
+          detail: `${health.metric_averages.length} health metrics averaged`,
+        },
+      };
+    }
+    if (movement && movement.activity_count > 0) {
+      return {
+        key: "movement",
+        metric: {
+          label: "Movement",
+          value: number(movement.distance_m / 1000),
+          unit: "km",
+          detail: `${movement.activity_count} sessions`,
+        },
+      };
+    }
+    if (sleep && sleep.session_count > 0) {
+      return {
+        key: "sleep",
+        metric: {
+          label: "Sleep",
+          value: formatDuration(sleep.average_asleep_s),
+          detail: `${Math.round(sleep.average_efficiency * 100)}% efficiency`,
+        },
+      };
+    }
+    if (expenses && expenses.expense_count > 0) {
+      return {
+        key: "expenses",
+        metric: {
+          label: "Expenses",
+          value: primaryExpenseTotal
+            ? formatMoney(
+                primaryExpenseTotal.amount_minor,
+                primaryCurrency,
+                primaryExponent,
+              )
+            : String(expenses.expense_count),
+          unit: primaryExpenseTotal ? undefined : "records",
+          detail: `${expenses.expense_count} records`,
+        },
+      };
+    }
+    if (media && media.event_count > 0) {
+      return {
+        key: "media",
+        metric: {
+          label: "Media",
+          value: String(media.event_count),
+          unit: "events",
+          detail: `${media.completed_count} completed`,
+        },
+      };
+    }
+    return {
+      key: "none",
+      metric: {
+        label: "Observed domains",
+        value: "0",
+        unit: "/ 5",
+        detail: "No canonical records in this month",
+      },
+    };
   });
+
+  const primaryMetric = $derived<FocalPrimaryMetric>(primarySelection.metric);
 
   const secondaryItems = $derived.by<FocalSecondaryItem[]>(() => {
     const items: FocalSecondaryItem[] = [];
-    if (movement && movement.activity_count > 0) {
+    if (primarySelection.key !== "movement" && movement && movement.activity_count > 0) {
       items.push({
         label: "Movement",
         value: `${number(movement.distance_m / 1000)} km`,
         detail: `${movement.activity_count} sessions`,
       });
     }
-    if (sleep && sleep.session_count > 0) {
+    if (primarySelection.key !== "sleep" && sleep && sleep.session_count > 0) {
       items.push({
         label: "Sleep",
         value: formatDuration(sleep.average_asleep_s),
         detail: `${Math.round(sleep.average_efficiency * 100)}% efficiency`,
       });
     }
-    if (expenses && expenses.expense_count > 0) {
+    if (primarySelection.key !== "expenses" && expenses && expenses.expense_count > 0) {
       items.push({
         label: "Expenses",
         value: primaryExpenseTotal
@@ -214,7 +280,7 @@
         detail: `${expenses.expense_count} records`,
       });
     }
-    if (media && media.event_count > 0) {
+    if (primarySelection.key !== "media" && media && media.event_count > 0) {
       items.push({
         label: "Media",
         value: `${media.event_count} events`,
@@ -238,13 +304,12 @@
 <section class="grapher-reports" aria-labelledby="grapher-reports-title">
   <header class="grapher-heading">
     <div>
-      <p class="kicker">Monthly comparison / {month}</p>
+      <p class="kicker">Monthly comparison</p>
       <h2 id="grapher-reports-title">Compare the canonical signals.</h2>
       <p>
         Every chart exposes its unit, coverage, table parity, and source method.
       </p>
     </div>
-    <span class="period">{report.period.from} → {report.period.to}</span>
   </header>
 
   <FocalBand
@@ -499,11 +564,6 @@
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-  }
-
-  .period {
-    color: var(--text-muted);
-    font-size: 0.72rem;
   }
 
   .grapher-primary,
