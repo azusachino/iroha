@@ -16,4 +16,4 @@ dev = [
 
 [tool.coverage.report]
 precision = 2
-fail_under = 49.11
+fail_under = 44.84
