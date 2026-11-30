@@ -17,6 +17,9 @@ for (const mode of ["light", "dark"] as const) {
     await expect(region).toHaveAttribute("tabindex", "0");
     await region.focus();
     await expect(region).toBeFocused();
+    expect(
+      await region.evaluate((node) => node.scrollWidth > node.clientWidth),
+    ).toBe(true);
     const before = await region.evaluate((node) => node.scrollLeft);
     await page.keyboard.press("ArrowRight");
     await expect
@@ -59,6 +62,9 @@ for (const mode of ["light", "dark"] as const) {
         .toBeGreaterThan(before);
       await expect(page).toHaveURL(/date=2026-08/);
       await page.keyboard.press("End");
+      expect(await region.evaluate((node) => node.scrollLeft)).toBeGreaterThan(
+        before,
+      );
       const table = region.getByRole("table");
       await expect(table).toBeVisible();
       await expect(table.locator("thead th")).toHaveCount(columnCount);

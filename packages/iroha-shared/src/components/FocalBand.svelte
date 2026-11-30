@@ -26,7 +26,7 @@
   }: {
     heading?: string;
     controls?: Snippet;
-    primary: Snippet | FocalPrimaryMetric;
+    primary?: Snippet | FocalPrimaryMetric;
     secondary: FocalSecondaryItem[] | Snippet;
     empty?: string | Snippet;
   } = $props();
@@ -37,7 +37,7 @@
       ? undefined
       : typeof primary === "function"
         ? undefined
-        : primary.label,
+        : primary?.label,
   );
 </script>
 
@@ -56,53 +56,55 @@
       {/if}
     </div>
   {/if}
-  <div class="focal-grid">
-    <div class="focal-primary">
-      {#if typeof primary === "function"}
-        {@render primary()}
-      {:else}
-        <div class="focal-primary-label">{primary.label}</div>
-        <div class="focal-primary-metric">
-          <span class="focal-primary-value">{primary.value}</span>
-          {#if primary.unit}
-            <span class="focal-primary-unit">{primary.unit}</span>
+  {#if primary}
+    <div class="focal-grid">
+      <div class="focal-primary">
+        {#if typeof primary === "function"}
+          {@render primary()}
+        {:else}
+          <div class="focal-primary-label">{primary.label}</div>
+          <div class="focal-primary-metric">
+            <span class="focal-primary-value">{primary.value}</span>
+            {#if primary.unit}
+              <span class="focal-primary-unit">{primary.unit}</span>
+            {/if}
+          </div>
+          {#if primary.detail}
+            <p class="focal-primary-detail">{primary.detail}</p>
           {/if}
-        </div>
-        {#if primary.detail}
-          <p class="focal-primary-detail">{primary.detail}</p>
         {/if}
-      {/if}
-    </div>
+      </div>
 
-    <div class="focal-secondary">
-      {#if typeof secondary === "function"}
-        {@render secondary()}
-      {:else}
-        <dl class="focal-secondary-list">
-          {#each secondary as item}
-            <div class="focal-secondary-item">
-              <dt>{item.label}</dt>
-              <dd>
-                <span>{item.value}</span>
-                {#if item.detail}
-                  <span class="focal-secondary-detail">{item.detail}</span>
-                {/if}
-                {#if item.href}
-                  <a
-                    class="focal-secondary-link"
-                    href={item.href}
-                    aria-label={item.linkLabel ?? item.label}
-                  >
-                    {item.linkLabel ?? item.label}
-                  </a>
-                {/if}
-              </dd>
-            </div>
-          {/each}
-        </dl>
-      {/if}
+      <div class="focal-secondary">
+        {#if typeof secondary === "function"}
+          {@render secondary()}
+        {:else}
+          <dl class="focal-secondary-list">
+            {#each secondary as item}
+              <div class="focal-secondary-item">
+                <dt>{item.label}</dt>
+                <dd>
+                  <span>{item.value}</span>
+                  {#if item.detail}
+                    <span class="focal-secondary-detail">{item.detail}</span>
+                  {/if}
+                  {#if item.href}
+                    <a
+                      class="focal-secondary-link"
+                      href={item.href}
+                      aria-label={item.linkLabel ?? item.label}
+                    >
+                      {item.linkLabel ?? item.label}
+                    </a>
+                  {/if}
+                </dd>
+              </div>
+            {/each}
+          </dl>
+        {/if}
+      </div>
     </div>
-  </div>
+  {/if}
 
   {#if empty}
     <div class="focal-empty">

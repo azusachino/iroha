@@ -85,7 +85,10 @@ for (const mode of ["light", "dark"] as const) {
         page
           .getByRole("region", { name: "Library summary" })
           .getByText("—", { exact: true }),
-      ).toHaveCount(4);
+      ).toHaveCount(1);
+      await expect(
+        page.getByRole("region", { name: "Library summary" }),
+      ).toContainText("Status counts unavailable until library totals load.");
       await expect(
         page.getByText("No titles match this selection.", { exact: true }),
       ).toHaveCount(0);
@@ -334,16 +337,14 @@ for (const mode of ["light", "dark"] as const) {
     ).toBeVisible();
     await expect(
       page
-        .locator(".stats > div")
+        .locator(".focal-secondary-item")
         .filter({ has: page.getByText("In progress", { exact: true }) }),
     ).toContainText("1");
     await expect(
       page
-        .locator(".stats > div")
+        .locator(".focal-secondary-item")
         .filter({ has: page.getByText("In progress", { exact: true }) }),
-    ).toContainText(
-      "Counts across statuses · Observed facet: All kinds · All statuses · 2025",
-    );
+    ).toContainText("Observed facet: All kinds · All statuses · 2025");
     expect(fixture.requests).toContain(
       "/api/v1/media?status=completed&completed_year=2025&limit=100",
     );
@@ -376,7 +377,7 @@ for (const mode of ["light", "dark"] as const) {
     await page.goto("/library");
     await expect(
       page
-        .locator(".stats > div")
+        .locator(".focal-secondary-item")
         .filter({ has: page.getByText("Average score", { exact: true }) }),
     ).toContainText("0.0");
     await expect(
@@ -548,11 +549,8 @@ for (const mode of ["light", "dark"] as const) {
     await page.goto("/library");
     await expect(page.locator(".media-count")).toContainText("3");
     await expect(
-      page
-        .locator(".stats > div")
-        .filter({ has: page.getByText("In progress", { exact: true }) })
-        .locator("strong"),
-    ).toHaveText("0");
+      page.getByRole("region", { name: "Library summary" }),
+    ).toContainText("none in progress");
     await page.getByRole("button", { name: "Anime", exact: true }).click();
     await expect(
       page.getByRole("link", { name: "Synthetic anime", exact: true }),

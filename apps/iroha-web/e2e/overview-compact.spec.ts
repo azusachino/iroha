@@ -72,11 +72,28 @@ for (const mode of ["light", "dark"] as const)
       await expect(page.locator(".grapher-dashboard .focal-band")).toHaveCount(
         1,
       );
+      await expect(
+        band
+          .getByRole("group", { name: "Distance chart range", exact: true })
+          .getByRole("button"),
+      ).toHaveCount(3);
+      await expect(
+        band.getByRole("button", { name: "12M: Last 12 months", exact: true }),
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect(band.locator(".focal-primary-label")).toHaveText(
+        "Period distance",
+      );
       await expect(band.locator(".focal-primary-value")).toHaveText(
         dense ? "20,500.00 km" : "12.50 km",
       );
       await expect(band.locator(".focal-primary-detail")).toContainText(
         dense ? "5,000 activities" : "1 activity",
+      );
+      const secondaryItems = band.locator(".focal-secondary-item");
+      await expect(secondaryItems).toHaveCount(1);
+      await expect(secondaryItems.first().locator("dt")).toHaveText("Movement");
+      await expect(secondaryItems.first().locator("dd")).toContainText(
+        dense ? "125 days" : "2 days",
       );
       await expect(band.locator(".focal-empty")).toHaveText(
         "Sleep has no records · Library has no records · No routes recorded yet",

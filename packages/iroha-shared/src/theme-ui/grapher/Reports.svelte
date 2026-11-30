@@ -1,7 +1,13 @@
 <script lang="ts">
   import BarChart from "../components/BarChart.svelte";
   import CoverageBars from "../../components/CoverageBars.svelte";
+  import EmptyNote from "../../components/EmptyNote.svelte";
+  import FocalBand, {
+    type FocalPrimaryMetric,
+    type FocalSecondaryItem,
+  } from "../../components/FocalBand.svelte";
   import IconLegend from "../../components/IconLegend.svelte";
+  import PanelFrame from "../../components/PanelFrame.svelte";
   import ReportCoverage from "../components/ReportCoverage.svelte";
   import ReportReceipt from "../components/ReportReceipt.svelte";
   import type { ReportEvidenceRow } from "../../domain/report";
@@ -162,211 +168,373 @@
       maximumFractionDigits: 1,
     }).format(value);
   }
+
+  const primaryExpenseTotal = $derived(
+    expenses?.totals_by_currency.find((item) => item.currency === primaryCurrency) ??
+      null,
+  );
+
+  const primarySelection = $derived.by<{
+    key: "health" | "movement" | "sleep" | "expenses" | "media";
+    metric: FocalPrimaryMetric;
+  } | null>(() => {
+    if (health && health.observed_days > 0) {
+      return {
+        key: "health",
+        metric: {
+          label: "Observation coverage",
+          value: String(health.observed_days),
+          unit: `/ ${periodDays} days`,
+          detail: `${health.metric_averages.length} health metrics averaged`,
+        },
+      };
+    }
+    if (movement && movement.activity_count > 0) {
+      return {
+        key: "movement",
+        metric: {
+          label: "Movement",
+          value: number(movement.distance_m / 1000),
+          unit: "km",
+          detail: `${movement.activity_count} sessions`,
+        },
+      };
+    }
+    if (sleep && sleep.session_count > 0) {
+      return {
+        key: "sleep",
+        metric: {
+          label: "Sleep",
+          value: formatDuration(sleep.average_asleep_s),
+          detail: `${Math.round(sleep.average_efficiency * 100)}% efficiency`,
+        },
+      };
+    }
+    if (expenses && expenses.expense_count > 0) {
+      return {
+        key: "expenses",
+        metric: {
+          label: "Expenses",
+          value: primaryExpenseTotal
+            ? formatMoney(
+                primaryExpenseTotal.amount_minor,
+                primaryCurrency,
+                primaryExponent,
+              )
+            : String(expenses.expense_count),
+          unit: primaryExpenseTotal ? undefined : "records",
+          detail: primaryExpenseTotal
+            ? `${expenses.expense_count} records`
+            : `No ${primaryCurrency} total`,
+        },
+      };
+    }
+    if (media && media.event_count > 0) {
+      return {
+        key: "media",
+        metric: {
+          label: "Media",
+          value: String(media.event_count),
+          unit: "events",
+          detail: `${media.completed_count} completed`,
+        },
+      };
+    }
+    return null;
+  });
+
+  const primaryMetric = $derived<FocalPrimaryMetric | undefined>(
+    primarySelection?.metric,
+  );
+
+  const secondaryItems = $derived.by<FocalSecondaryItem[]>(() => {
+    const items: FocalSecondaryItem[] = [];
+    if (
+      primarySelection?.key !== "movement" &&
+      movement &&
+      movement.activity_count > 0
+    ) {
+      items.push({
+        label: "Movement",
+        value: `${number(movement.distance_m / 1000)} km`,
+        detail: `${movement.activity_count} sessions`,
+      });
+    }
+    if (
+      primarySelection?.key !== "sleep" &&
+      sleep &&
+      sleep.session_count > 0
+    ) {
+      items.push({
+        label: "Sleep",
+        value: formatDuration(sleep.average_asleep_s),
+        detail: `${Math.round(sleep.average_efficiency * 100)}% efficiency`,
+      });
+    }
+    if (
+      primarySelection?.key !== "expenses" &&
+      expenses &&
+      expenses.expense_count > 0
+    ) {
+      items.push({
+        label: "Expenses",
+        value: primaryExpenseTotal
+          ? formatMoney(
+              primaryExpenseTotal.amount_minor,
+              primaryCurrency,
+              primaryExponent,
+            )
+          : `${expenses.expense_count} records`,
+        detail: primaryExpenseTotal
+          ? `${expenses.expense_count} records`
+          : `No ${primaryCurrency} total`,
+      });
+    }
+    if (
+      primarySelection?.key !== "media" &&
+      media &&
+      media.event_count > 0
+    ) {
+      items.push({
+        label: "Media",
+        value: `${media.event_count} events`,
+        detail: `${media.completed_count} completed`,
+      });
+    }
+    return items.slice(0, 3);
+  });
+
+  const emptySections = $derived.by(() => {
+    const missing: string[] = [];
+    if (!health?.metric_averages.length) missing.push("Daily health");
+    if (!categoryTotals.length) missing.push("Expenses");
+    if (!movement?.by_sport.length) missing.push("Movement");
+    if (!sleep) missing.push("Sleep");
+    if (!media?.by_kind.length) missing.push("Media");
+    return missing;
+  });
 </script>
 
 <section class="grapher-reports" aria-labelledby="grapher-reports-title">
   <header class="grapher-heading">
     <div>
-      <p class="kicker">Monthly comparison / {month}</p>
+      <p class="kicker">Monthly comparison</p>
       <h2 id="grapher-reports-title">Compare the canonical signals.</h2>
       <p>
         Every chart exposes its unit, coverage, table parity, and source method.
       </p>
     </div>
-    <span class="period">{report.period.from} → {report.period.to}</span>
   </header>
+
+  <FocalBand
+    heading="Monthly summary"
+    primary={primaryMetric}
+    secondary={secondaryItems}
+    empty={emptySections.length
+      ? `No canonical records: ${emptySections.join(", ")}`
+      : undefined}
+  />
 
   <ReportCoverage {report} />
 
-  <div class="grapher-primary">
-    <ReportMetricCard
-      label="Daily health"
-      title="Observation coverage"
-      summary={health ? health.observed_days + " observed days" : "No records"}
-      tone="feature"
-    >
+  {#if health?.metric_averages.length || categoryTotals.length}
+    <div class="grapher-primary">
       {#if health?.metric_averages.length}
-        <MetricPanel
-          metricId="daily_health.observed_days"
-          label="Observation coverage"
-          unit="mixed"
-          method={report.sections.daily_health.schema}
-          coverage={{
-            expected_periods: periodDays,
-            observed_periods: health.observed_days,
-          }}
-          rowHeader="Metric"
-          rows={healthRows}
-          period={month}
+        <ReportMetricCard
+          label="Daily health"
+          title="Observation coverage"
+          tone="feature"
         >
-          <CoverageBars rows={healthRows} />
-        </MetricPanel>
-        <ReportFactGrid
-          facts={(health.metric_averages ?? []).slice(0, 3).map((item) => ({
-            label: healthMetricLabel(item.metric),
-            value: formatMetricValue(item.value, item.unit),
-            detail: item.unit,
-          }))}
-        />
-      {:else}<p class="empty">No canonical daily-health observations.</p>{/if}
-    </ReportMetricCard>
+          <MetricPanel
+            metricId="daily_health.observed_days"
+            label="Observation coverage"
+            unit="mixed"
+            method={report.sections.daily_health.schema}
+            coverage={{
+              expected_periods: periodDays,
+              observed_periods: health.observed_days,
+            }}
+            rowHeader="Metric"
+            rows={healthRows}
+            period={month}
+          >
+            <CoverageBars rows={healthRows} />
+          </MetricPanel>
+          <ReportFactGrid
+            facts={(health.metric_averages ?? []).slice(0, 3).map((item) => ({
+              label: healthMetricLabel(item.metric),
+              value: formatMetricValue(item.value, item.unit),
+              detail: item.unit,
+            }))}
+          />
+        </ReportMetricCard>
+      {/if}
 
-    <ReportMetricCard
-      label="Expenses"
-      title="Category comparison"
-      summary={expenses ? expenses.expense_count + " records" : "No records"}
-      tone="feature"
-    >
       {#if categoryTotals.length}
-        <MetricPanel
-          metricId="expenses.amount_minor"
-          label="Spend by category"
-          unit={primaryCurrency + " minor"}
-          method={report.sections.expenses.schema}
-          rowHeader="Category"
-          rows={expenseRows}
-          period={month}
+        <ReportMetricCard
+          label="Expenses"
+          title="Category comparison"
+          summary={categoryTotals.length
+            ? `${categoryTotals.length} ${categoryTotals.length === 1 ? "category" : "categories"}`
+            : undefined}
+          tone="feature"
         >
-          <IconLegend rows={expenseRows} />
-          <BarChart
-            categories={expenseRows.map((row) => row.label)}
-            primary={{
-              name: primaryCurrency,
-              values: expenseRows.map((row) => row.value),
-              color: "var(--accent-2)",
-              colors: categoryTotals.map((item) =>
-                categoryColor(item.category),
-              ),
-              formatter: (value) =>
-                formatMoney(value, primaryCurrency, primaryExponent),
-            }}
-            orientation="horizontal"
-            height={270}
-          />
-        </MetricPanel>
-      {:else}<p class="empty">
-          No canonical expenses in {primaryCurrency}.
-        </p>{/if}
-    </ReportMetricCard>
-  </div>
+          <MetricPanel
+            metricId="expenses.amount_minor"
+            label="Spend by category"
+            unit={primaryCurrency + " minor"}
+            method={report.sections.expenses.schema}
+            rowHeader="Category"
+            rows={expenseRows}
+            period={month}
+          >
+            <IconLegend rows={expenseRows} />
+            <BarChart
+              categories={expenseRows.map((row) => row.label)}
+              primary={{
+                name: primaryCurrency,
+                values: expenseRows.map((row) => row.value),
+                color: "var(--accent-2)",
+                colors: categoryTotals.map((item) =>
+                  categoryColor(item.category),
+                ),
+                formatter: (value) =>
+                  formatMoney(value, primaryCurrency, primaryExponent),
+              }}
+              orientation="horizontal"
+              height={270}
+            />
+          </MetricPanel>
+        </ReportMetricCard>
+      {/if}
+    </div>
+  {/if}
 
-  <div class="grapher-grid">
-    <ReportMetricCard
-      label="Movement"
-      title="Distance by sport"
-      summary={movement ? movement.activity_count + " sessions" : "No records"}
-    >
+  {#if movement?.by_sport.length || sleep || media?.by_kind.length}
+    <div class="grapher-grid">
       {#if movement?.by_sport.length}
-        <MetricPanel
-          metricId="movement.distance_m"
-          label="Distance by sport"
-          unit="km"
-          method={report.sections.movement.schema}
-          rowHeader="Sport"
-          rows={movementRows}
-          period={month}
+        <ReportMetricCard
+          label="Movement"
+          title="Distance by sport"
+          summary={movement?.by_sport.length
+            ? `${movement.by_sport.length} ${movement.by_sport.length === 1 ? "sport" : "sports"}`
+            : undefined}
         >
-          <IconLegend rows={movementRows} />
-          <BarChart
-            categories={movementRows.map((row) => row.label)}
-            primary={{
-              name: "Distance",
-              values: movementRows.map((row) => row.value),
-              color: "var(--accent)",
-              colors: (movement?.by_sport ?? []).map((item) =>
-                sportColor(item.sport),
-              ),
-              formatter: (value) => number(value) + " km",
-            }}
-            orientation="horizontal"
-            height={220}
-          />
-        </MetricPanel>
-      {:else}<p class="empty">No canonical movement records.</p>{/if}
-    </ReportMetricCard>
+          <MetricPanel
+            metricId="movement.distance_m"
+            label="Distance by sport"
+            unit="km"
+            method={report.sections.movement.schema}
+            rowHeader="Sport"
+            rows={movementRows}
+            period={month}
+          >
+            <IconLegend rows={movementRows} />
+            <BarChart
+              categories={movementRows.map((row) => row.label)}
+              primary={{
+                name: "Distance",
+                values: movementRows.map((row) => row.value),
+                color: "var(--accent)",
+                colors: (movement?.by_sport ?? []).map((item) =>
+                  sportColor(item.sport),
+                ),
+                formatter: (value) => number(value) + " km",
+              }}
+              orientation="horizontal"
+              height={220}
+            />
+          </MetricPanel>
+        </ReportMetricCard>
+      {/if}
 
-    <ReportMetricCard
-      label="Sleep"
-      title="Stage composition"
-      summary={sleep ? formatDuration(sleep.average_asleep_s) : "No records"}
-    >
       {#if sleep}
-        <MetricPanel
-          metricId="sleep.stage_seconds"
-          label="Sleep-stage composition"
-          unit="hours"
-          method={report.sections.sleep.schema}
-          rowHeader="Stage"
-          rows={sleepRows}
-          period={month}
+        <ReportMetricCard
+          label="Sleep"
+          title="Stage composition"
+          summary={sleep
+            ? `${sleep.session_count} ${sleep.session_count === 1 ? "session" : "sessions"}`
+            : undefined}
         >
-          <BarChart
-            categories={sleepStages.map(([stage]) => stage)}
-            primary={{
-              name: "Hours",
-              values: sleepStages.map(([, seconds]) => seconds / 3600),
-              color: "var(--accent-2)",
-              colors: sleepStages.map(([stage]) => stageColor(stage)),
-              formatter: (value) => number(value) + "h",
-            }}
-            height={220}
-          />
-        </MetricPanel>
-      {:else}<p class="empty">No canonical sleep records.</p>{/if}
-    </ReportMetricCard>
+          <MetricPanel
+            metricId="sleep.stage_seconds"
+            label="Sleep-stage composition"
+            unit="hours"
+            method={report.sections.sleep.schema}
+            rowHeader="Stage"
+            rows={sleepRows}
+            period={month}
+          >
+            <BarChart
+              categories={sleepStages.map(([stage]) => stage)}
+              primary={{
+                name: "Hours",
+                values: sleepStages.map(([, seconds]) => seconds / 3600),
+                color: "var(--accent-2)",
+                colors: sleepStages.map(([stage]) => stageColor(stage)),
+                formatter: (value) => number(value) + "h",
+              }}
+              height={220}
+            />
+          </MetricPanel>
+        </ReportMetricCard>
+      {/if}
 
-    <ReportMetricCard
-      label="Media"
-      title="Events and completions"
-      summary={media ? media.event_count + " events" : "No records"}
-    >
       {#if media?.by_kind.length}
-        <MetricPanel
-          metricId="media.event_count"
-          label="Events and completions"
-          unit="count"
-          method={report.sections.media.schema}
-          rowHeader="Kind"
-          rows={media.by_kind.map((item) => ({
-            label: item.kind,
-            value: item.event_count,
-            display:
-              item.event_count +
-              " events · " +
-              item.completed_count +
-              " completed",
-          }))}
-          period={month}
+        <ReportMetricCard
+          label="Media"
+          title="Events and completions"
+          summary={media?.by_kind.length
+            ? `${media.by_kind.length} ${media.by_kind.length === 1 ? "kind" : "kinds"}`
+            : undefined}
         >
-          <BarChart
-            categories={media.by_kind.map((item) => item.kind)}
-            primary={{
-              name: "Events",
-              values: media.by_kind.map((item) => item.event_count),
-              color: "var(--mark-violet)",
-            }}
-            secondary={{
-              name: "Completed",
-              values: media.by_kind.map((item) => item.completed_count),
-              color: "var(--mark-teal)",
-            }}
-            height={220}
-          />
-        </MetricPanel>
-      {:else}<p class="empty">No canonical media events.</p>{/if}
-    </ReportMetricCard>
-  </div>
+          <MetricPanel
+            metricId="media.event_count"
+            label="Events and completions"
+            unit="count"
+            method={report.sections.media.schema}
+            rowHeader="Kind"
+            rows={media.by_kind.map((item) => ({
+              label: item.kind,
+              value: item.event_count,
+              display:
+                item.event_count +
+                " events · " +
+                item.completed_count +
+                " completed",
+            }))}
+            period={month}
+          >
+            <BarChart
+              categories={media.by_kind.map((item) => item.kind)}
+              primary={{
+                name: "Events",
+                values: media.by_kind.map((item) => item.event_count),
+                color: "var(--mark-violet)",
+              }}
+              secondary={{
+                name: "Completed",
+                values: media.by_kind.map((item) => item.completed_count),
+                color: "var(--mark-teal)",
+              }}
+              height={220}
+            />
+          </MetricPanel>
+        </ReportMetricCard>
+      {/if}
+    </div>
+  {/if}
 
-  <section class="grapher-evidence" aria-labelledby="grapher-evidence-title">
-    <header>
-      <div>
-        <p class="kicker">Exact evidence</p>
-        <h3 id="grapher-evidence-title">The comparison remains auditable.</h3>
-      </div>
+  <PanelFrame title="Audit receipt">
+    {#snippet meta()}
       <span>{evidence.length} rows</span>
-    </header>
-    <ReportReceipt rows={evidence} {theme} />
-  </section>
+    {/snippet}
+    {#if evidence.length}
+      <ReportReceipt rows={evidence} {theme} />
+    {:else}
+      <EmptyNote text="No canonical evidence rows for this month." />
+    {/if}
+  </PanelFrame>
 </section>
 
 <style>
@@ -381,7 +549,6 @@
   }
 
   h2,
-  h3,
   p {
     margin: 0;
   }
@@ -420,12 +587,6 @@
     text-transform: uppercase;
   }
 
-  .period,
-  .grapher-evidence > header > span {
-    color: var(--text-muted);
-    font-size: 0.72rem;
-  }
-
   .grapher-primary,
   .grapher-grid {
     display: grid;
@@ -440,37 +601,8 @@
     box-shadow: var(--tile-shadow);
   }
 
-  .grapher-evidence {
-    display: grid;
-    gap: 0.8rem;
-    padding: 1rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius, 14px);
-    background: var(--tile-surface, var(--surface));
-    box-shadow: var(--tile-shadow);
-  }
-
-  .grapher-evidence > header {
-    display: flex;
-    align-items: end;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-
-  .grapher-evidence h3 {
-    font-family: var(--font-sans);
-    font-size: 1.3rem;
-  }
-
-  .empty {
-    color: var(--text-muted);
-    font-family: var(--font-sans);
-    font-size: 0.78rem;
-  }
-
   @media (max-width: 768px) {
-    .grapher-heading,
-    .grapher-evidence > header {
+    .grapher-heading {
       display: grid;
     }
 

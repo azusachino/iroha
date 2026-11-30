@@ -190,7 +190,6 @@
       </p>
     </div>
   </header>
-  <p>Selected month: {month}</p>
   <section
     aria-label="Report period controls"
     tabindex="-1"
@@ -215,6 +214,15 @@
         onMonth={selectPeriodMonth}
       />
     </PeriodToolbar>
+    <p class="scope-statement">
+      {#if !report}
+        Selected: {month}
+      {:else if report.period.month === month}
+        Observed: {report.period.month}
+      {:else}
+        Selected: {month} · Observed: {report.period.month}
+      {/if}
+    </p>
     {#if !bounds.min || !bounds.max}<p>
         Calendar months; record date range unavailable.
       </p>{/if}
@@ -247,11 +255,8 @@
     >
       {#snippet children()}
         {#if report}
-          <p>Observed month: {report.period.month}</p>
           <p class="generated">
-            {report.period.from} → {report.period.to} · Generated {formatDate(
-              report.generated_at,
-            )}
+            Generated {formatDate(report.generated_at)}
           </p>
         {/if}
         {#if themeProps}
@@ -300,6 +305,13 @@
     margin-top: 0.8rem;
     color: var(--text-muted);
     line-height: 1.5;
+  }
+  .scope-statement {
+    margin-top: 0.5rem;
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
   .generated {
     color: var(--text-muted);
