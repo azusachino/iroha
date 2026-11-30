@@ -1,7 +1,22 @@
 # macOS Local Verification Plan
 
-Status: Proposed
+Status: Implemented (2026-11-30)
 Date: 2026-11-30
+
+## Verification on this machine
+
+Run on `harus-mac` with **no container runtime running** (`colima` stopped), all exit 0:
+
+```bash
+make web-fmt-check web-check web-test
+make e2e
+make test contract-check
+```
+
+So slices 1 and 2 are not aspirations — they are the current macOS contract. Slice 3 (the database gate)
+was implemented in the same session: PR CI runs fast checks only, and `make test-integration-ci` runs from
+a `workflow_dispatch` job with the PostGIS service container. Nothing on this machine needs a local
+database to verify a change.
 
 ## Two Hosts, One Contract
 
