@@ -171,6 +171,17 @@ describe("quality-floor-guard", () => {
     expect(findFloorViolations(diff, "")).toEqual([["threshold-weakened", "CONSTRAINTS.md"]]);
   });
 
+  test("planted violation: CONSTRAINTS.md rule row removed is flagged", () => {
+    const diff = [
+      "--- a/CONSTRAINTS.md",
+      "+++ b/CONSTRAINTS.md",
+      "@@",
+      "-| Go statement coverage | >= 30.84% | `make test` |",
+      "",
+    ].join("\n");
+    expect(findFloorViolations(diff, "")).toEqual([["rule-removed", "CONSTRAINTS.md"]]);
+  });
+
   test("max threshold weakened, rule removed, and glob normalization parity", () => {
     const maxWeakened = [
       "--- a/CONSTRAINTS.md",
