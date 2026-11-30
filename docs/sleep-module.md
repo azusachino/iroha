@@ -11,7 +11,7 @@ it gets its own tables rather than being forced into `tb_activities`.
 
 ## What the data looks like
 
-Grounded by `scripts/sleep_explore.py` against a real export (32,156 `HKCategoryTypeIdentifierSleepAnalysis` records, 2017–2026):
+Grounded by a retired pre-schema sleep-exploration script against a real export (32,156 `HKCategoryTypeIdentifierSleepAnalysis` records, 2017–2026):
 
 - Each record is a short **stage segment** with `startDate`, `endDate`, and a `value` (the stage). A night is dozens of them.
 - HealthKit stage values map to slugs: `InBed`, `AsleepUnspecified`, `Awake`, `AsleepCore` (core), `AsleepDeep` (deep), `AsleepREM` (rem).
@@ -96,7 +96,7 @@ the drill-down view beneath those aggregates.
 ## Verification
 
 Extend `scripts/real_import_smoke.py` (or a sibling) with sleep assertions: session count > 0, segments > 0, stage rollups sum consistent (asleep ≈ core+deep+rem+unspecified within tolerance),
-re-import reuse yields zero dup growth, reprocess keeps counts stable. Cross-check totals against `sleep_explore.py`.
+re-import reuse yields zero dup growth, reprocess keeps counts stable. Cross-check totals via `scripts/iroha_cli.py sleep` (or `make smoke-real-import`).
 
 ## Task breakdown
 
@@ -106,6 +106,6 @@ Tracked as the `iroha:sleep-module` epic:
 2. Parser: sleep pass + `ParsedSleepSession` + gap-merge/union helpers (unit tested, DB-free).
 3. Persist + reconcile: `item_type='sleep_session'`, replay snapshots and source-owned selection.
 4. Read API: `/night` + `/night/{id}/segments`.
-5. Smoke assertions + cross-check vs `sleep_explore.py`.
+5. Smoke assertions (`make smoke-real-import`) + cross-check via `scripts/iroha_cli.py sleep`.
 
 Web render (sleep page, stage/duration charts) is a separate later epic, mirroring how running shipped its data layer before the cockpit dataviz.
