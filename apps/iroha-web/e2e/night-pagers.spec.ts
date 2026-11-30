@@ -46,6 +46,7 @@ for (const mode of ["light", "dark"] as const) {
     });
     await expect(scrollRegion).toBeVisible();
     await expect(scrollRegion).toHaveAttribute("tabindex", "0");
+    await expect(scrollRegion).toHaveCSS("overflow-x", "auto");
     await scrollRegion.focus();
     await expect(scrollRegion).toBeFocused();
 
@@ -88,6 +89,12 @@ for (const mode of ["light", "dark"] as const) {
     await expect
       .poll(() => scrollRegion.evaluate((node) => node.scrollLeft))
       .toBeLessThan(endScroll);
+
+    // Home key returns scroll to start
+    await page.keyboard.press("Home");
+    await expect
+      .poll(() => scrollRegion.evaluate((node) => node.scrollLeft))
+      .toBe(0);
 
     expect(fixture.unknown).toEqual([]);
   });
