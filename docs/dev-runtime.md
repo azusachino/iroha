@@ -2,14 +2,21 @@
 
 ## Current Assumption
 
-Iroha development happens on the Linux workstation (`harus-mini`, the same
-node the k3s cluster runs on). mise manages the project tools, while Podman
-(native, no machine) with `podman-compose` owns the containerized services.
-Make remains the only task and lifecycle entrypoint;
-`scripts/dev_stack.py` implements its backend behavior.
+Full-stack and release development happens on the Linux workstation (`harus-mini`, the same
+node the k3s cluster runs on), where mise manages project tools and native Podman (no machine)
+with `podman-compose` owns containerized services. macOS (Apple Silicon) is a supported
+development host for the web loop (`web-fmt-check`, `web-check`, `web-test`, `e2e`) and
+DB-free Go checks (`test`, `contract-check`). Make remains the only task and lifecycle
+entrypoint; `scripts/dev_stack.py` implements its backend behavior.
 
 The runtime design should be capability-based. The checked-in Compose files target the OCI-compatible Podman runtime; Docker compatibility is incidental and not the supported local contract.
 `make dev-up` starts the database first, waits for `pg_isready`, applies migrations, and then starts server, worker, and web so application containers do not race database initialization.
+
+### macOS host
+
+- **Web and DB-free Go checks**: `make web-fmt-check`, `make web-check`, `make web-test`, `make e2e`, `make test`, and `make contract-check` run natively on macOS without a container runtime or Postgres (`make e2e` starts Vite on `127.0.0.1:5183` and stubs `/api` via `page.route`).
+- **Database and containers**: `ops/local-dev/compose.yaml` pins `docker.io/postgis/postgis:18-3.6-alpine`, which is `amd64`-only. If using `colima` on macOS, start it with `--kubernetes=false` (`containerd+k3s` breaks `colima nerdctl`).
+- **Pre-release gate**: DB-backed integration, full-stack smoke, and k3s image builds must still be verified on `harus-mini` before a release. See [macOS local verification plan](plans/2026-11-30-macos-local-verification.md).
 
 ## Tool management with mise
 
