@@ -235,7 +235,7 @@ Library enrichment; self-hosted (Jellyfin/Komga/Audiobookshelf) connectors; the 
 
 ## 11. Spike results (2026-07-13, verified on real accounts)
 
-Measured by `scripts/anilist_explore.py`, `scripts/bangumi_explore.py`, `scripts/media_bridge_explore.py` against AniList `azusachino` (512 anime / 1062 manga) and Bangumi `mikufan2039` (425
+Measured during the retired pre-schema AniList/Bangumi/bridge spike scripts against AniList `azusachino` (512 anime / 1062 manga) and Bangumi `mikufan2039` (425
 collections). See epic `iroha:media-connector-spike`.
 
 - **v1 must include book/manga.** Bangumi is **61% book** (261) vs 136 anime — anime-only would drop two-thirds of the collection. `media_type` maps Bangumi `subject_type` 1→manga/light_novel
