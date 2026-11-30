@@ -13,9 +13,8 @@ All scripts import `node:` built-ins only and run directly under Bun with no bui
 - `tools/check-web-coverage.ts`: Verifies `apps/iroha-web/coverage/coverage-summary.json` covers every app and shared source file (called by `make web-test`).
 - `tools/web-bundle-report.ts`: Reports raw and per-asset gzip sizes for emitted `.js` and `.css` assets (`make web-bundle-report`).
 
-## Testing & Parity
+## Testing
 
 ```bash
 bun test tools/tests
-make gate-parity
 ```

@@ -13,7 +13,7 @@ class LocalChecksTest(unittest.TestCase):
             "apps/iroha-server/pkg/x.go": {"go"},
             "apps/iroha-web/src/RoutesMap.svelte": {"web", "contracts"},
             "packages/iroha-shared/src/x.ts": {"web", "contracts"},
-            "scripts/check_theme_boundary.py": set(checks.GROUPS),
+            "scripts/local_checks.py": set(checks.GROUPS),
             ".mise.toml": set(checks.GROUPS),
             "unknown/config": set(checks.GROUPS),
         }.items():

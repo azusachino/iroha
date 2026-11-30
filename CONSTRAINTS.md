@@ -74,3 +74,9 @@ Record an exception here only with a named owner, reason, and expiry. The floor 
 | E23 | assertion-removed | apps/iroha-web/e2e/today-recovery.spec.ts | Today recovery error banner includes retry guidance alongside unavailable message (issue #236); assertion matches substring | haru | 2026-12-31 |
 | E24 | assertion-removed | scripts/dev_stack_test.py | podman_cmd() split into per-operation builders; each operation now asserts its exact argv for both podman and colima/nerdctl | haru | 2026-12-31 |
 | E25 | assertion-removed | apps/iroha-web/e2e/private-map-worker.spec.ts | Prettier 4.2 collapses a multi-line assertion onto one line (issue #237 formatting repair); the assertion is unchanged | haru | 2026-12-31 |
+| E26 | test-deleted | scripts/check_motion_tokens_test.py | replaced by tools/tests/check-motion-tokens.test.ts, issue #238 cutover | haru | 2026-12-31 |
+| E27 | test-deleted | scripts/check_responsive_contract_test.py | replaced by tools/tests/check-responsive-contract.test.ts, issue #238 cutover | haru | 2026-12-31 |
+| E28 | test-deleted | scripts/check_theme_boundary_test.py | replaced by tools/tests/check-theme-boundary.test.ts, issue #238 cutover | haru | 2026-12-31 |
+| E29 | test-deleted | scripts/check_web_coverage_test.py | replaced by tools/tests/check-web-coverage.test.ts, issue #238 cutover | haru | 2026-12-31 |
+| E30 | test-deleted | scripts/quality_floor_guard_test.py | replaced by tools/tests/quality-floor-guard.test.ts, issue #238 cutover | haru | 2026-12-31 |
+| E31 | test-deleted | scripts/web_bundle_report_test.py | replaced by tools/tests/web-bundle-report.test.ts, issue #238 cutover | haru | 2026-12-31 |
