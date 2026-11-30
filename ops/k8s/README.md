@@ -12,7 +12,8 @@ at the end of this page.
 The cluster runs: `iroha-server`, `iroha-job`, and `iroha-web` Deployments (the
 web image serves both the private cockpit and the public site under separate
 ingress routes), the `iroha-postgis` StatefulSet
-(`postgis/postgis:18-3.6-alpine`, 10Gi PVC, canonical store), the
+(`postgis/postgis:18-3.7-alpine` — newest stable PostGIS, one version across CI,
+local dev, and the cluster — 10Gi PVC, canonical store), the
 `iroha-db-migrate` Job (recreated on every apply), a shared cluster Valkey used
 as the disposable cache backend, and the `iroha-data` PVC for raw evidence.
 Secrets land only as a `iroha-secrets` SealedSecret. See the harus-k3s
