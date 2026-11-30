@@ -80,6 +80,7 @@ Propose a comprehensive, unified multilingual architecture supporting the three 
      ```
 
    - **Family-Level Canonicals**: Bare labels (`"ラン"`, `"Running"`, `"跑步"`) match family-level `"Run"`.
+
    - **Evidence-Based Promotion**:
      - Upgrade to `"Outdoor Run"` only when `ctx.Indoor == false` or `ctx.HasRoute == true`.
      - Upgrade to `"Indoor Run"` when `ctx.Indoor == true`.

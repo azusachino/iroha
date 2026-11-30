@@ -44,11 +44,14 @@ A pure domain package with zero DB dependencies:
     ```
 
   - **Family-Level Canonicals**: Bare labels (`"ラン"`, `"Running"`, `"跑步"`) map to family-level `"Run"`.
+
   - **Context Promotion**:
     - Promotes to `"Outdoor Run"` if `ctx.Indoor == false` or `ctx.HasRoute == true`.
     - Promotes to `"Indoor Run"` if `ctx.Indoor == true`.
     - Otherwise honestly remains family-level `"Run"`. No location data is fabricated.
+
   - Similar comprehensive mappings for walking, cycling, swimming, hiking, strength training, HIIT, yoga, and fitness gaming.
+
   - **Single Owner for Sport Vocabulary**: Unifies sport slugs with `observations.NormalizeSport` and guarantees HAE label ↔ native XML enum slug equality.
 - `media_titles.go`: Pure projection over `tb_media_titles`:
   - Only `title_kind = 'original'` claims matching declared `original_language` may set `work.primary_title` and `work.original_title`.
