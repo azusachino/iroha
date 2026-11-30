@@ -517,4 +517,105 @@ for (const mode of ["light", "dark"] as const) {
     ).toBeVisible();
     expect(fixture.unknown).toEqual([]);
   });
+
+  test(`To-go ${mode} focal band shows open count primary and non-empty secondary counts`, async ({
+    page,
+  }) => {
+    const fixture = await installTogoFixtures(page);
+    fixture.tasks = [
+      fixture.tasks[0],
+      {
+        ...fixture.tasks[0],
+        id: "synthetic-open-tomorrow",
+        title: "Tomorrow intention",
+        due_date: "2026-10-05",
+      },
+      {
+        ...fixture.tasks[0],
+        id: "synthetic-done-today",
+        title: "Completed intention",
+        status: "completed",
+        completed_at: "2026-10-04T02:00:00Z",
+      },
+    ];
+    await page.emulateMedia({ colorScheme: mode });
+    await page.goto("/to-go");
+    const band = page.getByRole("region", {
+      name: "Control room summary",
+      exact: true,
+    });
+    await expect(band.locator(".focal-primary-label")).toHaveText("Open tasks");
+    await expect(band.locator(".focal-primary-value")).toHaveText("2");
+    await expect(band.locator(".focal-primary-unit")).toHaveText("tasks");
+    const secondary = band.locator(".focal-secondary-item");
+    await expect(secondary).toHaveCount(3);
+    await expect(secondary.nth(0).locator("dt")).toHaveText("Due today");
+    await expect(secondary.nth(0).locator("dd > span").first()).toHaveText("1");
+    await expect(secondary.nth(1).locator("dt")).toHaveText("Done today");
+    await expect(secondary.nth(1).locator("dd > span").first()).toHaveText("1");
+    await expect(secondary.nth(2).locator("dt")).toHaveText("Recent syncs");
+    await expect(secondary.nth(2).locator("dd > span").first()).toHaveText("1");
+    await expect(band.locator(".focal-empty")).toHaveCount(0);
+    expect(fixture.unknown).toEqual([]);
+  });
+
+  test(`To-go ${mode} focal band falls back to Done today when no open tasks exist`, async ({
+    page,
+  }) => {
+    const fixture = await installTogoFixtures(page);
+    fixture.tasks = [
+      {
+        ...fixture.tasks[0],
+        id: "synthetic-done-1",
+        title: "First completed intention",
+        status: "completed",
+        completed_at: "2026-10-04T01:00:00Z",
+      },
+      {
+        ...fixture.tasks[0],
+        id: "synthetic-done-2",
+        title: "Second completed intention",
+        status: "completed",
+        completed_at: "2026-10-04T02:00:00Z",
+      },
+    ];
+    fixture.jobs = [];
+    await page.emulateMedia({ colorScheme: mode });
+    await page.goto("/to-go");
+    const band = page.getByRole("region", {
+      name: "Control room summary",
+      exact: true,
+    });
+    const value = band.locator(".focal-primary-value");
+    await expect(band.locator(".focal-primary-label")).toHaveText("Done today");
+    await expect(value).toHaveText("2");
+    await expect(value).not.toHaveText("0");
+    await expect(value).not.toHaveText("-");
+    await expect(value).not.toHaveText("—");
+    await expect(band.locator(".focal-primary-unit")).toHaveText("tasks");
+    await expect(band.locator(".focal-empty")).toHaveCount(0);
+    expect(fixture.unknown).toEqual([]);
+  });
+
+  test(`To-go ${mode} focal band renders only EmptyNote for empty inventory`, async ({
+    page,
+  }) => {
+    const fixture = await installTogoFixtures(page);
+    fixture.tasks = [];
+    fixture.jobs = [];
+    await page.emulateMedia({ colorScheme: mode });
+    await page.goto("/to-go");
+    const band = page.getByRole("region", {
+      name: "Control room summary",
+      exact: true,
+    });
+    await expect(band.locator(".focal-primary")).toHaveCount(0);
+    await expect(band.locator(".focal-grid")).toHaveCount(0);
+    await expect(
+      band.getByText("No open or completed tasks in this inventory.", {
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect(fixture.unknown).toEqual([]);
+  });
 }
