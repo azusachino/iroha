@@ -6,7 +6,6 @@ All scripts import `node:` built-ins only and run directly under Bun with no bui
 ## Scripts
 
 - `tools/quality-floor-guard.ts`: Fails when a diff weakens `CONSTRAINTS.md` or the quality floor (`make quality-floor-check`).
-
 - `tools/check-theme-boundary.ts`: Enforces the shared theme asset and import-direction boundary (`make theme-boundary-check`).
 - `tools/check-motion-tokens.ts`: Fails if any `--motion-*` custom property is referenced without a definition in `packages/iroha-shared/src/theme/themes.css` (`make motion-tokens-check`).
 - `tools/check-responsive-contract.ts`: Enforces the canonical `640px`, `768px`, and `1024px` `max-width` breakpoints (`make responsive-check`).
