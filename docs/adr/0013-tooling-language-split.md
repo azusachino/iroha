@@ -39,6 +39,10 @@ Rejected. Leaving TypeScript/Svelte tree checks in Python keeps three toolchain 
 - The Python coverage floor must be re-based as migrated files and throwaway explorers are removed from `scripts/`.
 - `scripts/local_checks.py` stays in place because `make local-check` depends on it.
 
+## Scope: what CI does not do
+
+The local gate (`make check`, `make validate`) is the acceptance check. PR CI runs only the fast checks (`make check` and `make fmt-docs-check`) on `ubuntu-latest` without booting a database, building container images, or running the full stack. DB-backed integration tests (`make test-integration-ci` with PostGIS) run only on demand via `workflow_dispatch`. Browser checks (`make e2e`, `make web-visual-check`, `make web-mobile-check`) stay local.
+
 ## References
 
 - [Issue #238](https://github.com/azusachino/iroha/issues/238)

@@ -83,7 +83,9 @@ In the harus-k3s checkout:
 1. Update the four `iroha-*` version entries in `SERVICE_VERSIONS.yaml` to the
    imported tags. The manifests in `03-core/iroha/` pin the same tags; keep
    the two in sync (the apply step validates this).
+
 2. `make validate` — the harus-k3s CI gate.
+
 3. `make apply-iroha` — validates the pins, recreates and waits for the
    `iroha-db-migrate` Job, then applies and waits for `iroha-server`,
    `iroha-job`, and `iroha-web` in sequence, and the public-site Service.
