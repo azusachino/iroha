@@ -71,10 +71,16 @@ def check_call(cmd: list[str], env: dict[str, str] | None = None) -> None:
     subprocess.check_call(cmd, cwd=ROOT, env=env)
 
 
+def _nerdctl_subcmd(prefix: list[str], subcmd: str, *args: str) -> list[str]:
+    if _is_colima(prefix):
+        return [*prefix, "--", subcmd, *args]
+    return [*prefix, subcmd, *args]
+
+
 def compose_cmd() -> list[str]:
     prefix = container_cmd()
     if os.environ.get("IROHA_CONTAINER", "").strip() or _is_colima(prefix):
-        compose_prefix = [*prefix, "compose"]
+        compose_prefix = _nerdctl_subcmd(prefix, "compose")
     else:
         compose = os.environ.get("PODMAN_COMPOSE", "").strip() or shutil.which("podman-compose")
         if not compose:
@@ -98,11 +104,11 @@ def compose_exec_cmd(service: str, *args: str) -> list[str]:
 
 
 def build_cmd(*args: str) -> list[str]:
-    return [*container_cmd(), "build", *args]
+    return _nerdctl_subcmd(container_cmd(), "build", *args)
 
 
 def save_cmd(*args: str) -> list[str]:
-    return [*container_cmd(), "save", *args]
+    return _nerdctl_subcmd(container_cmd(), "save", *args)
 
 
 def machine_info_cmd() -> list[str]:

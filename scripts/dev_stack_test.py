@@ -41,6 +41,7 @@ class DevStackScriptTest(unittest.TestCase):
                     [
                         "colima",
                         "nerdctl",
+                        "--",
                         "compose",
                         "-f",
                         str(dev_stack.COMPOSE_FILE),
@@ -79,6 +80,7 @@ class DevStackScriptTest(unittest.TestCase):
                     [
                         str(bins["colima"]),
                         "nerdctl",
+                        "--",
                         "compose",
                         "-f",
                         str(dev_stack.COMPOSE_FILE),
@@ -283,6 +285,7 @@ class DevStackScriptTest(unittest.TestCase):
                     [
                         str(bins["colima"]),
                         "nerdctl",
+                        "--",
                         "compose",
                         "-f",
                         str(dev_stack.COMPOSE_FILE),
@@ -324,6 +327,7 @@ class DevStackScriptTest(unittest.TestCase):
                     [
                         str(bins["colima"]),
                         "nerdctl",
+                        "--",
                         "compose",
                         "-f",
                         str(dev_stack.COMPOSE_FILE),
@@ -350,7 +354,7 @@ class DevStackScriptTest(unittest.TestCase):
             with mock.patch.dict(os.environ, {"PATH": tmpdir}, clear=True):
                 self.assertEqual(
                     dev_stack.build_cmd("-t", "iroha:test", "."),
-                    [str(bins["colima"]), "nerdctl", "build", "-t", "iroha:test", "."],
+                    [str(bins["colima"]), "nerdctl", "--", "build", "-t", "iroha:test", "."],
                 )
 
     def test_save_cmd_for_both_runtimes(self) -> None:
@@ -366,7 +370,7 @@ class DevStackScriptTest(unittest.TestCase):
             with mock.patch.dict(os.environ, {"PATH": tmpdir}, clear=True):
                 self.assertEqual(
                     dev_stack.save_cmd("iroha:test"),
-                    [str(bins["colima"]), "nerdctl", "save", "iroha:test"],
+                    [str(bins["colima"]), "nerdctl", "--", "save", "iroha:test"],
                 )
 
     def test_machine_info_cmd_for_both_runtimes(self) -> None:
