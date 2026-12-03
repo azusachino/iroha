@@ -37,6 +37,27 @@ describe("toMediaRows", () => {
       dateLabel: "Finished",
     });
   });
+  it("renders the contract's OVA and ONA formats as acronyms", () => {
+    const rows = toMediaRows([
+      {
+        id: "o",
+        title: "Side story",
+        format: "ova",
+        status: "completed",
+        progress_units: null,
+        progress_total: null,
+      },
+      {
+        id: "n",
+        title: "Web series",
+        format: "ona",
+        status: "completed",
+        progress_units: null,
+        progress_total: null,
+      },
+    ]);
+    expect(rows.map(({ format }) => format)).toEqual(["OVA", "ONA"]);
+  });
   it("falls back to the start date, then to none, and tolerates unknown formats", () => {
     const rows = toMediaRows([
       {

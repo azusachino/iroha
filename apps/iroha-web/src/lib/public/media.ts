@@ -2,11 +2,14 @@ import type {
   PublicMediaEntry,
   PublicMediaRow,
 } from "@iroha/shared/domain/public-media";
+import { parseCalendarDate } from "@iroha/shared/format/date";
 
 const FORMAT_LABELS: Record<string, string> = {
   anime_season: "Anime season",
   movie: "Movie",
   game: "Game",
+  ova: "OVA",
+  ona: "ONA",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -30,21 +33,11 @@ export function formatMediaProgress(
   return units > 0 ? String(units) : null;
 }
 
-function calendarDate(value: string | null | undefined): string | null {
-  const date = value?.slice(0, 10);
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-  const parsed = new Date(`${date}T00:00:00Z`);
-  return Number.isNaN(parsed.getTime()) ||
-    parsed.toISOString().slice(0, 10) !== date
-    ? null
-    : date;
-}
-
 /** Adapt the public wire payload into the shared media list contract. */
 export function toMediaRows(entries: PublicMediaEntry[]): PublicMediaRow[] {
   return entries.map((entry) => {
-    const finished = calendarDate(entry.finished_at);
-    const started = calendarDate(entry.started_at);
+    const finished = parseCalendarDate(entry.finished_at);
+    const started = parseCalendarDate(entry.started_at);
     return {
       id: entry.id,
       title: entry.title,
