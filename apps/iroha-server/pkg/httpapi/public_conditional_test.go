@@ -184,3 +184,31 @@ func TestPublicRepresentationIdentity(t *testing.T) {
 		t.Fatal("failed encoding published partial snapshot")
 	}
 }
+
+func TestPublicMediaPartsAnswerIfNoneMatch(t *testing.T) {
+	now := time.Now()
+	encoded := map[string]publicRepresentation{}
+	for _, part := range []string{"books", "anime", "games"} {
+		rep, err := encodePublicPart([]publicexport.MediaEntry{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		encoded[part] = rep
+	}
+	s := NewServer(Dependencies{Now: func() time.Time { return now }}).(*Server)
+	s.publicMediaCache = &publicSnapshotCache{encoded: encoded, builtAt: now, revision: "map[]"}
+	for part, rep := range encoded {
+		r := httptest.NewRequest(http.MethodGet, "/public/v1/"+part, nil)
+		r.Header.Set("If-None-Match", rep.etag)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != http.StatusNotModified || w.Body.Len() != 0 {
+			t.Fatalf("%s: %d %q", part, w.Code, w.Body.String())
+		}
+		w = httptest.NewRecorder()
+		s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/public/v1/"+part, nil))
+		if w.Code != http.StatusOK || w.Header().Get("ETag") != rep.etag || w.Header().Get("Cache-Control") != publicCacheControl {
+			t.Fatalf("%s plain GET: %d %v", part, w.Code, w.Header())
+		}
+	}
+}

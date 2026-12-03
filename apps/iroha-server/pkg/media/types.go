@@ -92,6 +92,21 @@ type BookExport struct {
 	CompletedOn *time.Time `gorm:"column:completed_on"`
 }
 
+// MediaExport is the minimal read model behind the public anime and games
+// projections. Like BookExport it carries no score, provider id or
+// resolution metadata: it is read from the already-resolved item row.
+type MediaExport struct {
+	ID          uuid.UUID  `gorm:"column:id"`
+	Title       string     `gorm:"column:title"`
+	MediaType   string     `gorm:"column:media_type"`
+	Status      string     `gorm:"column:status"`
+	Unit        string     `gorm:"column:unit"`
+	Position    *float64   `gorm:"column:position"`
+	Total       *float64   `gorm:"column:total"`
+	StartedOn   *time.Time `gorm:"column:started_on"`
+	CompletedOn *time.Time `gorm:"column:completed_on"`
+}
+
 type CompletionBucket struct {
 	Year  int `gorm:"column:year" json:"year"`
 	Count int `gorm:"column:count" json:"count"`

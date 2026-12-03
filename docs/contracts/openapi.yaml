@@ -247,6 +247,30 @@ paths:
           $ref: "#/components/responses/PublicPreconditionFailed"
         "429":
           description: Rate limited.
+  /public/v1/anime:
+    get:
+      tags: [public]
+      summary: Sanitized public anime list.
+      description: "Anime watch list. Completed items and in-progress items not hidden from the continue shelf, most recently touched first; paused, planned and abandoned items are never public. Fields are limited to public identity, format, status, optional progress and dates; scores, provider ids and matching metadata never ship. Exact-byte ETag (ADR-0010); Cache-Control public, max-age=86400."
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/PublicIfMatch"
+        - $ref: "#/components/parameters/PublicIfNoneMatch"
+      responses:
+        "200":
+          description: Public anime list.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MediaEntry"
+        "304":
+          $ref: "#/components/responses/PublicNotModified"
+        "412":
+          $ref: "#/components/responses/PublicPreconditionFailed"
+        "429":
+          description: Rate limited.
   /public/v1/books:
     get:
       tags: [public]
@@ -265,6 +289,30 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/PublicBook"
+        "304":
+          $ref: "#/components/responses/PublicNotModified"
+        "412":
+          $ref: "#/components/responses/PublicPreconditionFailed"
+        "429":
+          description: Rate limited.
+  /public/v1/games:
+    get:
+      tags: [public]
+      summary: Sanitized public games list.
+      description: "Games play list. Completed items and in-progress items not hidden from the continue shelf, most recently touched first; paused, planned and abandoned items are never public. Fields are limited to public identity, format, status, optional progress and dates; scores, provider ids and matching metadata never ship. Exact-byte ETag (ADR-0010); Cache-Control public, max-age=86400."
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/PublicIfMatch"
+        - $ref: "#/components/parameters/PublicIfNoneMatch"
+      responses:
+        "200":
+          description: Public games list.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MediaEntry"
         "304":
           $ref: "#/components/responses/PublicNotModified"
         "412":
@@ -1992,6 +2040,19 @@ components:
           type: array
           items: { type: string }
         status: { type: string, enum: [completed] }
+        started_at: { type: string, format: date-time }
+        finished_at: { type: string, format: date-time }
+    MediaEntry:
+      type: object
+      additionalProperties: false
+      required: [id, title, format, status, progress_units, progress_total]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        format: { type: string, description: "Granular media type, e.g. anime_season, movie, ona, ova, special or game." }
+        status: { type: string, enum: [completed, in_progress] }
+        progress_units: { type: [number, "null"], description: "Units consumed (e.g. episodes); null when the item has no counted unit." }
+        progress_total: { type: [number, "null"], description: "Total units; null when unknown or uncounted." }
         started_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time }
     MetricDimension:
