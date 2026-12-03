@@ -1,0 +1,131 @@
+import { expect, test } from "@playwright/test";
+import { PUBLIC_BASE_URL } from "../playwright.config";
+import { installPilotFixtures } from "./pilot-fixtures";
+
+const anime = [
+  {
+    id: "mdi_1",
+    title: "Frieren Season 1",
+    format: "anime_season",
+    status: "completed",
+    progress_units: 28,
+    progress_total: 28,
+    started_at: "2026-01-02T00:00:00Z",
+    finished_at: "2026-03-04T00:00:00Z",
+  },
+  {
+    id: "mdi_2",
+    title: "Dune Movie",
+    format: "movie",
+    status: "in_progress",
+    progress_units: 12,
+    progress_total: 24,
+    started_at: "2026-02-01T00:00:00Z",
+  },
+];
+const games = [
+  {
+    id: "mdi_3",
+    title: "Hades",
+    format: "game",
+    status: "in_progress",
+    progress_units: null,
+    progress_total: null,
+    started_at: "2026-02-01T00:00:00Z",
+  },
+];
+
+test("anime and games tabs load lazily and render honest progress", async ({
+  page,
+}) => {
+  await installPilotFixtures(page, "public");
+  const requested: string[] = [];
+  for (const [part, json] of [
+    ["anime", anime],
+    ["games", games],
+  ] as const) {
+    await page.route(`**/public/v1/${part}`, (route) => {
+      requested.push(part);
+      return route.fulfill({ json });
+    });
+  }
+  await page.goto(PUBLIC_BASE_URL);
+  expect(requested).toEqual([]);
+
+  await page.getByRole("tab", { name: "Anime" }).click();
+  const animeList = page.getByRole("region", { name: "Anime list" });
+  await expect(animeList.getByText("Frieren Season 1")).toBeVisible();
+  await expect(
+    animeList.getByText("Anime season · Completed · 28/28"),
+  ).toBeVisible();
+  await expect(
+    animeList.getByText("Movie · In progress · 12/24"),
+  ).toBeVisible();
+  await expect(animeList.getByText("Finished 2026-03-04")).toBeVisible();
+  expect(requested).toEqual(["anime"]);
+
+  await page.getByRole("tab", { name: "Games" }).click();
+  const gameList = page.getByRole("region", { name: "Games list" });
+  await expect(gameList.getByText("Hades")).toBeVisible();
+  await expect(
+    gameList.getByText("Game · In progress", { exact: true }),
+  ).toBeVisible();
+  await expect(gameList.getByText("0/0")).toHaveCount(0);
+  expect(requested).toEqual(["anime", "games"]);
+
+  await page.getByRole("tab", { name: "Anime" }).click();
+  await expect(animeList).toBeVisible();
+  expect(requested).toEqual(["anime", "games"]);
+});
+
+test("anime and games tabs say so when empty or unavailable", async ({
+  page,
+}) => {
+  await installPilotFixtures(page, "public");
+  await page.route("**/public/v1/anime", (route) =>
+    route.fulfill({ json: [] }),
+  );
+  await page.route("**/public/v1/games", (route) =>
+    route.fulfill({ status: 503, json: { error: "synthetic failure" } }),
+  );
+  await page.goto(PUBLIC_BASE_URL);
+  await page.getByRole("tab", { name: "Anime" }).click();
+  await expect(page.getByText("No anime records yet.")).toBeVisible();
+  await page.getByRole("tab", { name: "Games" }).click();
+  await expect(
+    page.getByText("Game list is temporarily unavailable."),
+  ).toBeVisible();
+  await page.getByRole("tab", { name: "Run" }).click();
+  await expect(page.getByRole("heading", { name: "Activities" })).toBeVisible();
+});
+
+test("the four-tab list keeps roving tabindex and arrow navigation", async ({
+  page,
+}) => {
+  await installPilotFixtures(page, "public");
+  await page.goto(PUBLIC_BASE_URL);
+  const names = ["Run", "Books", "Anime", "Games"];
+  await expect(page.getByRole("tab")).toHaveText(names);
+  await page.getByRole("tab", { name: "Run" }).focus();
+  for (const name of names.slice(1)) {
+    await page.keyboard.press("ArrowRight");
+    const tab = page.getByRole("tab", { name });
+    await expect(tab).toBeFocused();
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toHaveAttribute("tabindex", "0");
+    await expect(page.getByRole("tab", { selected: false })).toHaveCount(3);
+    await expect(page.locator('[role="tab"][tabindex="-1"]')).toHaveCount(3);
+  }
+  await expect(page.getByRole("tabpanel")).toHaveAttribute(
+    "aria-labelledby",
+    "archive-tab-games",
+  );
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("tab", { name: "Run" })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tab", { name: "Games" })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(page.getByRole("tab", { name: "Run" })).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Games" })).toBeFocused();
+});
