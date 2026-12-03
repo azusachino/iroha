@@ -26,7 +26,7 @@ This is Iroha's quality contract. It covers the Go workspace, `scripts/`, the pr
 
 The floors use the measured baseline minus 0.5 percentage points to absorb small denominator changes. The initial baselines were Go 31.34% (3,211/10,246 statements), Python 37.16% combined coverage (971/2,553 statements and 289/838 branch outcomes), and web 10.84% statements, 12.71% branches, 9.10% functions, and 10.80% lines. The final 104-test Python run reports 37.30% after the new quality-tool tests were added; its floor remains anchored to the initial baseline. Python's combined percentage is the `coverage.py` total with branch measurement enabled. Web coverage includes all `iroha-web` and `iroha-shared` TypeScript/Svelte source; untested routes and components count as uncovered. Go excludes integration-tagged tests. These are starting floors, not aspirational coverage targets.
 
-The quality-floor guard detects added suppressions, stubs and skips; deleted test files and removed assertions; removed or weakened `CONSTRAINTS.md` rules; and new exception rows. It reports rule and file only, not matched text. It is a diff guard, not a secret scanner or substitute for review.
+The quality-floor guard detects added suppressions, stubs and skips; deleted test files and test files whose assertion count fell (a rewritten assertion pairs with its replacement; only the net loss is flagged); removed or weakened `CONSTRAINTS.md` rules; and new exception rows. It reports rule and file only, not matched text. It is a diff guard, not a secret scanner or substitute for review.
 
 ## Measured, report-only baselines
 

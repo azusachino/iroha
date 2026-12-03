@@ -1,5 +1,8 @@
 #!/usr/bin/env bun
-/** Fail when a diff weakens the quality floor recorded in CONSTRAINTS.md. */
+/**
+ * Fail when a diff weakens the quality floor recorded in CONSTRAINTS.md.
+ * Assertions are counted per test file: removed lines pair with added ones, only a net loss fails.
+ */
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -331,13 +334,19 @@ export function findFloorViolations(diff: string, constraintsContent?: string): 
     }
   }
 
-  for (const change of removed) {
-    if (
-      isTest(change.path) &&
-      !deleted.has(change.path) &&
-      /\b(?:expect|assert(?:[A-Z]\w*)?|require|should)\b/.test(change.text)
-    ) {
-      flag("assertion-removed", change.path);
+  // Net count per test file: a rewritten assertion pairs with its replacement; only a loss is flagged.
+  const ASSERTION = /\b(?:expect|assert(?:[A-Z]\w*)?|require|should)\b/;
+  const net = new Map<string, number>();
+  for (const [changes, step] of [[removed, 1], [added, -1]] as const) {
+    for (const change of changes) {
+      if (isTest(change.path) && !deleted.has(change.path) && ASSERTION.test(change.text)) {
+        net.set(change.path, (net.get(change.path) ?? 0) + step);
+      }
+    }
+  }
+  for (const [filePath, count] of net) {
+    if (count > 0) {
+      flag("assertion-removed", filePath);
     }
   }
 
