@@ -23,7 +23,7 @@ MOBILE_DEFAULT_MODES := light,dark
 MOBILE_DEFAULT_MOTION := normal,reduced
 
 .DEFAULT_GOAL := help
-.PHONY: test-integration-ci help fmt fmt-check vet lint test contract-check test-integration scripts-test tools-test quality-floor-check theme-boundary-check responsive-check motion-tokens-check build run run-job export-public media-bridge-build shared-install web-install web-fmt web-fmt-check web-check web-test web-build web-bundle-report web-dev web-visual-install web-visual-check web-mobile-check fmt-docs fmt-docs-check check validate release-candidate dev-up dev-watch db-up db-down db-status db-logs db-reset smoke-real-import smoke-local soak-local smoke-k3s-cache image-server image-job image-db-migrate image-web images
+.PHONY: test-integration-ci help fmt fmt-check vet lint test contract-check test-integration scripts-test tools-test quality-floor-check theme-boundary-check shared-helpers-check responsive-check motion-tokens-check build run run-job export-public media-bridge-build shared-install web-install web-fmt web-fmt-check web-check web-test web-build web-bundle-report web-dev web-visual-install web-visual-check web-mobile-check fmt-docs fmt-docs-check check validate release-candidate dev-up dev-watch db-up db-down db-status db-logs db-reset smoke-real-import smoke-local soak-local smoke-k3s-cache image-server image-job image-db-migrate image-web images
 
 PRETTIER := bun run prettier
 MARKDOWN_FILES = $(shell rg --files -g '*.md' -g '!**/node_modules/**')
@@ -75,6 +75,9 @@ quality-floor-check: ## Block changes that weaken CONSTRAINTS.md or the quality 
 
 theme-boundary-check: ## Fail if theme assets escape the shared package boundary
 	$(TOOL_ENV) bun tools/check-theme-boundary.ts
+
+shared-helpers-check: ## Fail if the calendar-date round-trip is re-implemented outside its shared home
+	$(TOOL_ENV) bun tools/check-shared-helpers.ts
 
 responsive-check: ## Fail if frontend media queries use non-canonical breakpoints
 	$(TOOL_ENV) bun tools/check-responsive-contract.ts
@@ -165,7 +168,7 @@ fmt-docs-check: ## Check all Markdown with rumdl and docs/config YAML and JSON w
 local-check: ## Reuse unchanged local module checks (ARGS='--force' for a fresh run)
 	$(TOOL_ENV) uv run python scripts/local_checks.py $(ARGS)
 
-check: quality-floor-check fmt-check vet lint test contract-check scripts-test tools-test theme-boundary-check responsive-check motion-tokens-check web-fmt-check web-check web-test ## Pre-commit gate: quality floor + fmt-check + vet + lint + test + contract route check + script/tool tests + theme/responsive/motion boundaries + web checks
+check: quality-floor-check fmt-check vet lint test contract-check scripts-test tools-test theme-boundary-check shared-helpers-check responsive-check motion-tokens-check web-fmt-check web-check web-test ## Pre-commit gate: quality floor + fmt-check + vet + lint + test + contract route check + script/tool tests + theme/shared-helper/responsive/motion boundaries + web checks
 validate: check build web-bundle-report ## Pre-PR gate: check + full server, and web builds
 
 release-candidate: ## Isolated DB integration + seeded production runtime/browser gate
