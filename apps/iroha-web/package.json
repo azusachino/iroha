@@ -34,7 +34,7 @@
 	"dependencies": {
 		"@internationalized/date": "3.12.4",
 		"@iroha/shared": "workspace:*",
-		"@lucide/svelte": "1.77.0",
+		"@lucide/svelte": "1.84.0",
 		"bits-ui": "2.22.0",
 		"echarts": "^6.1.0",
 		"maplibre-gl": "^6.18.0",
