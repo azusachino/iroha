@@ -35,6 +35,27 @@ const games = [
   },
 ];
 
+const manga = [
+  {
+    id: "mdi_4",
+    title: "Frieren Manga",
+    format: "manga",
+    status: "in_progress",
+    progress_units: 12,
+    progress_total: 24,
+    started_at: "2026-02-01T00:00:00Z",
+  },
+  {
+    id: "mdi_5",
+    title: "Spice Novel",
+    format: "light_novel",
+    status: "completed",
+    progress_units: 17,
+    progress_total: 17,
+    finished_at: "2026-04-05T00:00:00Z",
+  },
+];
+
 test("anime and games tabs load lazily and render honest progress", async ({
   page,
 }) => {
@@ -43,6 +64,7 @@ test("anime and games tabs load lazily and render honest progress", async ({
   for (const [part, json] of [
     ["anime", anime],
     ["games", games],
+    ["manga", manga],
   ] as const) {
     await page.route(`**/public/v1/${part}`, (route) => {
       requested.push(part);
@@ -73,9 +95,22 @@ test("anime and games tabs load lazily and render honest progress", async ({
   await expect(gameList.getByText("0/0")).toHaveCount(0);
   expect(requested).toEqual(["anime", "games"]);
 
+  await page.getByRole("tab", { name: "Manga" }).click();
+  await expect(page.getByText("progress counts volumes read")).toBeVisible();
+  const mangaList = page.getByRole("region", { name: "Manga list" });
+  await expect(mangaList.getByText("Frieren Manga")).toBeVisible();
+  await expect(
+    mangaList.getByText("Manga · In progress · 12/24"),
+  ).toBeVisible();
+  await expect(
+    mangaList.getByText("Light novel · Completed · 17/17"),
+  ).toBeVisible();
+  await expect(mangaList.getByText("Finished 2026-04-05")).toBeVisible();
+  expect(requested).toEqual(["anime", "games", "manga"]);
+
   await page.getByRole("tab", { name: "Anime" }).click();
   await expect(animeList).toBeVisible();
-  expect(requested).toEqual(["anime", "games"]);
+  expect(requested).toEqual(["anime", "games", "manga"]);
 });
 
 test("anime and games tabs say so when empty or unavailable", async ({
@@ -88,6 +123,9 @@ test("anime and games tabs say so when empty or unavailable", async ({
   await page.route("**/public/v1/games", (route) =>
     route.fulfill({ status: 503, json: { error: "synthetic failure" } }),
   );
+  await page.route("**/public/v1/manga", (route) =>
+    route.fulfill({ json: [] }),
+  );
   await page.goto(PUBLIC_BASE_URL);
   await page.getByRole("tab", { name: "Anime" }).click();
   await expect(page.getByText("No anime records yet.")).toBeVisible();
@@ -95,16 +133,30 @@ test("anime and games tabs say so when empty or unavailable", async ({
   await expect(
     page.getByText("Game list is temporarily unavailable."),
   ).toBeVisible();
+  await page.getByRole("tab", { name: "Manga" }).click();
+  await expect(page.getByText("No manga records yet.")).toBeVisible();
   await page.getByRole("tab", { name: "Run" }).click();
   await expect(page.getByRole("heading", { name: "Activities" })).toBeVisible();
 });
 
-test("the four-tab list keeps roving tabindex and arrow navigation", async ({
+test("the manga tab says so when its part is unavailable", async ({ page }) => {
+  await installPilotFixtures(page, "public");
+  await page.route("**/public/v1/manga", (route) =>
+    route.fulfill({ status: 503, json: { error: "synthetic failure" } }),
+  );
+  await page.goto(PUBLIC_BASE_URL);
+  await page.getByRole("tab", { name: "Manga" }).click();
+  await expect(
+    page.getByText("Manga list is temporarily unavailable."),
+  ).toBeVisible();
+});
+
+test("the five-tab list keeps roving tabindex and arrow navigation", async ({
   page,
 }) => {
   await installPilotFixtures(page, "public");
   await page.goto(PUBLIC_BASE_URL);
-  const names = ["Run", "Books", "Anime", "Games"];
+  const names = ["Run", "Books", "Anime", "Games", "Manga"];
   await expect(page.getByRole("tab")).toHaveText(names);
   await page.getByRole("tab", { name: "Run" }).focus();
   for (const name of names.slice(1)) {
@@ -113,19 +165,19 @@ test("the four-tab list keeps roving tabindex and arrow navigation", async ({
     await expect(tab).toBeFocused();
     await expect(tab).toHaveAttribute("aria-selected", "true");
     await expect(tab).toHaveAttribute("tabindex", "0");
-    await expect(page.getByRole("tab", { selected: false })).toHaveCount(3);
-    await expect(page.locator('[role="tab"][tabindex="-1"]')).toHaveCount(3);
+    await expect(page.getByRole("tab", { selected: false })).toHaveCount(4);
+    await expect(page.locator('[role="tab"][tabindex="-1"]')).toHaveCount(4);
   }
   await expect(page.getByRole("tabpanel")).toHaveAttribute(
     "aria-labelledby",
-    "archive-tab-games",
+    "archive-tab-manga",
   );
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("tab", { name: "Run" })).toBeFocused();
   await page.keyboard.press("End");
-  await expect(page.getByRole("tab", { name: "Games" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Manga" })).toBeFocused();
   await page.keyboard.press("Home");
   await expect(page.getByRole("tab", { name: "Run" })).toBeFocused();
   await page.keyboard.press("ArrowLeft");
-  await expect(page.getByRole("tab", { name: "Games" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Manga" })).toBeFocused();
 });

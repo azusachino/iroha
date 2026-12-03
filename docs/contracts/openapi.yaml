@@ -319,6 +319,30 @@ paths:
           $ref: "#/components/responses/PublicPreconditionFailed"
         "429":
           description: Rate limited.
+  /public/v1/manga:
+    get:
+      tags: [public]
+      summary: Sanitized public manga list.
+      description: "Manga, one-shot and light novel play list. Completed items and in-progress items not hidden from the continue shelf, most recently touched first; paused, planned and abandoned items are never public. Progress counts volumes; the unit itself is not published. Fields are limited to public identity, format, status, optional progress and dates; scores, provider ids and matching metadata never ship. Exact-byte ETag (ADR-0010); Cache-Control public, max-age=86400."
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/PublicIfMatch"
+        - $ref: "#/components/parameters/PublicIfNoneMatch"
+      responses:
+        "200":
+          description: Public manga list.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MediaEntry"
+        "304":
+          $ref: "#/components/responses/PublicNotModified"
+        "412":
+          $ref: "#/components/responses/PublicPreconditionFailed"
+        "429":
+          description: Rate limited.
   /public/v1/meta:
     get:
       tags: [public]
@@ -2058,7 +2082,7 @@ components:
         progress_units:
           {
             type: [number, "null"],
-            description: "Units consumed (e.g. episodes); null when the item has no counted unit.",
+            description: "Units consumed (episodes for anime, volumes for manga); null when the item has no counted unit.",
           }
         progress_total:
           {

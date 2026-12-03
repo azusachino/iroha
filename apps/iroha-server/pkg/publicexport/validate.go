@@ -77,6 +77,9 @@ func ValidateAnime(entries []MediaEntry) error { return validateMediaEntries("an
 // ValidateGames checks the independently served games list.
 func ValidateGames(entries []MediaEntry) error { return validateMediaEntries("game", entries) }
 
+// ValidateManga checks the independently served manga list.
+func ValidateManga(entries []MediaEntry) error { return validateMediaEntries("manga", entries) }
+
 func validateMediaEntries(kind string, entries []MediaEntry) error {
 	for _, entry := range entries {
 		if err := validateMediaEntry(entry); err != nil {

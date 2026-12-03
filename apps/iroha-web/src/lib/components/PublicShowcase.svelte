@@ -110,6 +110,15 @@
       unavailable: "Game list is temporarily unavailable.",
       part: createLazyPart<PublicMediaEntry>("/public/v1/games"),
     },
+    {
+      id: "manga",
+      label: "Manga",
+      context: "A record of manga and light novels read",
+      note: "Volumes: progress counts volumes read.",
+      empty: "No manga records yet.",
+      unavailable: "Manga list is temporarily unavailable.",
+      part: createLazyPart<PublicMediaEntry>("/public/v1/manga"),
+    },
   ] as const;
   const archiveSections = [
     { id: "run", label: "Run", context: "" },
@@ -790,6 +799,7 @@
       >
         <section class="section-heading">
           <h2>{activeMedia.label}</h2>
+          {#if "note" in activeMedia}<p class="muted">{activeMedia.note}</p>{/if}
         </section>
 
         {#if activeMedia.part.loading}

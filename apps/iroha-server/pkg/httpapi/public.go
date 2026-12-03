@@ -47,7 +47,7 @@ func (s *Server) publicRoutes(r chi.Router) {
 		MaxAge:         300,
 	}))
 	r.Use(s.limitByClient(publicRateLimitPerMin, time.Minute))
-	for _, part := range []string{"summary", "activities", "routes", "books", "anime", "games", "meta"} {
+	for _, part := range []string{"summary", "activities", "routes", "books", "anime", "games", "manga", "meta"} {
 		r.Get("/"+part, s.servePublic(part))
 	}
 	r.Get("/activities/{activityId}", s.handlePublicActivityDetail)
@@ -143,7 +143,7 @@ func (s *Server) publicSnapshot(r *http.Request) (map[string]publicRepresentatio
 }
 
 // publicMediaParts are the parts built together from one media snapshot.
-var publicMediaParts = map[string]bool{"books": true, "anime": true, "games": true}
+var publicMediaParts = map[string]bool{"books": true, "anime": true, "games": true, "manga": true}
 
 func encodePublicPart(value any) (publicRepresentation, error) {
 	body, err := json.Marshal(value)
@@ -155,7 +155,7 @@ func encodePublicPart(value any) (publicRepresentation, error) {
 }
 
 // publicMediaSnapshot builds every validated media part in one pass, so the
-// books, anime and games parts share one revision check and one cache entry.
+// books, anime, games and manga parts share one revision check and one cache entry.
 func (s *Server) publicMediaSnapshot(r *http.Request) (map[string]publicRepresentation, error) {
 	cache := s.publicMediaCache
 	cache.mu.Lock()
@@ -190,8 +190,15 @@ func (s *Server) publicMediaSnapshot(r *http.Request) (map[string]publicRepresen
 	if err := publicexport.ValidateGames(games); err != nil {
 		return nil, err
 	}
+	manga, err := publicexport.Manga(s.deps.MediaService)
+	if err != nil {
+		return nil, err
+	}
+	if err := publicexport.ValidateManga(manga); err != nil {
+		return nil, err
+	}
 	encoded := make(map[string]publicRepresentation, len(publicMediaParts))
-	for part, value := range map[string]any{"books": books, "anime": anime, "games": games} {
+	for part, value := range map[string]any{"books": books, "anime": anime, "games": games, "manga": manga} {
 		if encoded[part], err = encodePublicPart(value); err != nil {
 			return nil, err
 		}
