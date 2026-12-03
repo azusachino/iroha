@@ -799,7 +799,9 @@
       >
         <section class="section-heading">
           <h2>{activeMedia.label}</h2>
-          {#if "note" in activeMedia}<p class="muted">{activeMedia.note}</p>{/if}
+          {#if "note" in activeMedia}<p class="muted">
+              {activeMedia.note}
+            </p>{/if}
         </section>
 
         {#if activeMedia.part.loading}
