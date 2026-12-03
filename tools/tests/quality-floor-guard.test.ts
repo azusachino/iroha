@@ -133,6 +133,33 @@ describe("quality-floor-guard", () => {
     ]);
   });
 
+  test("net assertion loss in one test file is flagged (removed 2, added 1)", () => {
+    const diff = [
+      "--- a/tools/tests/sample.test.ts",
+      "+++ b/tools/tests/sample.test.ts",
+      "@@",
+      "-expect(a).toBe(1);",
+      "-expect(b).toBe(2);",
+      "+expect(a).toBe(1);",
+      "",
+    ].join("\n");
+    expect(findFloorViolations(diff, "")).toEqual([
+      ["assertion-removed", "tools/tests/sample.test.ts"],
+    ]);
+  });
+
+  test("rewriting four assertions into five is not flagged", () => {
+    const diff = [
+      "--- a/tools/tests/sample.test.ts",
+      "+++ b/tools/tests/sample.test.ts",
+      "@@",
+      ...[1, 2, 3, 4].map((n) => `-expect(tabs).toHaveCount(${n});`),
+      ...[1, 2, 3, 4, 5].map((n) => `+expect(tabs).toHaveCount(${n + 10});`),
+      "",
+    ].join("\n");
+    expect(findFloorViolations(diff, "")).toEqual([]);
+  });
+
   test("planted violation: added suppression is flagged", () => {
     const diff = [
       "--- a/apps/iroha-web/src/lib/sample.ts",

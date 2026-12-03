@@ -94,6 +94,7 @@ func TestActiveRouteInventory(t *testing.T) {
 		"GET /public/v1/anime",
 		"GET /public/v1/books",
 		"GET /public/v1/games",
+		"GET /public/v1/manga",
 		"GET /public/v1/meta",
 		"GET /public/v1/routes",
 		"GET /public/v1/summary",

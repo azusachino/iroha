@@ -14,20 +14,45 @@ Earlier designs committed a snapshot to `main` for GitHub Pages, then exported t
 flowchart LR
     DB[(Postgres/PostGIS)] --> SNAP["iroha-server: publicexport.BuildSnapshot<br/>+ Validate (schema + privacy gate)"]
     SNAP --> CACHE["in-memory snapshot<br/>(24h, rebuilt on activity revision change)"]
-    CACHE --> API["GET /public/v1/{summary,activities,routes,meta}<br/>GET /public/v1/activities/{id}"]
+    CACHE --> API["GET /public/v1/{summary,activities,routes,books,anime,games,manga,meta}<br/>GET /public/v1/activities/{id}"]
     API --> SITE["iroha-web image<br/>(Caddy: static shell + /public/v1 proxy)"]
     SITE --> LIVE["iroha.azusachino.com (Cloudflare Tunnel)"]
 ```
 
-- **Endpoints.** `summary`, `activities`, `routes`, and `meta` come from one validated snapshot. `activities/{id}` returns one activity's route, samplings, and laps, and the site fetches it only when
-  an activity is opened.
-- **Validation gate.** `publicexport.Validate` and `ValidateActivityDetails` run before anything is served. A failure returns `500 public_unavailable`; unsanitized data is never served. The gate
-  catches a raw (non-`act_`) ID, a negative metric, an `ended_at` before `started_at`, or an out-of-range coordinate: the shapes a change that bypassed the sanitizer would produce.
+- **Endpoints.** `summary`, `activities`, `routes`, and `meta` come from one validated activity snapshot. `books`, `anime`, `games`, and `manga` come from one validated media snapshot. `activities/{id}`
+  returns one activity's route, samplings, and laps, and the site fetches it only when an activity is opened.
+- **Validation gate.** `publicexport.Validate` and `ValidateActivityDetails` run before the activity parts are served; `ValidateBooks`, `ValidateAnime`, `ValidateGames`, and `ValidateManga` run before
+  the media parts are. A failure returns `500 public_unavailable`; unsanitized data is never served. The gate catches a raw (non-`act_`) ID, a negative metric, an `ended_at` before `started_at`, or an
+  out-of-range coordinate: the shapes a change that bypassed the sanitizer would produce.
 - **Route traces are public with privacy protections.** By owner decision (2026-09-28), public routes and details apply endpoint privacy trimming (the first and last 200m are dropped to prevent pinpointing home/work locations; tracks under 400m are omitted) and coordinate rounding to 5 decimal places (~1.1m precision) to remove micro-precision tracking.
-- **Caching.** The server keeps the snapshot for up to 24 hours, keyed on the activity revision, so a new or changed activity is visible on the next request and anonymous traffic cannot force a
-  rebuild. Responses send `Cache-Control: public, max-age=86400`, so a browser that already loaded the site may show data up to a day old.
+- **Caching.** The server keeps each snapshot for up to 24 hours. The activity snapshot is keyed on the activity revision and the media snapshot on the media revision, so a new or changed item is visible on
+  the next request and anonymous traffic cannot force a rebuild. Responses send `Cache-Control: public, max-age=86400`, so a browser that already loaded the site may show data up to a day old.
 - **Limits.** 120 requests/minute per client; GET only; any origin may read.
 - **Isolation.** The site's Caddy proxies only `/public/v1/*`. The private `/api/v1` is not reachable through it.
+
+## What is public
+
+Each part serves only the rows below. Every other row, in any media type, stays private.
+
+| Part | Public rows | Statuses |
+| --- | --- | --- |
+| `summary` | Aggregate activity totals. | Not applicable. |
+| `activities` | Sanitized activity records, paged. | Not applicable. |
+| `activities/{id}` | One activity's route, samplings, and laps. | Not applicable. |
+| `routes` | Route lines, with privacy trimming. | Not applicable. |
+| `books` | `media_type = 'book'`. | `completed` only. |
+| `anime` | `anime_season`, `movie`, `ona`, `ova`, `special`. | `completed`, and `in_progress` not hidden from the continue shelf. |
+| `games` | `game`. | `completed`, and `in_progress` not hidden from the continue shelf. |
+| `manga` | `manga`, `one_shot`, `light_novel`. | `completed`, and `in_progress` not hidden from the continue shelf. |
+| `meta` | Snapshot generation time, route flag, and activity count. | Not applicable. |
+
+Planning, abandoned, and paused rows are not public. A paused row is an `in_progress` item hidden from the continue shelf.
+
+Book entries carry a title, authors, a status, and dates. Anime, game, and manga entries carry a title, a format, a status, progress, and dates. Dates are published only at day precision, and are omitted when unknown.
+
+- `progress_units` and `progress_total` are null when the title has no counted unit.
+- Manga progress counts volumes. The unit name is not published.
+- Scores, ratings, provider ids, external refs, matching metadata, notes, reading time, and native titles are never published.
 
 ## Public-host response policy
 

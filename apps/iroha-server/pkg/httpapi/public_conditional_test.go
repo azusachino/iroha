@@ -188,7 +188,7 @@ func TestPublicRepresentationIdentity(t *testing.T) {
 func TestPublicMediaPartsAnswerIfNoneMatch(t *testing.T) {
 	now := time.Now()
 	encoded := map[string]publicRepresentation{}
-	for _, part := range []string{"books", "anime", "games"} {
+	for _, part := range []string{"books", "anime", "games", "manga"} {
 		rep, err := encodePublicPart([]publicexport.MediaEntry{})
 		if err != nil {
 			t.Fatal(err)

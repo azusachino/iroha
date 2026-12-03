@@ -189,6 +189,10 @@ func Anime(svc *media.Service) ([]MediaEntry, error) { return mediaEntries(svc, 
 // Games returns the sanitized games list, most recently touched first.
 func Games(svc *media.Service) ([]MediaEntry, error) { return mediaEntries(svc, "game") }
 
+// Manga returns the sanitized manga list (manga, one-shot, light novel), most
+// recently touched first. Its progress counts volumes; the unit is not published.
+func Manga(svc *media.Service) ([]MediaEntry, error) { return mediaEntries(svc, "manga_book") }
+
 // Summary is a thin pass-through — activities.Summary is already an
 // aggregate, so it carries nothing that needs sanitizing.
 func Summary(svc *activities.Service, year, sport string) (activities.Summary, error) {

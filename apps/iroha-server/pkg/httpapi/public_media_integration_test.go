@@ -68,6 +68,12 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 	seedMediaProgress(t, db, playing, "in_progress", "", nil, nil, false, recent)
 	pausedGame := item("game", "game", "Paused Game Secret")
 	seedMediaProgress(t, db, pausedGame, "in_progress", "", nil, nil, true, recent)
+	manga := item("manga", "manga", "Completed Manga")
+	seedMediaProgress(t, db, manga, "completed", "volume", f(24), f(24), false, older)
+	novel := item("manga", "light_novel", "Reading Novel")
+	seedMediaProgress(t, db, novel, "in_progress", "volume", f(3), f(9), false, recent)
+	pausedManga := item("manga", "manga", "Paused Manga Secret")
+	seedMediaProgress(t, db, pausedManga, "in_progress", "volume", f(2), f(9), true, recent)
 	book := item("book", "book", "A Book Secret")
 	seedMediaProgress(t, db, book, "completed", "", nil, nil, false, recent)
 
@@ -120,8 +126,26 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 		}
 	}
 
-	for _, body := range []string{rec.Body.String(), gamesRec.Body.String()} {
-		for _, banned := range []string{"98765", "bangumi", "matched_by", "confidence", "score", "rating", "9.5", "Secret", "A Book"} {
+	mangaRec, mangaRows := publicMediaList(t, server, "manga")
+	if len(mangaRows) != 2 || mangaRows[0]["title"] != "Reading Novel" || mangaRows[1]["title"] != "Completed Manga" {
+		t.Fatalf("manga = %v, want the in-progress light novel then the completed manga, no book", mangaRows)
+	}
+	if mangaRows[0]["format"] != "light_novel" || mangaRows[0]["progress_units"] != float64(3) || mangaRows[0]["progress_total"] != float64(9) {
+		t.Fatalf("light novel = %v", mangaRows[0])
+	}
+	for _, row := range mangaRows {
+		for key := range row {
+			if !allowed[key] || key == "unit" {
+				t.Fatalf("manga row carries non-allowlisted field %q: %v", key, row)
+			}
+		}
+	}
+	if _, booksRows := publicMediaList(t, server, "books"); len(booksRows) != 1 || booksRows[0]["title"] != "A Book Secret" {
+		t.Fatalf("books = %v, want only the book", booksRows)
+	}
+
+	for _, body := range []string{rec.Body.String(), gamesRec.Body.String(), mangaRec.Body.String()} {
+		for _, banned := range []string{"98765", "bangumi", "matched_by", "confidence", "score", "rating", "9.5", "Secret", "A Book", "volume"} {
 			if strings.Contains(body, banned) {
 				t.Fatalf("public media payload leaks %q: %s", banned, body)
 			}
