@@ -2,6 +2,7 @@
   import PanelFrame from "../../components/PanelFrame.svelte";
   import BarChart from "../components/BarChart.svelte";
   import type { PublicBook } from "../../domain/public-book";
+  import { parseCalendarDate } from "../../format/date";
   import { MONTH_NUMBER_LABELS, MONTH_OPTIONS } from "../../format/month";
 
   let { books }: { books: PublicBook[] } = $props();
@@ -9,13 +10,7 @@
   // Completion dates are calendar dates supplied by the public projection.
   // Never use a start or update time to invent a completion date.
   function completionDate(book: PublicBook): string | null {
-    const date = book.finished_at?.slice(0, 10);
-    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
-    const parsed = new Date(`${date}T00:00:00Z`);
-    return Number.isNaN(parsed.getTime()) ||
-      parsed.toISOString().slice(0, 10) !== date
-      ? null
-      : date;
+    return parseCalendarDate(book.finished_at);
   }
 
   let selection = $state("");

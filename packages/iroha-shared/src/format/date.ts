@@ -31,3 +31,20 @@ export function todayInTimezone(
     parts.find((item) => item.type === type)?.value;
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
+
+/**
+ * Return the value's `YYYY-MM-DD` calendar date, or null when it is not one.
+ * Only the leading ten characters are read, so a timestamp keeps its date.
+ * Impossible days such as `2026-02-31` are rejected by the round-trip check.
+ */
+export function parseCalendarDate(
+  value: string | null | undefined,
+): string | null {
+  const date = value?.slice(0, 10);
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const parsed = new Date(`${date}T00:00:00Z`);
+  return Number.isNaN(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== date
+    ? null
+    : date;
+}

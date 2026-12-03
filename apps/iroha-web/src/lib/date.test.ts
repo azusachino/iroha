@@ -1,5 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { todayInTimezone } from "@iroha/shared/format/date";
+import { parseCalendarDate, todayInTimezone } from "@iroha/shared/format/date";
+
+describe("parseCalendarDate", () => {
+  it("keeps a valid calendar date, or the date part of a timestamp", () => {
+    expect(parseCalendarDate("2026-03-04")).toBe("2026-03-04");
+    expect(parseCalendarDate("2026-03-04T00:00:00Z")).toBe("2026-03-04");
+  });
+
+  it("rejects an impossible calendar date", () => {
+    expect(parseCalendarDate("2026-02-31")).toBeNull();
+  });
+
+  it("rejects anything that is not YYYY-MM-DD", () => {
+    expect(parseCalendarDate("not-a-date")).toBeNull();
+    expect(parseCalendarDate("2026/03/04")).toBeNull();
+    expect(parseCalendarDate(null)).toBeNull();
+    expect(parseCalendarDate(undefined)).toBeNull();
+  });
+});
 
 describe("canonical default timezone", () => {
   it("uses Tokyo for the application calendar day", () => {

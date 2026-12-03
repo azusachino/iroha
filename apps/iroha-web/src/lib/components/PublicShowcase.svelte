@@ -25,7 +25,10 @@
     type PublicSortEntry,
     type PublicSortKey,
   } from "$lib/public/showcase-helpers";
+  import { createLazyPart } from "$lib/public/lazy-part.svelte";
+  import { toMediaRows } from "$lib/public/media";
   import { site } from "$lib/public/site";
+  import { nextTabId } from "$lib/tab-keys";
   import { sportColor } from "@iroha/shared/domain/sport";
   import type {
     Activity,
@@ -35,6 +38,8 @@
     RouteFeatureCollection,
     Summary,
   } from "$lib/public/types";
+  import type { PublicMediaEntry } from "@iroha/shared/domain/public-media";
+  import PublicMediaList from "@iroha/shared/theme-ui/components/PublicMediaList.svelte";
   import PublicReading from "@iroha/shared/theme-ui/grapher/PublicReading.svelte";
   import ActivityHeatmap from "@iroha/shared/theme-ui/components/ActivityHeatmap.svelte";
   import MonthlyBarChart from "@iroha/shared/components/MonthlyBarChart.svelte";
@@ -83,33 +88,36 @@
   });
   let routesLoading = $state(true);
 
-  // Fetch the reading list when its tab becomes visible.
-  let books = $state<Book[]>([]);
-  let booksLoading = $state(true);
-  let booksUnavailable = $state(false);
+  // Each part below is fetched once, when its tab is first shown.
+  const books = createLazyPart<Book>("/public/v1/books");
   let booksSectionEl = $state<HTMLElement>();
-  let booksRequested = false;
-  let _booksPromise: Promise<Book[]> | null = null;
 
-  function ensureBooksLoaded() {
-    if (booksRequested) return;
-    booksRequested = true;
-    if (!_booksPromise) {
-      _booksPromise = fetch("/public/v1/books").then(async (r) => {
-        if (!r.ok) throw new Error("reading list unavailable");
-        return (await r.json()) as Book[];
-      });
-    }
-    _booksPromise
-      .then((list) => {
-        books = Array.isArray(list) ? list : [];
-        booksLoading = false;
-      })
-      .catch(() => {
-        booksUnavailable = true;
-        booksLoading = false;
-      });
-  }
+  // Media tabs: adding one entry here adds a whole tab, panel and fetch.
+  const mediaSections = [
+    {
+      id: "anime",
+      label: "Anime",
+      context: "A record of anime watched",
+      empty: "No anime records yet.",
+      unavailable: "Anime list is temporarily unavailable.",
+      part: createLazyPart<PublicMediaEntry>("/public/v1/anime"),
+    },
+    {
+      id: "games",
+      label: "Games",
+      context: "A record of games played",
+      empty: "No game records yet.",
+      unavailable: "Game list is temporarily unavailable.",
+      part: createLazyPart<PublicMediaEntry>("/public/v1/games"),
+    },
+  ] as const;
+  const archiveSections = [
+    { id: "run", label: "Run", context: "" },
+    { id: "books", label: "Books", context: "A record of books and reading" },
+    ...mediaSections,
+  ] as const;
+  type ArchiveTab = (typeof archiveSections)[number]["id"];
+  const archiveTabIds = archiveSections.map((section) => section.id);
 
   const activeDays = $derived(activeDaysFromActivities(activities));
   const latestDay = $derived(
@@ -123,18 +131,17 @@
       () => yearsFromActivities(initialData?.activities ?? [])[0] ?? "2026",
     ),
   );
-  let archiveTab = $state<"run" | "books">("run");
+  let archiveTab = $state<ArchiveTab>("run");
+  const activeMedia = $derived(
+    mediaSections.find((section) => section.id === archiveTab),
+  );
+  $effect(() => {
+    activeMedia?.part.ensure();
+  });
   function navigateArchiveTabs(event: KeyboardEvent) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    archiveTab =
-      event.key === "Home"
-        ? "run"
-        : event.key === "End"
-          ? "books"
-          : archiveTab === "run"
-            ? "books"
-            : "run";
+    archiveTab = nextTabId(archiveTabIds, archiveTab, event.key) ?? archiveTab;
     const tabs = (event.currentTarget as HTMLElement).parentElement;
     tabs
       ?.querySelector<HTMLButtonElement>(`#archive-tab-${archiveTab}`)
@@ -400,13 +407,13 @@
     const el = booksSectionEl;
     if (!el || !browser) return;
     if (typeof IntersectionObserver === "undefined") {
-      ensureBooksLoaded();
+      books.ensure();
       return;
     }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0]?.isIntersecting) {
-          ensureBooksLoaded();
+          books.ensure();
           observer.disconnect();
         }
       },
@@ -510,7 +517,8 @@
       title={site.name}
       context={archiveTab === "run"
         ? `Observed year: ${selectedYear || "No records"} · ${sportFilter ? formatSport(sportFilter) : "All sports"}`
-        : "A record of books and reading"}
+        : (archiveSections.find((section) => section.id === archiveTab)
+            ?.context ?? "")}
     >
       {#snippet titleSnippet()}
         <a
@@ -596,7 +604,7 @@
       </section>
     {/if}
     <div class="archive-tabs" role="tablist" aria-label="Archive sections">
-      {#each ["run", "books"] as tab (tab)}
+      {#each archiveSections as { id: tab, label } (tab)}
         <button
           type="button"
           role="tab"
@@ -604,10 +612,10 @@
           aria-selected={archiveTab === tab}
           aria-controls={`archive-panel-${tab}`}
           tabindex={archiveTab === tab ? 0 : -1}
-          onclick={() => (archiveTab = tab as "run" | "books")}
+          onclick={() => (archiveTab = tab)}
           onkeydown={navigateArchiveTabs}
         >
-          {tab === "run" ? "Run" : "Books"}
+          {label}
         </button>
       {/each}
     </div>
@@ -750,7 +758,7 @@
           onLoadMore={loadMore}
         />
       </div>
-    {:else}
+    {:else if archiveTab === "books"}
       <div
         class="dashboard"
         role="tabpanel"
@@ -762,14 +770,39 @@
           <h2>Reading</h2>
         </section>
 
-        {#if booksLoading}
+        {#if books.loading}
           <p class="muted">Loading reading list…</p>
-        {:else if booksUnavailable}
+        {:else if books.unavailable}
           <p class="muted">Reading list is temporarily unavailable.</p>
-        {:else if books.length === 0}
+        {:else if books.items.length === 0}
           <p class="muted">No reading records yet.</p>
         {:else}
-          <PublicReading {books} />
+          <PublicReading books={books.items} />
+        {/if}
+      </div>
+    {:else if activeMedia}
+      <div
+        class="dashboard"
+        role="tabpanel"
+        id={`archive-panel-${activeMedia.id}`}
+        aria-labelledby={`archive-tab-${activeMedia.id}`}
+        tabindex="0"
+      >
+        <section class="section-heading">
+          <h2>{activeMedia.label}</h2>
+        </section>
+
+        {#if activeMedia.part.loading}
+          <p class="muted">Loading {activeMedia.label.toLowerCase()} list…</p>
+        {:else if activeMedia.part.unavailable}
+          <p class="muted">{activeMedia.unavailable}</p>
+        {:else if activeMedia.part.items.length === 0}
+          <p class="muted">{activeMedia.empty}</p>
+        {:else}
+          <PublicMediaList
+            label={`${activeMedia.label} list`}
+            rows={toMediaRows(activeMedia.part.items)}
+          />
         {/if}
       </div>
     {/if}

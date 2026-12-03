@@ -1,6 +1,7 @@
 package media
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -120,6 +121,33 @@ func (s *Service) ExportBooks() ([]BookExport, error) {
 		Joins("JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
 		Where("item.media_type = 'book'").
 		Where("progress.status = 'completed'").
+		Order("coalesce(progress.last_update_at, progress.completed_on_value, progress.started_on_value, item.created_at) DESC, item.id DESC").
+		Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// ExportFamily returns the completed and actively in-progress items of one
+// media family (see familyMediaTypes), most recently touched first. Paused
+// items (hidden from the continue shelf), planned and abandoned ones never
+// leave this query, and no score is selected. Like ExportBooks it feeds a
+// sanitized public type only. An unknown family is an error.
+func (s *Service) ExportFamily(family string) ([]MediaExport, error) {
+	types, ok := familyMediaTypes[family]
+	if !ok {
+		return nil, fmt.Errorf("unknown media family %q", family)
+	}
+	var rows []MediaExport
+	if err := s.db.Table("tb_media_items AS item").
+		Select(`item.id, item.title, item.media_type,
+			progress.status AS status,
+			progress.unit AS unit, progress.position AS position, progress.total AS total,
+			CASE WHEN progress.started_on_precision = 'day' THEN progress.started_on_value END AS started_on,
+			CASE WHEN progress.completed_on_precision = 'day' THEN progress.completed_on_value END AS completed_on`).
+		Joins("JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
+		Where("item.media_type IN ?", types).
+		Where("(progress.status = 'completed' OR (progress.status = 'in_progress' AND NOT coalesce(progress.hidden_from_continue, false)))").
 		Order("coalesce(progress.last_update_at, progress.completed_on_value, progress.started_on_value, item.created_at) DESC, item.id DESC").
 		Scan(&rows).Error; err != nil {
 		return nil, err

@@ -47,7 +47,7 @@ func (s *Server) publicRoutes(r chi.Router) {
 		MaxAge:         300,
 	}))
 	r.Use(s.limitByClient(publicRateLimitPerMin, time.Minute))
-	for _, part := range []string{"summary", "activities", "routes", "books", "meta"} {
+	for _, part := range []string{"summary", "activities", "routes", "books", "anime", "games", "meta"} {
 		r.Get("/"+part, s.servePublic(part))
 	}
 	r.Get("/activities/{activityId}", s.handlePublicActivityDetail)
@@ -103,8 +103,8 @@ func (s *Server) servePublic(part string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var snap map[string]publicRepresentation
 		var err error
-		if part == "books" {
-			snap, err = s.publicBooksSnapshot(r)
+		if publicMediaParts[part] {
+			snap, err = s.publicMediaSnapshot(r)
 		} else {
 			snap, err = s.publicSnapshot(r)
 		}
@@ -142,8 +142,22 @@ func (s *Server) publicSnapshot(r *http.Request) (map[string]publicRepresentatio
 	return encoded, nil
 }
 
-func (s *Server) publicBooksSnapshot(r *http.Request) (map[string]publicRepresentation, error) {
-	cache := s.publicBooksCache
+// publicMediaParts are the parts built together from one media snapshot.
+var publicMediaParts = map[string]bool{"books": true, "anime": true, "games": true}
+
+func encodePublicPart(value any) (publicRepresentation, error) {
+	body, err := json.Marshal(value)
+	if err != nil {
+		return publicRepresentation{}, err
+	}
+	body = append(body, '\n')
+	return publicRepresentation{body: body, etag: fmt.Sprintf("\"%x\"", sha256.Sum256(body))}, nil
+}
+
+// publicMediaSnapshot builds every validated media part in one pass, so the
+// books, anime and games parts share one revision check and one cache entry.
+func (s *Server) publicMediaSnapshot(r *http.Request) (map[string]publicRepresentation, error) {
+	cache := s.publicMediaCache
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	now := s.now()
@@ -162,12 +176,26 @@ func (s *Server) publicBooksSnapshot(r *http.Request) (map[string]publicRepresen
 	if err := publicexport.ValidateBooks(books); err != nil {
 		return nil, err
 	}
-	body, err := json.Marshal(books)
+	anime, err := publicexport.Anime(s.deps.MediaService)
 	if err != nil {
 		return nil, err
 	}
-	body = append(body, '\n')
-	encoded := map[string]publicRepresentation{"books": {body: body, etag: fmt.Sprintf("\"%x\"", sha256.Sum256(body))}}
+	if err := publicexport.ValidateAnime(anime); err != nil {
+		return nil, err
+	}
+	games, err := publicexport.Games(s.deps.MediaService)
+	if err != nil {
+		return nil, err
+	}
+	if err := publicexport.ValidateGames(games); err != nil {
+		return nil, err
+	}
+	encoded := make(map[string]publicRepresentation, len(publicMediaParts))
+	for part, value := range map[string]any{"books": books, "anime": anime, "games": games} {
+		if encoded[part], err = encodePublicPart(value); err != nil {
+			return nil, err
+		}
+	}
 	cache.encoded, cache.builtAt, cache.revision = encoded, now, revision
 	return encoded, nil
 }

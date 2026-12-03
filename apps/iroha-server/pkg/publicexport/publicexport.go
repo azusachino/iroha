@@ -138,6 +138,57 @@ func Books(svc *media.Service) ([]Book, error) {
 	return books, nil
 }
 
+// MediaEntry is the sanitized public view of one anime or game record. It is
+// a deliberate, separate type: it MUST NOT carry a score, provider ids,
+// external refs, matching metadata (matched_by, confidence) or notes. The
+// title is the resolved item title; no native title is published.
+// ProgressUnits and ProgressTotal are null when the item has no counted unit.
+type MediaEntry struct {
+	ID            string     `json:"id"`
+	Title         string     `json:"title"`
+	Format        string     `json:"format"`
+	Status        string     `json:"status"`
+	ProgressUnits *float64   `json:"progress_units"`
+	ProgressTotal *float64   `json:"progress_total"`
+	StartedAt     *time.Time `json:"started_at,omitempty"`
+	FinishedAt    *time.Time `json:"finished_at,omitempty"`
+}
+
+// ToMediaEntry sanitizes one exported anime or game row. Progress is dropped
+// (null) when the row has no unit: a bare count would be meaningless.
+func ToMediaEntry(row media.MediaExport) MediaEntry {
+	entry := MediaEntry{
+		ID:         ids.Encode(ids.MediaPrefix, row.ID),
+		Title:      row.Title,
+		Format:     row.MediaType,
+		Status:     row.Status,
+		StartedAt:  row.StartedOn,
+		FinishedAt: row.CompletedOn,
+	}
+	if row.Unit != "" {
+		entry.ProgressUnits, entry.ProgressTotal = row.Position, row.Total
+	}
+	return entry
+}
+
+func mediaEntries(svc *media.Service, family string) ([]MediaEntry, error) {
+	rows, err := svc.ExportFamily(family)
+	if err != nil {
+		return nil, err
+	}
+	entries := make([]MediaEntry, 0, len(rows))
+	for _, row := range rows {
+		entries = append(entries, ToMediaEntry(row))
+	}
+	return entries, nil
+}
+
+// Anime returns the sanitized anime list, most recently touched first.
+func Anime(svc *media.Service) ([]MediaEntry, error) { return mediaEntries(svc, "anime") }
+
+// Games returns the sanitized games list, most recently touched first.
+func Games(svc *media.Service) ([]MediaEntry, error) { return mediaEntries(svc, "game") }
+
 // Summary is a thin pass-through — activities.Summary is already an
 // aggregate, so it carries nothing that needs sanitizing.
 func Summary(svc *activities.Service, year, sport string) (activities.Summary, error) {

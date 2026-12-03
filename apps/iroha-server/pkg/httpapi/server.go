@@ -93,7 +93,7 @@ type Server struct {
 	trustedProxies   []netip.Prefix
 	intakeQuota      *intakeQuota
 	publicCache      *publicSnapshotCache
-	publicBooksCache *publicSnapshotCache
+	publicMediaCache *publicSnapshotCache
 	coverFetcher     *imagefetch.Fetcher
 }
 
@@ -124,7 +124,7 @@ func NewServer(deps Dependencies) http.Handler {
 	}
 	server.intakeQuota = newIntakeQuota(server.now)
 	server.publicCache = &publicSnapshotCache{}
-	server.publicBooksCache = &publicSnapshotCache{}
+	server.publicMediaCache = &publicSnapshotCache{}
 	if server.deps.BriefingRegistry == nil {
 		server.deps.BriefingRegistry, _ = briefing.NewRegistry()
 	}

@@ -66,6 +66,47 @@ func validateBook(book Book) error {
 	return nil
 }
 
+// StatusInProgress is the other public media status, for anime and games.
+const StatusInProgress = "in_progress"
+
+const maxMediaFieldLen = 512
+
+// ValidateAnime checks the independently served anime list.
+func ValidateAnime(entries []MediaEntry) error { return validateMediaEntries("anime", entries) }
+
+// ValidateGames checks the independently served games list.
+func ValidateGames(entries []MediaEntry) error { return validateMediaEntries("game", entries) }
+
+func validateMediaEntries(kind string, entries []MediaEntry) error {
+	for _, entry := range entries {
+		if err := validateMediaEntry(entry); err != nil {
+			return fmt.Errorf("%s %s: %w", kind, entry.ID, err)
+		}
+	}
+	return nil
+}
+
+func validateMediaEntry(entry MediaEntry) error {
+	if !strings.HasPrefix(entry.ID, ids.MediaPrefix+"_") {
+		return fmt.Errorf("id is not %s-prefixed", ids.MediaPrefix)
+	}
+	if strings.TrimSpace(entry.Title) == "" {
+		return fmt.Errorf("empty title")
+	}
+	if len(entry.Title) > maxMediaFieldLen || len(entry.Format) > maxMediaFieldLen {
+		return fmt.Errorf("field too long")
+	}
+	if entry.Status != StatusCompleted && entry.Status != StatusInProgress {
+		return fmt.Errorf("status %q is not public; only %q and %q are", entry.Status, StatusCompleted, StatusInProgress)
+	}
+	for _, v := range []*float64{entry.ProgressUnits, entry.ProgressTotal} {
+		if v != nil && *v < 0 {
+			return fmt.Errorf("negative progress")
+		}
+	}
+	return nil
+}
+
 func validateSummary(summary activities.Summary) error {
 	if summary.Totals.ActivityCount < 0 || summary.Totals.DistanceM < 0 ||
 		summary.Totals.DistanceKnownCount < 0 || summary.Totals.DistanceUnknownCount < 0 ||
