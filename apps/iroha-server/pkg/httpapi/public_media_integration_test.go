@@ -59,7 +59,7 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 	paused := item("anime", "anime_season", "Paused Secret")
 	seedMediaProgress(t, db, paused, "in_progress", "episode", f(3), f(12), true, recent)
 	planned := item("anime", "ova", "Planned Secret")
-	seedMediaProgress(t, db, planned, "planning", "", nil, nil, false, recent)
+	seedMediaProgress(t, db, planned, "planned", "", nil, nil, false, recent)
 	dropped := item("anime", "ona", "Dropped Secret")
 	seedMediaProgress(t, db, dropped, "abandoned", "", nil, nil, false, recent)
 	game := item("game", "game", "Completed Game")

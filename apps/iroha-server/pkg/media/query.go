@@ -132,7 +132,7 @@ func (s *Service) ExportBooks() ([]BookExport, error) {
 // media family (see familyMediaTypes), most recently touched first. Paused
 // items (hidden from the continue shelf), planned and abandoned ones never
 // leave this query, and no score is selected. Like ExportBooks it feeds a
-// sanitized public type only. An unknown family yields no rows.
+// sanitized public type only. An unknown family is an error.
 func (s *Service) ExportFamily(family string) ([]MediaExport, error) {
 	types, ok := familyMediaTypes[family]
 	if !ok {

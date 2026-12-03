@@ -52,8 +52,10 @@ func TestValidateMediaEntryRejects(t *testing.T) {
 	bad := map[string]MediaEntry{
 		"raw uuid": {ID: uuid.NewString(), Title: "x", Status: "completed"},
 		"blank":    {ID: "media_a", Title: " ", Status: "completed"},
+		// Not a stored status: a paused item is in_progress with hidden_from_continue,
+		// and ExportFamily drops it before the validator sees it.
 		"paused":   {ID: "media_a", Title: "x", Status: "paused"},
-		"planned":  {ID: "media_a", Title: "x", Status: "planning"},
+		"planned":  {ID: "media_a", Title: "x", Status: "planned"},
 		"too long": {ID: "media_a", Title: strings.Repeat("x", 513), Status: "completed"},
 		"negative": {ID: "media_a", Title: "x", Status: "completed", ProgressUnits: f64(-1)},
 	}
