@@ -2049,10 +2049,22 @@ components:
       properties:
         id: { type: string }
         title: { type: string }
-        format: { type: string, description: "Granular media type, e.g. anime_season, movie, ona, ova, special or game." }
+        format:
+          {
+            type: string,
+            description: "Granular media type, e.g. anime_season, movie, ona, ova, special or game.",
+          }
         status: { type: string, enum: [completed, in_progress] }
-        progress_units: { type: [number, "null"], description: "Units consumed (e.g. episodes); null when the item has no counted unit." }
-        progress_total: { type: [number, "null"], description: "Total units; null when unknown or uncounted." }
+        progress_units:
+          {
+            type: [number, "null"],
+            description: "Units consumed (e.g. episodes); null when the item has no counted unit.",
+          }
+        progress_total:
+          {
+            type: [number, "null"],
+            description: "Total units; null when unknown or uncounted.",
+          }
         started_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time }
     MetricDimension:
