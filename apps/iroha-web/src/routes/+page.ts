@@ -4,7 +4,10 @@ import type { Activity, Meta, Summary } from "$lib/public/types";
 export const ssr = false;
 export const prerender = false;
 
-export const load: PageLoad = async ({ fetch, url }) => {
+// `satisfies` checks the load against PageLoad without widening its return
+// type: an annotation would erase the object shape to Record<string, any>, and
+// the showcase route re-exports this load, so its PageData would inherit that.
+export const load = (async ({ fetch, url }) => {
   if (url.searchParams.has("date")) {
     return { isCockpit: true };
   }
@@ -28,4 +31,4 @@ export const load: PageLoad = async ({ fetch, url }) => {
       error: "Public activity data is temporarily unavailable.",
     };
   }
-};
+}) satisfies PageLoad;
