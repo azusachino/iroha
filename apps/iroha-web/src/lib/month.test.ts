@@ -3,6 +3,7 @@ import { formatCanonicalMonth } from "@iroha/shared/format/format";
 import {
   canonicalMonth,
   currentYear,
+  MONTH_NUMBER_LABELS,
   MONTH_OPTIONS,
   monthBounds,
   monthOptionsInRange,
@@ -44,6 +45,15 @@ describe("shared month helpers", () => {
     expect(MONTH_OPTIONS).toHaveLength(12);
     expect(MONTH_OPTIONS[0]).toEqual({ value: "1", label: "January" });
     expect(yearOptions(2024, 2026)).toEqual(["2026", "2025", "2024"]);
+  });
+
+  it("labels the twelve chart columns with zero-padded numbers", () => {
+    expect(MONTH_NUMBER_LABELS).toHaveLength(12);
+    expect(MONTH_NUMBER_LABELS[0]).toBe("01");
+    expect(MONTH_NUMBER_LABELS[11]).toBe("12");
+    for (const label of MONTH_NUMBER_LABELS) {
+      expect(label).toMatch(/^\d{2}$/);
+    }
   });
 
   it("derives the canonical current year without local formatting", () => {

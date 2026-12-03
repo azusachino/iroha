@@ -2,23 +2,9 @@
   import PanelFrame from "../../components/PanelFrame.svelte";
   import BarChart from "../components/BarChart.svelte";
   import type { PublicBook } from "../../domain/public-book";
+  import { MONTH_NUMBER_LABELS, MONTH_OPTIONS } from "../../format/month";
 
   let { books }: { books: PublicBook[] } = $props();
-
-  const months = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ];
 
   // Completion dates are calendar dates supplied by the public projection.
   // Never use a start or update time to invent a completion date.
@@ -60,8 +46,9 @@
       ),
   );
   const monthly = $derived(
-    months.map((month, index) => ({
+    MONTH_OPTIONS.map(({ label: month }, index) => ({
       month,
+      label: MONTH_NUMBER_LABELS[index],
       count: visible.filter(
         (book) => Number(completionDate(book)?.slice(5, 7)) === index + 1,
       ).length,
@@ -279,7 +266,7 @@
         role="img"
         aria-label={`Books finished each month in ${selectedYear}: ${monthly.map(({ month, count }) => `${month} ${count}`).join(", ")}`}
       >
-        {#each monthly as { month, count } (month)}
+        {#each monthly as { month, label, count } (month)}
           <div class="month-column" aria-hidden="true">
             <span class="month-count">{count || "·"}</span>
             <span class="month-track"
@@ -288,7 +275,7 @@
                 style={`--fill:${(count / maxMonth) * 100}%`}
               ></span></span
             >
-            <span class="month-label">{month.slice(0, 1)}</span>
+            <span class="month-label">{label}</span>
           </div>
         {/each}
       </div>

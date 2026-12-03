@@ -17,6 +17,13 @@ export const MONTH_OPTIONS = Array.from({ length: 12 }, (_, index) => ({
   }),
 }));
 
+// Narrow per-column labels for a twelve-column month chart. Zero-padded
+// numbers, never initials: "J" cannot tell January from June or July, and the
+// month chart labels all twelve columns at once.
+export const MONTH_NUMBER_LABELS = MONTH_OPTIONS.map(({ value }) =>
+  value.padStart(2, "0"),
+);
+
 // Years with a real record, newest first. Empty when the domain has no
 // data yet -- callers should fall back to lifetime-only in that case.
 export function yearOptionsInRange(bounds: DateBounds): string[] {
