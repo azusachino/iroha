@@ -84,27 +84,31 @@ type Page struct {
 // notes, ratings, reading time or progress detail, so nothing private can
 // leak through queries built on it.
 type BookExport struct {
-	ID          uuid.UUID  `gorm:"column:id"`
-	Title       string     `gorm:"column:title"`
-	AuthorsJSON string     `gorm:"column:authors_json"`
-	Status      string     `gorm:"column:status"`
-	StartedOn   *time.Time `gorm:"column:started_on"`
-	CompletedOn *time.Time `gorm:"column:completed_on"`
+	ID               uuid.UUID  `gorm:"column:id"`
+	Title            string     `gorm:"column:title"`
+	OriginalTitle    string     `gorm:"column:original_title"`
+	OriginalLanguage string     `gorm:"column:original_language"`
+	AuthorsJSON      string     `gorm:"column:authors_json"`
+	Status           string     `gorm:"column:status"`
+	StartedOn        *time.Time `gorm:"column:started_on"`
+	CompletedOn      *time.Time `gorm:"column:completed_on"`
 }
 
 // MediaExport is the minimal read model behind the public anime and games
 // projections. Like BookExport it carries no score, provider id or
 // resolution metadata: it is read from the already-resolved item row.
 type MediaExport struct {
-	ID          uuid.UUID  `gorm:"column:id"`
-	Title       string     `gorm:"column:title"`
-	MediaType   string     `gorm:"column:media_type"`
-	Status      string     `gorm:"column:status"`
-	Unit        string     `gorm:"column:unit"`
-	Position    *float64   `gorm:"column:position"`
-	Total       *float64   `gorm:"column:total"`
-	StartedOn   *time.Time `gorm:"column:started_on"`
-	CompletedOn *time.Time `gorm:"column:completed_on"`
+	ID               uuid.UUID  `gorm:"column:id"`
+	Title            string     `gorm:"column:title"`
+	OriginalTitle    string     `gorm:"column:original_title"`
+	OriginalLanguage string     `gorm:"column:original_language"`
+	MediaType        string     `gorm:"column:media_type"`
+	Status           string     `gorm:"column:status"`
+	Unit             string     `gorm:"column:unit"`
+	Position         *float64   `gorm:"column:position"`
+	Total            *float64   `gorm:"column:total"`
+	StartedOn        *time.Time `gorm:"column:started_on"`
+	CompletedOn      *time.Time `gorm:"column:completed_on"`
 }
 
 type CompletionBucket struct {

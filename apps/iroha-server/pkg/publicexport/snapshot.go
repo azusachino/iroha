@@ -3,10 +3,12 @@ package publicexport
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/azusachino/iroha/apps/iroha-server/pkg/activities"
 	"github.com/azusachino/iroha/apps/iroha-server/pkg/geocode"
+	"github.com/azusachino/iroha/apps/iroha-server/pkg/media"
 )
 
 // Snapshot is the sanitized public projection served live by /public/v1: the
@@ -18,18 +20,80 @@ type Snapshot struct {
 	Meta       Meta
 }
 
-// BuildSnapshot computes and validates the public projection. It never
-// returns data that failed the privacy/schema invariants in Validate.
-func BuildSnapshot(ctx context.Context, activitySvc *activities.Service, geocodeSvc *geocode.Service, now time.Time) (Snapshot, error) {
-	summary, err := Summary(activitySvc, "", "")
+// Scope is the calendar window one public representation covers: a single
+// year, every year, or the records with no usable date. The zero value means
+// every year, so the static export and any caller that predates scoping keep
+// the whole projection.
+type Scope struct {
+	All     bool
+	Undated bool
+	Year    int
+}
+
+// Key is the stable cache name of a scope.
+func (s Scope) Key() string {
+	switch {
+	case s.Undated:
+		return "undated"
+	case s.All || s.Year == 0:
+		return "all"
+	default:
+		return strconv.Itoa(s.Year)
+	}
+}
+
+// YearString is the activity summary's year argument; empty means lifetime.
+func (s Scope) YearString() string {
+	if s.Undated || s.Year == 0 {
+		return ""
+	}
+	return strconv.Itoa(s.Year)
+}
+
+// Bounds returns the half-open instants of the scope's calendar year in loc.
+// The zero scope (every year) has no bounds, which callers read as "no
+// filter" rather than "the epoch".
+func (s Scope) Bounds(loc *time.Location) (time.Time, time.Time, bool) {
+	if s.All || s.Undated || s.Year == 0 {
+		return time.Time{}, time.Time{}, false
+	}
+	if loc == nil {
+		loc = time.UTC
+	}
+	from := time.Date(s.Year, time.January, 1, 0, 0, 0, 0, loc)
+	return from, from.AddDate(1, 0, 0), true
+}
+
+// MediaScope converts the public scope to the media query's export scope.
+func (s Scope) MediaScope() media.ExportScope {
+	switch {
+	case s.Undated:
+		return media.NewUndatedScope()
+	case s.All || s.Year == 0:
+		return media.AllYears()
+	default:
+		return media.NewYearScope(s.Year)
+	}
+}
+
+// BuildSnapshot computes and validates the public projection for one scope. It
+// never returns data that failed the privacy/schema invariants in Validate.
+// loc is the server's calendar timezone: it decides which year an activity
+// instant belongs to, so a scope boundary agrees with the dates shown.
+func BuildSnapshot(ctx context.Context, activitySvc *activities.Service, geocodeSvc *geocode.Service, now time.Time, scope Scope, loc *time.Location) (Snapshot, error) {
+	if loc == nil {
+		loc = time.UTC
+	}
+	summary, err := SummaryInTimezone(activitySvc, scope.YearString(), "", loc.String())
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("build summary: %w", err)
 	}
-	list, err := collectAllActivities(activitySvc)
+	from, to, bounded := scope.Bounds(loc)
+	list, err := collectAllActivities(activitySvc, from, to, bounded)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("collect activities: %w", err)
 	}
-	routes, err := Routes(ctx, activitySvc, geocodeSvc, false)
+	routes, err := Routes(ctx, activitySvc, geocodeSvc, false, scope)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("build routes: %w", err)
 	}

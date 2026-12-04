@@ -13,6 +13,13 @@
     return parseCalendarDate(book.finished_at);
   }
 
+  // The work's own title when the source recorded one; the resolved title is
+  // shown beneath it instead of being thrown away.
+  function originalTitle(book: PublicBook): string | null {
+    const value = book.original_title?.trim();
+    return value && value !== book.title.trim() ? value : null;
+  }
+
   let selection = $state("");
   let trendRange = $state("recent");
   let trendScroller: HTMLDivElement | undefined = $state();
@@ -287,8 +294,10 @@
       {#each visible as book (book.id)}
         <li class="book-row">
           <div>
-            <span class="book-title">{book.title}</span
-            >{#if book.authors.length}<span class="book-authors"
+            <span class="book-title">{originalTitle(book) ?? book.title}</span
+            >{#if originalTitle(book)}<span class="book-resolved"
+                >{book.title}</span
+              >{/if}{#if book.authors.length}<span class="book-authors"
                 >{book.authors.join(", ")}</span
               >{/if}
           </div>
@@ -519,6 +528,12 @@
     display: block;
     font-weight: 600;
     line-height: 1.35;
+  }
+  .book-resolved {
+    display: block;
+    font-size: 0.82rem;
+    line-height: 1.35;
+    color: var(--text-muted);
   }
   .book-authors {
     display: block;

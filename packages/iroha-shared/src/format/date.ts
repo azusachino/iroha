@@ -36,6 +36,11 @@ export function todayInTimezone(
  * Return the value's `YYYY-MM-DD` calendar date, or null when it is not one.
  * Only the leading ten characters are read, so a timestamp keeps its date.
  * Impossible days such as `2026-02-31` are rejected by the round-trip check.
+ *
+ * This is the canonical calendar-date parser. A second spelling of the same
+ * slice-and-test (a local `slice(0, 10)`, `substring`, or an inline
+ * `YYYY-MM-DD` regex) is a review finding, not a gate: a source-regex guard
+ * failed both ways here, so `make check` deliberately does not carry one.
  */
 export function parseCalendarDate(
   value: string | null | undefined,

@@ -48,11 +48,28 @@ Each part serves only the rows below. Every other row, in any media type, stays 
 
 Planning, abandoned, and paused rows are not public. A paused row is an `in_progress` item hidden from the continue shelf.
 
-Book entries carry a title, authors, a status, and dates. Anime, game, and manga entries carry a title, a format, a status, progress, and dates. Dates are published only at day precision, and are omitted when unknown.
+Book entries carry a title, an original title, authors, a status, and dates. Anime, game, and manga entries carry a title, an original title, a format, a status, progress, and dates. Dates are published only at day precision, and are omitted when unknown.
 
+- `original_title` is the work's own title in its own language (`原作の題名`, `潜水员戴夫`), with `original_language` beside it. It comes from the item row, then from its work row; when neither records one the field is omitted rather than filled in from the resolved title. The resolved `title` still ships, so the archive can show a name the reader can search for. This replaced an earlier rule that never published native titles.
 - `progress_units` and `progress_total` are null when the title has no counted unit.
 - Manga progress counts volumes. The unit name is not published.
-- Scores, ratings, provider ids, external refs, matching metadata, notes, reading time, and native titles are never published.
+- Scores, ratings, provider ids, external refs, matching metadata, notes and reading time are never published.
+
+## Scope: one calendar year per part
+
+Every part takes `?year=`, so a visitor downloads one year instead of the whole archive. `routes` alone was 1.08 MB and `manga` 848 rows before scoping.
+
+| Request | Serves |
+| --- | --- |
+| `?year=2026` | That calendar year, in the server's `IROHA_TIMEZONE`. |
+| `?year=all` | Every year, the pre-scope payload. |
+| `?year=undated` | Media rows with neither a completion nor a start date. Media parts only; any other part answers `400 invalid_year`. |
+| no `?year=` | The current calendar year in the server's timezone. |
+| anything else | `400 invalid_year`. There is no silent fallback to every year. |
+
+Each `(part, year)` representation has its own ETag, so a year change is never served another year's cached body, and a changed row only re-downloads the year it belongs to.
+
+Inside a year, media is ordered by completion date, then start date, most recent first, with the item id as the tiebreak. Undated rows sort last. The year a media row belongs to follows the same date: its completion day when that has day precision, otherwise its start day. Month or year precision is never promoted into a day, and no date is inferred.
 
 ## Public-host response policy
 

@@ -103,14 +103,17 @@ func (s *Service) List(filters ListFilters) (Page, error) {
 	return page, nil
 }
 
-// ExportBooks returns completed books only, most recently touched first. The
-// server is the only place that decides what is public: other reading states
-// never leave this query. It feeds the sanitized public projection: callers
-// must map it through a dedicated public type, never expose it as-is.
-func (s *Service) ExportBooks() ([]BookExport, error) {
+// ExportBooks returns completed books inside the scope, newest completion
+// first. The server is the only place that decides what is public: other
+// reading states never leave this query. It feeds the sanitized public
+// projection: callers must map it through a dedicated public type, never
+// expose it as-is.
+func (s *Service) ExportBooks(scope ExportScope) ([]BookExport, error) {
 	var rows []BookExport
-	if err := s.db.Table("tb_media_items AS item").
+	query := s.db.Table("tb_media_items AS item").
 		Select(`item.id, item.title,
+			coalesce(nullif(item.original_title, ''), work.original_title, '') AS original_title,
+			coalesce(work.original_language, '') AS original_language,
 			progress.status AS status,
 			CASE WHEN progress.started_on_precision = 'day' THEN progress.started_on_value END AS started_on,
 			CASE WHEN progress.completed_on_precision = 'day' THEN progress.completed_on_value END AS completed_on,
@@ -119,9 +122,11 @@ func (s *Service) ExportBooks() ([]BookExport, error) {
 				JOIN tb_media_creators AS creator ON creator.id = role.creator_id
 				WHERE role.scope_type = 'item' AND role.scope_id = item.id AND role.role = 'author'), '[]') AS authors_json`).
 		Joins("JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
+		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
 		Where("item.media_type = 'book'").
-		Where("progress.status = 'completed'").
-		Order("coalesce(progress.last_update_at, progress.completed_on_value, progress.started_on_value, item.created_at) DESC, item.id DESC").
+		Where("progress.status = 'completed'")
+	if err := scope.apply(query).
+		Order(scope.order()).
 		Scan(&rows).Error; err != nil {
 		return nil, err
 	}
@@ -129,26 +134,31 @@ func (s *Service) ExportBooks() ([]BookExport, error) {
 }
 
 // ExportFamily returns the completed and actively in-progress items of one
-// media family (see familyMediaTypes), most recently touched first. Paused
-// items (hidden from the continue shelf), planned and abandoned ones never
-// leave this query, and no score is selected. Like ExportBooks it feeds a
-// sanitized public type only. An unknown family is an error.
-func (s *Service) ExportFamily(family string) ([]MediaExport, error) {
+// media family (see familyMediaTypes) inside the scope, newest completion
+// first. Paused items (hidden from the continue shelf), planned and abandoned
+// ones never leave this query, and no score is selected. Like ExportBooks it
+// feeds a sanitized public type only. An unknown family is an error.
+func (s *Service) ExportFamily(family string, scope ExportScope) ([]MediaExport, error) {
 	types, ok := familyMediaTypes[family]
 	if !ok {
 		return nil, fmt.Errorf("unknown media family %q", family)
 	}
 	var rows []MediaExport
-	if err := s.db.Table("tb_media_items AS item").
-		Select(`item.id, item.title, item.media_type,
+	query := s.db.Table("tb_media_items AS item").
+		Select(`item.id, item.title,
+			coalesce(nullif(item.original_title, ''), work.original_title, '') AS original_title,
+			coalesce(work.original_language, '') AS original_language,
+			item.media_type,
 			progress.status AS status,
 			progress.unit AS unit, progress.position AS position, progress.total AS total,
 			CASE WHEN progress.started_on_precision = 'day' THEN progress.started_on_value END AS started_on,
 			CASE WHEN progress.completed_on_precision = 'day' THEN progress.completed_on_value END AS completed_on`).
 		Joins("JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
+		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
 		Where("item.media_type IN ?", types).
-		Where("(progress.status = 'completed' OR (progress.status = 'in_progress' AND NOT coalesce(progress.hidden_from_continue, false)))").
-		Order("coalesce(progress.last_update_at, progress.completed_on_value, progress.started_on_value, item.created_at) DESC, item.id DESC").
+		Where("(progress.status = 'completed' OR (progress.status = 'in_progress' AND NOT coalesce(progress.hidden_from_continue, false)))")
+	if err := scope.apply(query).
+		Order(scope.order()).
 		Scan(&rows).Error; err != nil {
 		return nil, err
 	}

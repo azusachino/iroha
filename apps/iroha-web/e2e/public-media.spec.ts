@@ -66,7 +66,7 @@ test("anime and games tabs load lazily and render honest progress", async ({
     ["games", games],
     ["manga", manga],
   ] as const) {
-    await page.route(`**/public/v1/${part}`, (route) => {
+    await page.route(`**/public/v1/${part}*`, (route) => {
       requested.push(part);
       return route.fulfill({ json });
     });
@@ -117,13 +117,13 @@ test("anime and games tabs say so when empty or unavailable", async ({
   page,
 }) => {
   await installPilotFixtures(page, "public");
-  await page.route("**/public/v1/anime", (route) =>
+  await page.route("**/public/v1/anime*", (route) =>
     route.fulfill({ json: [] }),
   );
-  await page.route("**/public/v1/games", (route) =>
+  await page.route("**/public/v1/games*", (route) =>
     route.fulfill({ status: 503, json: { error: "synthetic failure" } }),
   );
-  await page.route("**/public/v1/manga", (route) =>
+  await page.route("**/public/v1/manga*", (route) =>
     route.fulfill({ json: [] }),
   );
   await page.goto(PUBLIC_BASE_URL);
@@ -141,7 +141,7 @@ test("anime and games tabs say so when empty or unavailable", async ({
 
 test("the manga tab says so when its part is unavailable", async ({ page }) => {
   await installPilotFixtures(page, "public");
-  await page.route("**/public/v1/manga", (route) =>
+  await page.route("**/public/v1/manga*", (route) =>
     route.fulfill({ status: 503, json: { error: "synthetic failure" } }),
   );
   await page.goto(PUBLIC_BASE_URL);

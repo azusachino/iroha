@@ -19,7 +19,7 @@ for (const mode of ["light", "dark"] as const) {
   }) => {
     await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
     const fixture = await installPilotFixtures(page, "public");
-    await page.route("**/public/v1/activities", (route) =>
+    await page.route("**/public/v1/activities*", (route) =>
       route.fulfill({ json: activities }),
     );
     await page.goto(PUBLIC_BASE_URL);

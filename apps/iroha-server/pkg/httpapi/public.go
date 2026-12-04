@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -26,15 +27,55 @@ const (
 	publicSnapshotTTL = 24 * time.Hour
 	// publicCacheControl lets browsers and the edge keep public data a day.
 	publicCacheControl = "public, max-age=86400"
+	// publicScopeQuery selects the calendar window one part covers. Without it
+	// a part serves the current year in the server's timezone.
+	publicScopeQuery = "year"
+	// publicScopeAll keeps every year, which is what the API served before
+	// scoping existed.
+	publicScopeAll = "all"
+	// publicScopeUndated selects records with no usable date. It is meaningful
+	// for the media parts only.
+	publicScopeUndated = "undated"
+	publicScopeMinYear = 1900
+	publicScopeMaxYear = 2999
 )
 
-// publicSnapshotCache holds the last validated projection. Rebuilds are
-// serialized, so a burst of visitors triggers one computation.
+// publicSnapshotCache holds the last validated projection per scope, so a
+// visitor asking for 2026 does not evict the 2025 representation. Rebuilds of
+// one scope are serialized, so a burst of visitors triggers one computation.
 type publicSnapshotCache struct {
-	mu       sync.Mutex
+	mu      sync.Mutex
+	entries map[string]publicCacheEntry
+}
+
+type publicCacheEntry struct {
 	encoded  map[string]publicRepresentation
 	builtAt  time.Time
 	revision string
+}
+
+// parsePublicScope reads ?year= and resolves the server's calendar timezone.
+// An absent parameter is the current year, not "every year": that is what
+// keeps a part from returning a megabyte by default.
+func (s *Server) parsePublicScope(r *http.Request) (publicexport.Scope, *time.Location, error) {
+	loc, err := time.LoadLocation(s.deps.Config.Server.Timezone)
+	if err != nil {
+		return publicexport.Scope{}, nil, fmt.Errorf("load server timezone: %w", err)
+	}
+	raw := strings.TrimSpace(r.URL.Query().Get(publicScopeQuery))
+	switch raw {
+	case "":
+		return publicexport.Scope{Year: s.now().In(loc).Year()}, loc, nil
+	case publicScopeAll:
+		return publicexport.Scope{All: true}, loc, nil
+	case publicScopeUndated:
+		return publicexport.Scope{Undated: true}, loc, nil
+	}
+	year, convErr := strconv.Atoi(raw)
+	if convErr != nil || len(raw) != 4 || year < publicScopeMinYear || year > publicScopeMaxYear {
+		return publicexport.Scope{}, nil, fmt.Errorf("%s must be a four-digit year, %q, or %q", publicScopeQuery, publicScopeAll, publicScopeUndated)
+	}
+	return publicexport.Scope{Year: year}, loc, nil
 }
 
 // publicRoutes serves the anonymous, read-only public projection (ADR-0008:
@@ -101,12 +142,20 @@ func servePublicRepresentation(w http.ResponseWriter, r *http.Request, value pub
 
 func (s *Server) servePublic(part string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		scope, loc, err := s.parsePublicScope(r)
+		if err != nil {
+			writeContractError(w, http.StatusBadRequest, "invalid_year", err.Error())
+			return
+		}
+		if scope.Undated && !publicMediaParts[part] {
+			writeContractError(w, http.StatusBadRequest, "invalid_year", "the undated scope applies to the media parts only")
+			return
+		}
 		var snap map[string]publicRepresentation
-		var err error
 		if publicMediaParts[part] {
-			snap, err = s.publicMediaSnapshot(r)
+			snap, err = s.publicMediaSnapshot(r, scope)
 		} else {
-			snap, err = s.publicSnapshot(r)
+			snap, err = s.publicSnapshot(r, scope, loc)
 		}
 		if err != nil {
 			s.deps.Logger.Error("build public projection", "error", err)
@@ -117,7 +166,7 @@ func (s *Server) servePublic(part string) http.HandlerFunc {
 	}
 }
 
-func (s *Server) publicSnapshot(r *http.Request) (map[string]publicRepresentation, error) {
+func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *time.Location) (map[string]publicRepresentation, error) {
 	cache := s.publicCache
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
@@ -127,10 +176,10 @@ func (s *Server) publicSnapshot(r *http.Request) (map[string]publicRepresentatio
 		return nil, err
 	}
 	revision := fmt.Sprint(vector)
-	if !cache.builtAt.IsZero() && now.Sub(cache.builtAt) < publicSnapshotTTL && revision == cache.revision {
-		return cache.encoded, nil
+	if entry, ok := cache.entries[scope.Key()]; ok && !entry.builtAt.IsZero() && now.Sub(entry.builtAt) < publicSnapshotTTL && revision == entry.revision {
+		return entry.encoded, nil
 	}
-	snap, err := publicexport.BuildSnapshot(r.Context(), s.deps.ActivityService, s.deps.GeocodeService, now)
+	snap, err := publicexport.BuildSnapshot(r.Context(), s.deps.ActivityService, s.deps.GeocodeService, now, scope, loc)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +187,10 @@ func (s *Server) publicSnapshot(r *http.Request) (map[string]publicRepresentatio
 	if err != nil {
 		return nil, err
 	}
-	cache.encoded, cache.builtAt, cache.revision = encoded, now, revision
+	if cache.entries == nil {
+		cache.entries = make(map[string]publicCacheEntry)
+	}
+	cache.entries[scope.Key()] = publicCacheEntry{encoded: encoded, builtAt: now, revision: revision}
 	return encoded, nil
 }
 
@@ -154,9 +206,10 @@ func encodePublicPart(value any) (publicRepresentation, error) {
 	return publicRepresentation{body: body, etag: fmt.Sprintf("\"%x\"", sha256.Sum256(body))}, nil
 }
 
-// publicMediaSnapshot builds every validated media part in one pass, so the
-// books, anime, games and manga parts share one revision check and one cache entry.
-func (s *Server) publicMediaSnapshot(r *http.Request) (map[string]publicRepresentation, error) {
+// publicMediaSnapshot builds every validated media part for one scope in one
+// pass, so the books, anime, games and manga parts share one revision check
+// and one cache entry.
+func (s *Server) publicMediaSnapshot(r *http.Request, scope publicexport.Scope) (map[string]publicRepresentation, error) {
 	cache := s.publicMediaCache
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
@@ -166,31 +219,32 @@ func (s *Server) publicMediaSnapshot(r *http.Request) (map[string]publicRepresen
 		return nil, err
 	}
 	revision := fmt.Sprint(vector)
-	if !cache.builtAt.IsZero() && now.Sub(cache.builtAt) < publicSnapshotTTL && revision == cache.revision {
-		return cache.encoded, nil
+	if entry, ok := cache.entries[scope.Key()]; ok && !entry.builtAt.IsZero() && now.Sub(entry.builtAt) < publicSnapshotTTL && revision == entry.revision {
+		return entry.encoded, nil
 	}
-	books, err := publicexport.Books(s.deps.MediaService)
+	mediaScope := scope.MediaScope()
+	books, err := publicexport.Books(s.deps.MediaService, mediaScope)
 	if err != nil {
 		return nil, err
 	}
 	if err := publicexport.ValidateBooks(books); err != nil {
 		return nil, err
 	}
-	anime, err := publicexport.Anime(s.deps.MediaService)
+	anime, err := publicexport.Anime(s.deps.MediaService, mediaScope)
 	if err != nil {
 		return nil, err
 	}
 	if err := publicexport.ValidateAnime(anime); err != nil {
 		return nil, err
 	}
-	games, err := publicexport.Games(s.deps.MediaService)
+	games, err := publicexport.Games(s.deps.MediaService, mediaScope)
 	if err != nil {
 		return nil, err
 	}
 	if err := publicexport.ValidateGames(games); err != nil {
 		return nil, err
 	}
-	manga, err := publicexport.Manga(s.deps.MediaService)
+	manga, err := publicexport.Manga(s.deps.MediaService, mediaScope)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +257,10 @@ func (s *Server) publicMediaSnapshot(r *http.Request) (map[string]publicRepresen
 			return nil, err
 		}
 	}
-	cache.encoded, cache.builtAt, cache.revision = encoded, now, revision
+	if cache.entries == nil {
+		cache.entries = make(map[string]publicCacheEntry)
+	}
+	cache.entries[scope.Key()] = publicCacheEntry{encoded: encoded, builtAt: now, revision: revision}
 	return encoded, nil
 }
 

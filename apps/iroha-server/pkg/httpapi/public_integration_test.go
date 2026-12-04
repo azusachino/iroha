@@ -25,7 +25,7 @@ func TestIntegrationPublicProjectionIsAnonymousCachedAndFresh(t *testing.T) {
 	t.Cleanup(func() { resetIntegrationDB(t, db) })
 	server := newIntegrationServer(t, db)
 
-	empty := publicGet(t, server, "/public/v1/activities")
+	empty := publicGet(t, server, "/public/v1/activities?year=all")
 	if empty.Code != http.StatusOK || empty.Body.String() != "[]\n" && empty.Body.String() != "[]" {
 		t.Fatalf("empty activities = %d %q", empty.Code, empty.Body.String())
 	}
@@ -37,7 +37,7 @@ func TestIntegrationPublicProjectionIsAnonymousCachedAndFresh(t *testing.T) {
 	if emptyTag == "" {
 		t.Fatal("empty projection needs a validator")
 	}
-	conditional := httptest.NewRequest(http.MethodGet, "/public/v1/activities", nil)
+	conditional := httptest.NewRequest(http.MethodGet, "/public/v1/activities?year=all", nil)
 	conditional.Header.Set("If-None-Match", emptyTag)
 	matched := httptest.NewRecorder()
 	server.ServeHTTP(matched, conditional)
@@ -55,7 +55,7 @@ func TestIntegrationPublicProjectionIsAnonymousCachedAndFresh(t *testing.T) {
 	waitForImportStatus(t, server, importID, imports.StatusCompleted)
 
 	var list []map[string]any
-	rec := publicGet(t, server, "/public/v1/activities")
+	rec := publicGet(t, server, "/public/v1/activities?year=all")
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || len(list) != 1 {
 		t.Fatalf("activities after import = %d %s (%v)", rec.Code, rec.Body.String(), err)
 	}
@@ -65,7 +65,7 @@ func TestIntegrationPublicProjectionIsAnonymousCachedAndFresh(t *testing.T) {
 	if changed.Code != http.StatusOK || changed.Header().Get("ETag") == emptyTag || !bytes.Equal(changed.Body.Bytes(), rec.Body.Bytes()) {
 		t.Fatalf("revision rebuild reused old validator: %d %v", changed.Code, changed.Header())
 	}
-	current := httptest.NewRequest(http.MethodGet, "/public/v1/activities", nil)
+	current := httptest.NewRequest(http.MethodGet, "/public/v1/activities?year=all", nil)
 	current.Header.Set("If-None-Match", changed.Header().Get("ETag"))
 	matched = httptest.NewRecorder()
 	server.ServeHTTP(matched, current)
@@ -73,7 +73,7 @@ func TestIntegrationPublicProjectionIsAnonymousCachedAndFresh(t *testing.T) {
 		t.Fatalf("new revision match: %d %s", matched.Code, matched.Body.String())
 	}
 
-	for _, path := range []string{"/public/v1/summary", "/public/v1/routes", "/public/v1/meta", "/public/v1/activities/" + id} {
+	for _, path := range []string{"/public/v1/summary?year=all", "/public/v1/routes?year=all", "/public/v1/meta?year=all", "/public/v1/activities/" + id} {
 		if rec := publicGet(t, server, path); rec.Code != http.StatusOK {
 			t.Errorf("GET %s = %d %s", path, rec.Code, rec.Body.String())
 		}
@@ -84,7 +84,7 @@ func TestIntegrationPublicProjectionIsAnonymousCachedAndFresh(t *testing.T) {
 		}
 	}
 	post := httptest.NewRecorder()
-	server.ServeHTTP(post, httptest.NewRequest(http.MethodPost, "/public/v1/activities", nil))
+	server.ServeHTTP(post, httptest.NewRequest(http.MethodPost, "/public/v1/activities?year=all", nil))
 	if post.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("POST public = %d, want 405", post.Code)
 	}

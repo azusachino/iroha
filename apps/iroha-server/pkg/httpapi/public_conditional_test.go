@@ -18,13 +18,13 @@ import (
 )
 
 func TestPublicRouterConditionalMethodsAndRateLimit(t *testing.T) {
-	now := time.Now()
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	encoded, err := encodePublicSnapshot(publicexport.Snapshot{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := NewServer(Dependencies{Now: func() time.Time { return now }}).(*Server)
-	s.publicCache = &publicSnapshotCache{encoded: encoded, builtAt: now, revision: "map[]"}
+	s.publicCache = &publicSnapshotCache{entries: map[string]publicCacheEntry{"2026": {encoded: encoded, builtAt: now, revision: "map[]"}}}
 	for name, headers := range map[string]http.Header{
 		"strong":   {"If-Match": {encoded["meta"].etag}},
 		"wildcard": {"If-Match": {"*"}},
@@ -50,7 +50,7 @@ func TestPublicRouterConditionalMethodsAndRateLimit(t *testing.T) {
 		}
 	}
 	s = NewServer(Dependencies{Now: func() time.Time { return now }}).(*Server)
-	s.publicCache = &publicSnapshotCache{encoded: encoded, builtAt: now, revision: "map[]"}
+	s.publicCache = &publicSnapshotCache{entries: map[string]publicCacheEntry{"2026": {encoded: encoded, builtAt: now, revision: "map[]"}}}
 	for index := 0; index <= publicRateLimitPerMin; index++ {
 		r := httptest.NewRequest(http.MethodGet, "/public/v1/meta", nil)
 		r.Header.Set("Origin", "https://fixture.example.invalid")
@@ -79,19 +79,19 @@ func TestPublicBuildErrorPrecedesValidators(t *testing.T) {
 		r.Header.Set(header, "*")
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
-		if w.Code != http.StatusInternalServerError || !strings.Contains(w.Body.String(), "public_unavailable") || w.Header().Get("ETag") != "" || !s.publicCache.builtAt.IsZero() {
+		if w.Code != http.StatusInternalServerError || !strings.Contains(w.Body.String(), "public_unavailable") || w.Header().Get("ETag") != "" || len(s.publicCache.entries) != 0 {
 			t.Fatalf("build error masked by %s: %d %s", header, w.Code, w.Body.String())
 		}
 	}
 }
 
 func TestPublicSnapshotValidator(t *testing.T) {
-	now := time.Now()
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	encoded, err := encodePublicSnapshot(publicexport.Snapshot{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{now: func() time.Time { return now }, publicCache: &publicSnapshotCache{encoded: encoded, builtAt: now, revision: "map[]"}}
+	s := &Server{now: func() time.Time { return now }, publicCache: &publicSnapshotCache{entries: map[string]publicCacheEntry{"2026": {encoded: encoded, builtAt: now, revision: "map[]"}}}}
 	handler := s.servePublic("meta")
 	first := httptest.NewRecorder()
 	handler(first, httptest.NewRequest(http.MethodGet, "/public/v1/meta", nil))
@@ -156,7 +156,7 @@ func TestPublicSnapshotValidator(t *testing.T) {
 	if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("ETag") != "" || w.Header().Get("Content-Type") != "" || w.Body.Len() != 0 {
 		t.Fatal("412 must not be cached as a public representation")
 	}
-	reused, err := s.publicSnapshot(r)
+	reused, err := s.publicSnapshot(r, publicexport.Scope{Year: 2026}, time.UTC)
 	if err != nil || &reused["meta"].body[0] != &encoded["meta"].body[0] {
 		t.Fatal("cache hit re-encoded representation")
 	}
@@ -186,7 +186,7 @@ func TestPublicRepresentationIdentity(t *testing.T) {
 }
 
 func TestPublicMediaPartsAnswerIfNoneMatch(t *testing.T) {
-	now := time.Now()
+	now := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 	encoded := map[string]publicRepresentation{}
 	for _, part := range []string{"books", "anime", "games", "manga"} {
 		rep, err := encodePublicPart([]publicexport.MediaEntry{})
@@ -196,7 +196,7 @@ func TestPublicMediaPartsAnswerIfNoneMatch(t *testing.T) {
 		encoded[part] = rep
 	}
 	s := NewServer(Dependencies{Now: func() time.Time { return now }}).(*Server)
-	s.publicMediaCache = &publicSnapshotCache{encoded: encoded, builtAt: now, revision: "map[]"}
+	s.publicMediaCache = &publicSnapshotCache{entries: map[string]publicCacheEntry{"2026": {encoded: encoded, builtAt: now, revision: "map[]"}}}
 	for part, rep := range encoded {
 		r := httptest.NewRequest(http.MethodGet, "/public/v1/"+part, nil)
 		r.Header.Set("If-None-Match", rep.etag)

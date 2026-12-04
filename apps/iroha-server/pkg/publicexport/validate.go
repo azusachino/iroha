@@ -52,6 +52,9 @@ func validateBook(book Book) error {
 	if strings.TrimSpace(book.Title) == "" {
 		return fmt.Errorf("empty title")
 	}
+	if len(book.Title) > maxMediaFieldLen || len(book.OriginalTitle) > maxMediaFieldLen || len(book.OriginalLanguage) > maxMediaFieldLen {
+		return fmt.Errorf("field too long")
+	}
 	if book.Status != StatusCompleted {
 		return fmt.Errorf("status %q is not public; only %q books are", book.Status, StatusCompleted)
 	}
@@ -98,6 +101,9 @@ func validateMediaEntry(entry MediaEntry) error {
 	}
 	if len(entry.Title) > maxMediaFieldLen || len(entry.Format) > maxMediaFieldLen {
 		return fmt.Errorf("field too long")
+	}
+	if len(entry.OriginalTitle) > maxMediaFieldLen || len(entry.OriginalLanguage) > maxMediaFieldLen {
+		return fmt.Errorf("original title field too long")
 	}
 	if entry.Status != StatusCompleted && entry.Status != StatusInProgress {
 		return fmt.Errorf("status %q is not public; only %q and %q are", entry.Status, StatusCompleted, StatusInProgress)

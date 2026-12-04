@@ -25,7 +25,7 @@ async function fakeAuthenticatedCockpit(
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.route("**/public/v1/summary", (route) =>
+  await page.route("**/public/v1/summary*", (route) =>
     route.fulfill({
       json: {
         totals: {
@@ -38,13 +38,13 @@ test.beforeEach(async ({ page }) => {
       },
     }),
   );
-  await page.route("**/public/v1/activities", (route) =>
+  await page.route("**/public/v1/activities*", (route) =>
     route.fulfill({ json: [] }),
   );
-  await page.route("**/public/v1/meta", (route) =>
+  await page.route("**/public/v1/meta*", (route) =>
     route.fulfill({ json: { generated_at: "2026-11-01T00:00:00Z" } }),
   );
-  await page.route("**/public/v1/routes", (route) =>
+  await page.route("**/public/v1/routes*", (route) =>
     route.fulfill({ json: { type: "FeatureCollection", features: [] } }),
   );
 });
