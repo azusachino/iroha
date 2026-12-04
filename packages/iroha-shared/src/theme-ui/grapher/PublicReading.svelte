@@ -5,7 +5,19 @@
   import { parseCalendarDate } from "../../format/date";
   import { MONTH_NUMBER_LABELS, MONTH_OPTIONS } from "../../format/month";
 
-  let { books }: { books: PublicBook[] } = $props();
+  // The archive owns the calendar scope: the reading panel renders the year it
+  // was given and asks for another one instead of filtering a multi-year list.
+  let {
+    books,
+    years = [],
+    selected,
+    onSelect,
+  }: {
+    books: PublicBook[];
+    years?: { year: number; books: number }[];
+    selected?: string;
+    onSelect?: (scope: string) => void;
+  } = $props();
 
   // Completion dates are calendar dates supplied by the public projection.
   // Never use a start or update time to invent a completion date.
@@ -21,18 +33,37 @@
   }
 
   let selection = $state("");
+  const undatedScope = "undated";
   let trendRange = $state("recent");
   let trendScroller: HTMLDivElement | undefined = $state();
-  const yearly = $derived.by(() => {
+  // The trend needs every year's completion count. When the archive supplies
+  // the year index, that is the source: the list itself only holds one year.
+  const yearly = $derived.by((): [string, number][] => {
     const counts = new Map<string, number>();
+    for (const { year, books: count } of years) {
+      counts.set(String(year), count);
+    }
+    // The rows win for the years they cover: they are what the chart draws, so
+    // a subset (one year from the archive, or a spec's own list) stays honest.
+    const seen = new Map<string, number>();
     for (const book of books) {
       const year = completionDate(book)?.slice(0, 4);
-      if (year) counts.set(year, (counts.get(year) ?? 0) + 1);
+      if (year) seen.set(year, (seen.get(year) ?? 0) + 1);
     }
+    for (const [year, count] of seen) counts.set(year, count);
     return [...counts].sort(([a], [b]) => b.localeCompare(a));
   });
   const undated = $derived(books.filter((book) => !completionDate(book)));
-  const selectedYear = $derived(selection || yearly[0]?.[0] || "undated");
+  const selectedYear = $derived(
+    selected || selection || yearly[0]?.[0] || "undated",
+  );
+  // Picking a year here asks the archive for that year; the panel never filters
+  // a list it does not own when a scope was supplied.
+  $effect(() => {
+    if (!onSelect) return;
+    const next = selection;
+    if (next && next !== selected) onSelect(next);
+  });
   const visible = $derived(
     books
       .filter((book) => {
@@ -140,7 +171,11 @@
     </div>
     <div class="total">
       <strong>{books.length}</strong><span
-        >books finished<br />all time</span
+        >books finished<br />{onSelect
+          ? selectedYear === undatedScope
+            ? "date unavailable"
+            : selectedYear
+          : "all time"}</span
       >
     </div>
   </header>
@@ -162,8 +197,8 @@
             >{year} · {count} {count === 1 ? "book" : "books"}</option
           >
         {/each}
-        {#if undated.length}<option value="undated"
-            >Date unavailable · {undated.length}</option
+        {#if undated.length || onSelect}<option value="undated"
+            >Date unavailable{undated.length ? ` · ${undated.length}` : ""}</option
           >{/if}
       </select>
     </label>

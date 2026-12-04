@@ -197,6 +197,11 @@ test("undated books with long titles fit a narrow screen", async ({ page }) => {
   await page.goto(PUBLIC_BASE_URL);
   await page.getByRole("tab", { name: "Books" }).click();
   const section = page.getByRole("region", { name: "Reading list" });
+  // The archive owns the year now, so the undated bucket is a scope of its own
+  // rather than a section that always rides along with a year.
+  await section
+    .getByRole("combobox", { name: "Reading year" })
+    .selectOption("undated");
   await expect(section.locator(".total strong")).toHaveText("1");
   await expect(section.getByText("Undated books")).toBeVisible();
   await expect(section.getByText("LongUnbrokenTitle".repeat(20))).toBeVisible();

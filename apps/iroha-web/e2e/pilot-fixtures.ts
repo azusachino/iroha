@@ -108,6 +108,30 @@ const emptySummary = {
   by_sport: [],
 };
 const routes = { type: "FeatureCollection", features: [] };
+// fixtureYears is the year index the real server would build for this fixture:
+// a row per year with a completion, plus the current year so the default year
+// is always selectable.
+function fixtureYears(activityCount: number) {
+  const counts = new Map<number, number>();
+  for (const book of books) {
+    const finished = book.finished_at;
+    if (!finished) continue;
+    const year = Number(finished.slice(0, 4));
+    counts.set(year, (counts.get(year) ?? 0) + 1);
+  }
+  const current = new Date().getFullYear();
+  return [...new Set([...counts.keys(), current])]
+    .sort((a, b) => b - a)
+    .map((year) => ({
+      year,
+      activities: year === current ? activityCount : 0,
+      books: counts.get(year) ?? 0,
+      anime: 0,
+      games: 0,
+      manga: 0,
+    }));
+}
+
 const books: PublicBook[] = [
   {
     id: "media-synthetic-one",
@@ -365,6 +389,9 @@ export async function installPilotFixtures(
       meta: {
         generated_at: instant,
         activity_count: records.length,
+        // Mirrors the server: one entry per year that holds a record, newest
+        // first. The archive offers exactly these years.
+        years: fixtureYears(records.length),
       },
     };
     const key = path.split("/").pop()!;

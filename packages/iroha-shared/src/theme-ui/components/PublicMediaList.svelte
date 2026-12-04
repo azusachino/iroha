@@ -3,11 +3,52 @@
   import type { PublicMediaRow } from "../../domain/public-media";
 
   let { label, rows }: { label: string; rows: PublicMediaRow[] } = $props();
+
+  const MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+  ];
+
+  // The server orders one year newest first, so grouping by walking the list
+  // keeps that order: a heading opens a month, and the rows under it belong to
+  // that month. Undated rows fall into their own trailing group.
+  const groups = $derived.by(() => {
+    const out: { key: string; label: string; rows: PublicMediaRow[] }[] = [];
+    for (const row of rows) {
+      const key = row.date?.slice(0, 7) ?? "undated";
+      let group = out.at(-1);
+      if (!group || group.key !== key) {
+        const month = row.date ? Number(row.date.slice(5, 7)) : 0;
+        group = {
+          key,
+          label: month
+            ? `${MONTHS[month - 1]} ${row.date?.slice(0, 4)}`
+            : "Date unavailable",
+          rows: [],
+        };
+        out.push(group);
+      }
+      group.rows.push(row);
+    }
+    return out;
+  });
 </script>
 
 <PanelFrame {label}>
   <ul class="media-list">
-    {#each rows as row (row.id)}
+    {#each groups as group (group.key)}
+      <li class="month-heading"><h3>{group.label}</h3></li>
+      {#each group.rows as row (row.id)}
       <li class="media-row">
         <div class="media-main">
           {#if row.originalTitle}
@@ -28,6 +69,7 @@
           >
         {/if}
       </li>
+      {/each}
     {/each}
   </ul>
 </PanelFrame>
@@ -49,6 +91,22 @@
   }
   .media-row:last-child {
     border-bottom: 0;
+  }
+  .month-heading {
+    margin: 1.1rem 0 0;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .month-heading:first-child {
+    margin-top: 0;
+  }
+  .month-heading h3 {
+    margin: 0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-muted);
   }
   .media-main {
     min-width: 0;
