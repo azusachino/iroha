@@ -88,7 +88,7 @@ func TestIntegrationPublicBooksAreSanitizedAndRevisionFresh(t *testing.T) {
 	}
 
 	bumpMediaRevision(t, db)
-	rec := publicGet(t, server, "/public/v1/books")
+	rec := publicGet(t, server, "/public/v1/books?year=all")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET books = %d %s", rec.Code, rec.Body.String())
 	}
@@ -134,7 +134,7 @@ func TestIntegrationPublicBooksAreSanitizedAndRevisionFresh(t *testing.T) {
 	more := seedItem(t, db, moreWork, "book", "第三本书")
 	seedBookProgress(t, db, more, "completed", &recent, &recent)
 	bumpMediaRevision(t, db)
-	conditional := httptest.NewRequest(http.MethodGet, "/public/v1/books", nil)
+	conditional := httptest.NewRequest(http.MethodGet, "/public/v1/books?year=all", nil)
 	conditional.Header.Set("If-None-Match", etag)
 	rebuilt := httptest.NewRecorder()
 	server.ServeHTTP(rebuilt, conditional)
@@ -153,10 +153,10 @@ func TestIntegrationPublicBooksAreSanitizedAndRevisionFresh(t *testing.T) {
 		t.Fatalf("seed invalid book: %v", err)
 	}
 	bumpMediaRevision(t, db)
-	if got := publicGet(t, server, "/public/v1/books"); got.Code != http.StatusInternalServerError {
+	if got := publicGet(t, server, "/public/v1/books?year=all"); got.Code != http.StatusInternalServerError {
 		t.Fatalf("invalid books response = %d, want 500", got.Code)
 	}
-	if got := publicGet(t, server, "/public/v1/summary"); got.Code != http.StatusOK {
+	if got := publicGet(t, server, "/public/v1/summary?year=all"); got.Code != http.StatusOK {
 		t.Fatalf("invalid book broke activity summary: %d %s", got.Code, got.Body.String())
 	}
 }

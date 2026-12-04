@@ -37,14 +37,14 @@ func Export(ctx context.Context, activityService *activities.Service, geocodeSer
 		return ExportResult{}, fmt.Errorf("build summary: %w", err)
 	}
 
-	activityList, err := collectAllActivities(activityService)
+	activityList, err := collectAllActivities(activityService, time.Time{}, time.Time{}, false)
 	if err != nil {
 		return ExportResult{}, fmt.Errorf("collect activities: %w", err)
 	}
 
 	routes := RouteFeatureCollection{}
 	if !opts.Privacy {
-		routes, err = Routes(ctx, activityService, geocodeService, false)
+		routes, err = Routes(ctx, activityService, geocodeService, false, Scope{All: true})
 		if err != nil {
 			return ExportResult{}, fmt.Errorf("build routes: %w", err)
 		}
@@ -118,16 +118,20 @@ func Export(ctx context.Context, activityService *activities.Service, geocodeSer
 	return ExportResult{ActivityCount: len(activityList), RouteCount: len(routes.Features)}, nil
 }
 
-// collectAllActivities pages through every activity via Activities,
-// following its encoded cursor, to build the full sanitized dataset for a
-// static snapshot. A static export has no notion of "next page" for a caller
-// to request later, so this drives pagination to completion rather than
+// collectAllActivities pages through every activity in the window via
+// Activities, following its encoded cursor, to build the full sanitized
+// dataset for one snapshot. A snapshot has no notion of "next page" for a
+// caller to request later, so this drives pagination to completion rather than
 // returning one page at a time like the (now-removed) live handler did.
-func collectAllActivities(svc *activities.Service) ([]Activity, error) {
+// bounded=false means the window is unbounded (the whole history).
+func collectAllActivities(svc *activities.Service, from, to time.Time, bounded bool) ([]Activity, error) {
 	const pageLimit = 100
 
 	all := []Activity{}
 	filters := activities.ListFilters{Limit: pageLimit}
+	if bounded {
+		filters.StartedFrom, filters.StartedTo = &from, &to
+	}
 	for {
 		page, err := Activities(svc, filters)
 		if err != nil {

@@ -33,6 +33,16 @@ export function formatMediaProgress(
   return units > 0 ? String(units) : null;
 }
 
+/** The work's own title, or null when it is absent or is the resolved title. */
+export function originalTitleOf(
+  original: string | null | undefined,
+  resolved: string,
+): string | null {
+  const value = original?.trim();
+  if (!value || value === resolved.trim()) return null;
+  return value;
+}
+
 /** Adapt the public wire payload into the shared media list contract. */
 export function toMediaRows(entries: PublicMediaEntry[]): PublicMediaRow[] {
   return entries.map((entry) => {
@@ -41,6 +51,7 @@ export function toMediaRows(entries: PublicMediaEntry[]): PublicMediaRow[] {
     return {
       id: entry.id,
       title: entry.title,
+      originalTitle: originalTitleOf(entry.original_title, entry.title),
       format: FORMAT_LABELS[entry.format] ?? titleCase(entry.format),
       status: STATUS_LABELS[entry.status] ?? titleCase(entry.status),
       progress: formatMediaProgress(entry.progress_units, entry.progress_total),

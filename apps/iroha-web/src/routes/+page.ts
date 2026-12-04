@@ -1,5 +1,6 @@
 import type { PageLoad } from "./$types";
 import type { Activity, Meta, Summary } from "$lib/public/types";
+import { publicPartPath } from "$lib/public/scope";
 
 export const ssr = false;
 export const prerender = false;
@@ -13,7 +14,7 @@ export const load = (async ({ fetch, url }) => {
   }
   try {
     const get = async <T>(path: string): Promise<T> => {
-      const res = await fetch(`/public/v1/${path}`);
+      const res = await fetch(publicPartPath(path));
       if (!res.ok) {
         throw new Error("Public activity data is temporarily unavailable.");
       }

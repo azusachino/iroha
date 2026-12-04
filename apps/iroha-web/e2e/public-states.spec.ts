@@ -277,7 +277,7 @@ test("pending or failing reads are never reported as not found", async ({
     releaseDetail = resolve;
   });
   let heldDetailReads = 0;
-  await page.route("**/public/v1/activities/synthetic-2026", async (route) => {
+  await page.route("**/public/v1/activities/synthetic-2026*", async (route) => {
     heldDetailReads += 1;
     await gate;
     await route.fulfill({ status: 503, json: { error: "synthetic failure" } });

@@ -10,7 +10,12 @@
     {#each rows as row (row.id)}
       <li class="media-row">
         <div class="media-main">
-          <span class="media-title">{row.title}</span>
+          {#if row.originalTitle}
+            <span class="media-title">{row.originalTitle}</span>
+            <span class="media-resolved">{row.title}</span>
+          {:else}
+            <span class="media-title">{row.title}</span>
+          {/if}
           <span class="media-meta"
             >{[row.format, row.status, row.progress]
               .filter(Boolean)
@@ -53,6 +58,12 @@
     display: block;
     font-weight: 600;
     line-height: 1.35;
+  }
+  .media-resolved {
+    display: block;
+    font-size: 0.82rem;
+    line-height: 1.35;
+    color: var(--text-muted);
   }
   .media-meta,
   .media-date {

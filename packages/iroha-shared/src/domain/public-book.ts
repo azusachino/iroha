@@ -6,6 +6,9 @@
 export interface PublicBook {
   id: string;
   title: string;
+  /** The work's own title in its own language; absent when the source recorded none. */
+  original_title?: string | null;
+  original_language?: string | null;
   authors: string[];
   status: "completed";
   started_at?: string;

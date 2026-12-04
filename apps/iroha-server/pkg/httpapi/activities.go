@@ -317,7 +317,7 @@ func (s *Server) handleActivityBounds(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleActivityRoutes(w http.ResponseWriter, r *http.Request) {
-	collection, err := publicexport.Routes(r.Context(), s.deps.ActivityService, s.deps.GeocodeService, true)
+	collection, err := publicexport.Routes(r.Context(), s.deps.ActivityService, s.deps.GeocodeService, true, publicexport.Scope{All: true})
 	if err != nil {
 		s.deps.Logger.Error("activity routes", "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to load routes")

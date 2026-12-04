@@ -92,12 +92,14 @@ func Activities(svc *activities.Service, filters activities.ListFilters) (Activi
 // source-provider ids, external refs, notes, ratings, reading time or
 // progress detail. Do not replace it with the private media DTO.
 type Book struct {
-	ID         string     `json:"id"`
-	Title      string     `json:"title"`
-	Authors    []string   `json:"authors"`
-	Status     string     `json:"status"`
-	StartedAt  *time.Time `json:"started_at,omitempty"`
-	FinishedAt *time.Time `json:"finished_at,omitempty"`
+	ID               string     `json:"id"`
+	Title            string     `json:"title"`
+	OriginalTitle    string     `json:"original_title,omitempty"`
+	OriginalLanguage string     `json:"original_language,omitempty"`
+	Authors          []string   `json:"authors"`
+	Status           string     `json:"status"`
+	StartedAt        *time.Time `json:"started_at,omitempty"`
+	FinishedAt       *time.Time `json:"finished_at,omitempty"`
 }
 
 // ToBook sanitizes one exported book for public consumption.
@@ -112,18 +114,21 @@ func ToBook(row media.BookExport) (Book, error) {
 		authors = []string{}
 	}
 	return Book{
-		ID:         ids.Encode(ids.MediaPrefix, row.ID),
-		Title:      row.Title,
-		Authors:    authors,
-		Status:     row.Status,
-		StartedAt:  row.StartedOn,
-		FinishedAt: row.CompletedOn,
+		ID:               ids.Encode(ids.MediaPrefix, row.ID),
+		Title:            row.Title,
+		OriginalTitle:    row.OriginalTitle,
+		OriginalLanguage: row.OriginalLanguage,
+		Authors:          authors,
+		Status:           row.Status,
+		StartedAt:        row.StartedOn,
+		FinishedAt:       row.CompletedOn,
 	}, nil
 }
 
-// Books returns the sanitized reading list, most recently touched first.
-func Books(svc *media.Service) ([]Book, error) {
-	rows, err := svc.ExportBooks()
+// Books returns the sanitized reading list inside the scope, newest
+// completion first.
+func Books(svc *media.Service, scope media.ExportScope) ([]Book, error) {
+	rows, err := svc.ExportBooks(scope)
 	if err != nil {
 		return nil, err
 	}
@@ -138,32 +143,37 @@ func Books(svc *media.Service) ([]Book, error) {
 	return books, nil
 }
 
-// MediaEntry is the sanitized public view of one anime or game record. It is
-// a deliberate, separate type: it MUST NOT carry a score, provider ids,
-// external refs, matching metadata (matched_by, confidence) or notes. The
-// title is the resolved item title; no native title is published.
-// ProgressUnits and ProgressTotal are null when the item has no counted unit.
+// MediaEntry is the sanitized public view of one anime, game or manga record.
+// It is a deliberate, separate type: it MUST NOT carry a score, provider ids,
+// external refs, matching metadata (matched_by, confidence) or notes. Title is
+// the resolved item title; OriginalTitle is the work's own title in its own
+// language and is omitted when the source did not record one. ProgressUnits
+// and ProgressTotal are null when the item has no counted unit.
 type MediaEntry struct {
-	ID            string     `json:"id"`
-	Title         string     `json:"title"`
-	Format        string     `json:"format"`
-	Status        string     `json:"status"`
-	ProgressUnits *float64   `json:"progress_units"`
-	ProgressTotal *float64   `json:"progress_total"`
-	StartedAt     *time.Time `json:"started_at,omitempty"`
-	FinishedAt    *time.Time `json:"finished_at,omitempty"`
+	ID               string     `json:"id"`
+	Title            string     `json:"title"`
+	OriginalTitle    string     `json:"original_title,omitempty"`
+	OriginalLanguage string     `json:"original_language,omitempty"`
+	Format           string     `json:"format"`
+	Status           string     `json:"status"`
+	ProgressUnits    *float64   `json:"progress_units"`
+	ProgressTotal    *float64   `json:"progress_total"`
+	StartedAt        *time.Time `json:"started_at,omitempty"`
+	FinishedAt       *time.Time `json:"finished_at,omitempty"`
 }
 
-// ToMediaEntry sanitizes one exported anime or game row. Progress is dropped
-// (null) when the row has no unit: a bare count would be meaningless.
+// ToMediaEntry sanitizes one exported anime, game or manga row. Progress is
+// dropped (null) when the row has no unit: a bare count would be meaningless.
 func ToMediaEntry(row media.MediaExport) MediaEntry {
 	entry := MediaEntry{
-		ID:         ids.Encode(ids.MediaPrefix, row.ID),
-		Title:      row.Title,
-		Format:     row.MediaType,
-		Status:     row.Status,
-		StartedAt:  row.StartedOn,
-		FinishedAt: row.CompletedOn,
+		ID:               ids.Encode(ids.MediaPrefix, row.ID),
+		Title:            row.Title,
+		OriginalTitle:    row.OriginalTitle,
+		OriginalLanguage: row.OriginalLanguage,
+		Format:           row.MediaType,
+		Status:           row.Status,
+		StartedAt:        row.StartedOn,
+		FinishedAt:       row.CompletedOn,
 	}
 	if row.Unit != "" {
 		entry.ProgressUnits, entry.ProgressTotal = row.Position, row.Total
@@ -171,8 +181,8 @@ func ToMediaEntry(row media.MediaExport) MediaEntry {
 	return entry
 }
 
-func mediaEntries(svc *media.Service, family string) ([]MediaEntry, error) {
-	rows, err := svc.ExportFamily(family)
+func mediaEntries(svc *media.Service, family string, scope media.ExportScope) ([]MediaEntry, error) {
+	rows, err := svc.ExportFamily(family, scope)
 	if err != nil {
 		return nil, err
 	}
@@ -183,20 +193,35 @@ func mediaEntries(svc *media.Service, family string) ([]MediaEntry, error) {
 	return entries, nil
 }
 
-// Anime returns the sanitized anime list, most recently touched first.
-func Anime(svc *media.Service) ([]MediaEntry, error) { return mediaEntries(svc, "anime") }
+// Anime returns the sanitized anime list inside the scope, newest completion
+// first.
+func Anime(svc *media.Service, scope media.ExportScope) ([]MediaEntry, error) {
+	return mediaEntries(svc, "anime", scope)
+}
 
-// Games returns the sanitized games list, most recently touched first.
-func Games(svc *media.Service) ([]MediaEntry, error) { return mediaEntries(svc, "game") }
+// Games returns the sanitized games list inside the scope, newest completion
+// first.
+func Games(svc *media.Service, scope media.ExportScope) ([]MediaEntry, error) {
+	return mediaEntries(svc, "game", scope)
+}
 
-// Manga returns the sanitized manga list (manga, one-shot, light novel), most
-// recently touched first. Its progress counts volumes; the unit is not published.
-func Manga(svc *media.Service) ([]MediaEntry, error) { return mediaEntries(svc, "manga_book") }
+// Manga returns the sanitized manga list (manga, one-shot, light novel) inside
+// the scope, newest completion first. Its progress counts volumes; the unit is
+// not published.
+func Manga(svc *media.Service, scope media.ExportScope) ([]MediaEntry, error) {
+	return mediaEntries(svc, "manga_book", scope)
+}
 
 // Summary is a thin pass-through — activities.Summary is already an
 // aggregate, so it carries nothing that needs sanitizing.
 func Summary(svc *activities.Service, year, sport string) (activities.Summary, error) {
 	return svc.Summary(year, sport)
+}
+
+// SummaryInTimezone groups the aggregate in the server's calendar timezone, so
+// a year boundary agrees with the year an activity's date is shown under.
+func SummaryInTimezone(svc *activities.Service, year, sport, timezone string) (activities.Summary, error) {
+	return svc.SummaryInTimezone(year, sport, timezone)
 }
 
 // Meta carries when a static snapshot was generated, so the public site can
@@ -233,21 +258,29 @@ type RouteFeatureProps struct {
 	CityStatus string `json:"city_status"`
 }
 
-// Routes returns every activity route line, decimated for snapshot size, with
-// a best-effort city label resolved from
-// the existing geocode cache. EnqueueRefresh is the only place that ever
-// warms the geocode cache, so refreshOnMiss must be true for the live
-// /api/v1/activities/routes handler (it's how city labels resolve at all over
-// time); the read-only iroha-export-public CLI passes false, since a static
-// export run shouldn't be triggering new background lookups.
-func Routes(ctx context.Context, activitySvc *activities.Service, geocodeSvc *geocode.Service, refreshOnMiss bool) (RouteFeatureCollection, error) {
+// Routes returns the activity route lines inside the scope, decimated for
+// snapshot size, with a best-effort city label resolved from the existing
+// geocode cache. EnqueueRefresh is the only place that ever warms the geocode
+// cache, so refreshOnMiss must be true for the live /api/v1/activities/routes
+// handler (it's how city labels resolve at all over time); the read-only
+// iroha-export-public CLI passes false, since a static export run shouldn't be
+// triggering new background lookups. The undated scope has no routes: a route
+// line always belongs to a dated activity.
+func Routes(ctx context.Context, activitySvc *activities.Service, geocodeSvc *geocode.Service, refreshOnMiss bool, scope Scope) (RouteFeatureCollection, error) {
 	lines, err := activitySvc.RouteLines()
 	if err != nil {
 		return RouteFeatureCollection{}, fmt.Errorf("route lines: %w", err)
 	}
 
+	year := scope.YearString()
 	features := make([]RouteFeature, 0, len(lines))
 	for _, line := range lines {
+		if scope.Undated {
+			continue
+		}
+		if year != "" && line.Year != year {
+			continue
+		}
 		city := "Unknown"
 		cityStatus := "pending"
 		if len(line.Points) > 0 && geocodeSvc != nil {

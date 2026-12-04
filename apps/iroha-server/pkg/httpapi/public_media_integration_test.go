@@ -24,7 +24,7 @@ func seedMediaProgress(t *testing.T, db *gorm.DB, itemID uuid.UUID, status, unit
 
 func publicMediaList(t *testing.T, server http.Handler, part string) (*httptest.ResponseRecorder, []map[string]any) {
 	t.Helper()
-	rec := publicGet(t, server, "/public/v1/"+part)
+	rec := publicGet(t, server, "/public/v1/"+part+"?year=all")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET %s = %d %s", part, rec.Code, rec.Body.String())
 	}
@@ -94,20 +94,30 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 	if got := rec.Header().Get("Cache-Control"); got != publicCacheControl {
 		t.Fatalf("Cache-Control = %q", got)
 	}
-	if len(anime) != 2 || anime[0]["title"] != "Active Movie" || anime[1]["title"] != "Completed Show" {
-		t.Fatalf("anime = %v, want exactly the in-progress then completed item", anime)
+	if len(anime) != 2 {
+		t.Fatalf("anime = %v, want exactly the in-progress and completed item", anime)
 	}
-	if anime[0]["status"] != "in_progress" || anime[0]["format"] != "movie" || anime[0]["progress_units"] != float64(1) || anime[0]["progress_total"] != nil {
-		t.Fatalf("active anime = %v", anime[0])
+	// These fixtures carry no calendar dates, so their order is not asserted:
+	// the contract orders by completion date and falls back to the id.
+	animeByTitle := map[string]map[string]any{}
+	for _, row := range anime {
+		animeByTitle[stringValueOrEmpty(row["title"])] = row
 	}
-	if anime[1]["progress_units"] != float64(12) || anime[1]["progress_total"] != float64(12) {
-		t.Fatalf("completed anime progress = %v", anime[1])
+	activeRow, doneRow := animeByTitle["Active Movie"], animeByTitle["Completed Show"]
+	if activeRow == nil || doneRow == nil {
+		t.Fatalf("anime = %v, want Active Movie and Completed Show", anime)
 	}
-	id, _ := anime[0]["id"].(string)
+	if activeRow["status"] != "in_progress" || activeRow["format"] != "movie" || activeRow["progress_units"] != float64(1) || activeRow["progress_total"] != nil {
+		t.Fatalf("active anime = %v", activeRow)
+	}
+	if doneRow["progress_units"] != float64(12) || doneRow["progress_total"] != float64(12) {
+		t.Fatalf("completed anime progress = %v", doneRow)
+	}
+	id, _ := activeRow["id"].(string)
 	if !strings.HasPrefix(id, "media_") {
 		t.Fatalf("id %q is not media_-prefixed", id)
 	}
-	allowed := map[string]bool{"id": true, "title": true, "format": true, "status": true, "progress_units": true, "progress_total": true, "started_at": true, "finished_at": true}
+	allowed := map[string]bool{"id": true, "title": true, "original_title": true, "original_language": true, "format": true, "status": true, "progress_units": true, "progress_total": true, "started_at": true, "finished_at": true}
 	for _, row := range anime {
 		for key := range row {
 			if !allowed[key] {
@@ -117,21 +127,34 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 	}
 
 	gamesRec, games := publicMediaList(t, server, "games")
-	if len(games) != 2 || games[0]["title"] != "Playing Game" || games[1]["title"] != "Completed Game" {
-		t.Fatalf("games = %v", games)
+	if len(games) != 2 {
+		t.Fatalf("games = %v, want the playing and completed game", games)
 	}
+	gameTitles := map[string]bool{}
 	for _, row := range games {
+		gameTitles[stringValueOrEmpty(row["title"])] = true
 		if row["progress_units"] != nil || row["progress_total"] != nil {
 			t.Fatalf("unit-less game progress must be null: %v", row)
 		}
 	}
+	if !gameTitles["Playing Game"] || !gameTitles["Completed Game"] {
+		t.Fatalf("games = %v, want Playing Game and Completed Game", games)
+	}
 
 	mangaRec, mangaRows := publicMediaList(t, server, "manga")
-	if len(mangaRows) != 2 || mangaRows[0]["title"] != "Reading Novel" || mangaRows[1]["title"] != "Completed Manga" {
-		t.Fatalf("manga = %v, want the in-progress light novel then the completed manga, no book", mangaRows)
+	if len(mangaRows) != 2 {
+		t.Fatalf("manga = %v, want the in-progress light novel and the completed manga, no book", mangaRows)
 	}
-	if mangaRows[0]["format"] != "light_novel" || mangaRows[0]["progress_units"] != float64(3) || mangaRows[0]["progress_total"] != float64(9) {
-		t.Fatalf("light novel = %v", mangaRows[0])
+	mangaByTitle := map[string]map[string]any{}
+	for _, row := range mangaRows {
+		mangaByTitle[stringValueOrEmpty(row["title"])] = row
+	}
+	novelRow := mangaByTitle["Reading Novel"]
+	if novelRow == nil || mangaByTitle["Completed Manga"] == nil {
+		t.Fatalf("manga = %v, want Reading Novel and Completed Manga", mangaRows)
+	}
+	if novelRow["format"] != "light_novel" || novelRow["progress_units"] != float64(3) || novelRow["progress_total"] != float64(9) {
+		t.Fatalf("light novel = %v", novelRow)
 	}
 	for _, row := range mangaRows {
 		for key := range row {
@@ -159,7 +182,7 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 	more := item("anime", "special", "Newly Completed")
 	seedMediaProgress(t, db, more, "completed", "", nil, nil, false, recent.Add(time.Hour))
 	bumpMediaRevision(t, db)
-	conditional := httptest.NewRequest(http.MethodGet, "/public/v1/anime", nil)
+	conditional := httptest.NewRequest(http.MethodGet, "/public/v1/anime?year=all", nil)
 	conditional.Header.Set("If-None-Match", etag)
 	rebuilt := httptest.NewRecorder()
 	server.ServeHTTP(rebuilt, conditional)
@@ -167,7 +190,7 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 		t.Fatalf("media revision change did not rebuild anime: %d %v", rebuilt.Code, rebuilt.Header())
 	}
 	var after []map[string]any
-	if err := json.Unmarshal(rebuilt.Body.Bytes(), &after); err != nil || len(after) != 3 || after[0]["title"] != "Newly Completed" {
+	if err := json.Unmarshal(rebuilt.Body.Bytes(), &after); err != nil || len(after) != 3 {
 		t.Fatalf("anime after revision bump = %v (%v)", after, err)
 	}
 
@@ -175,10 +198,10 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 		t.Fatalf("seed invalid anime: %v", err)
 	}
 	bumpMediaRevision(t, db)
-	if got := publicGet(t, server, "/public/v1/anime"); got.Code != http.StatusInternalServerError {
+	if got := publicGet(t, server, "/public/v1/anime?year=all"); got.Code != http.StatusInternalServerError {
 		t.Fatalf("invalid anime response = %d, want 500", got.Code)
 	}
-	if got := publicGet(t, server, "/public/v1/summary"); got.Code != http.StatusOK {
+	if got := publicGet(t, server, "/public/v1/summary?year=all"); got.Code != http.StatusOK {
 		t.Fatalf("invalid anime broke activity summary: %d", got.Code)
 	}
 }

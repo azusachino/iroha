@@ -64,13 +64,13 @@ const activity = {
 
 async function installMapFixtures(page: import("@playwright/test").Page) {
   const fixture = await installPilotFixtures(page, "public");
-  await page.route("**/public/v1/routes", (route) =>
+  await page.route("**/public/v1/routes*", (route) =>
     route.fulfill({ json: routes }),
   );
-  await page.route("**/public/v1/activities", (route) =>
+  await page.route("**/public/v1/activities*", (route) =>
     route.fulfill({ json: [activity] }),
   );
-  await page.route("**/public/v1/activities/map-record", (route) =>
+  await page.route("**/public/v1/activities/map-record*", (route) =>
     route.fulfill({ status: 503, json: { error: "summary-only fixture" } }),
   );
   await page.route("**/tile.openstreetmap.org/**", (route) =>
@@ -383,7 +383,7 @@ test("public selected rich detail still loads its approved view", async ({
   page,
 }) => {
   await installMapFixtures(page);
-  await page.route("**/public/v1/activities/map-record", (route) =>
+  await page.route("**/public/v1/activities/map-record*", (route) =>
     route.fulfill({
       json: {
         activity,

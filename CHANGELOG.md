@@ -7,6 +7,15 @@ contract between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- **Year-scoped public parts** (#263): every `/public/v1` part takes `?year=YYYY`, `?year=all` or `?year=undated`, and a bare request serves the current calendar year in `IROHA_TIMEZONE`. Each `(part, year)` representation carries its own ETag, so one changed row re-downloads one year instead of the whole archive (`routes` alone was 1.08 MB). An unknown value is `400 invalid_year`; `undated` is accepted by the media parts only.
+- **Original work titles in the archive** (#263): `books`, `anime`, `games` and `manga` entries carry `original_title` and `original_language`, taken from the item row and then its work row, and omitted when neither records one. The panels show the work's own title with the resolved title beneath it when the two differ.
+
+### Changed
+
+- **Media ordering follows completion**, newest first, then start date, with the item id as the tiebreak; undated rows sort last. The previous order was "most recently touched", which no calendar view could read.
+
 ## [0.6.1-rc1] - 2026-12-04
 
 ### Added

@@ -26,6 +26,7 @@
     type PublicSortKey,
   } from "$lib/public/showcase-helpers";
   import { createLazyPart } from "$lib/public/lazy-part.svelte";
+  import { publicPartPath } from "$lib/public/scope";
   import { toMediaRows } from "$lib/public/media";
   import { site } from "$lib/public/site";
   import { nextTabId } from "$lib/tab-keys";
@@ -89,7 +90,7 @@
   let routesLoading = $state(true);
 
   // Each part below is fetched once, when its tab is first shown.
-  const books = createLazyPart<Book>("/public/v1/books");
+  const books = createLazyPart<Book>(publicPartPath("books"));
   let booksSectionEl = $state<HTMLElement>();
 
   // Media tabs: adding one entry here adds a whole tab, panel and fetch.
@@ -100,7 +101,7 @@
       context: "A record of anime watched",
       empty: "No anime records yet.",
       unavailable: "Anime list is temporarily unavailable.",
-      part: createLazyPart<PublicMediaEntry>("/public/v1/anime"),
+      part: createLazyPart<PublicMediaEntry>(publicPartPath("anime")),
     },
     {
       id: "games",
@@ -108,7 +109,7 @@
       context: "A record of games played",
       empty: "No game records yet.",
       unavailable: "Game list is temporarily unavailable.",
-      part: createLazyPart<PublicMediaEntry>("/public/v1/games"),
+      part: createLazyPart<PublicMediaEntry>(publicPartPath("games")),
     },
     {
       id: "manga",
@@ -117,7 +118,7 @@
       note: "Volumes: progress counts volumes read.",
       empty: "No manga records yet.",
       unavailable: "Manga list is temporarily unavailable.",
-      part: createLazyPart<PublicMediaEntry>("/public/v1/manga"),
+      part: createLazyPart<PublicMediaEntry>(publicPartPath("manga")),
     },
   ] as const;
   const archiveSections = [
@@ -372,7 +373,7 @@
     if (routesRequested) return;
     routesRequested = true;
     if (!_routesPromise) {
-      _routesPromise = fetch("/public/v1/routes").then(
+      _routesPromise = fetch(publicPartPath("routes")).then(
         (r) => r.json() as Promise<RouteFeatureCollection>,
       );
     }
@@ -437,17 +438,17 @@
     loadError = null;
     try {
       const [s, a, m] = await Promise.all([
-        fetch("/public/v1/summary").then(async (r) => {
+        fetch(publicPartPath("summary")).then(async (r) => {
           if (!r.ok)
             throw new Error("Public activity data is temporarily unavailable.");
           return r.json();
         }),
-        fetch("/public/v1/activities").then(async (r) => {
+        fetch(publicPartPath("activities")).then(async (r) => {
           if (!r.ok)
             throw new Error("Public activity data is temporarily unavailable.");
           return r.json();
         }),
-        fetch("/public/v1/meta").then(async (r) => {
+        fetch(publicPartPath("meta")).then(async (r) => {
           if (!r.ok)
             throw new Error("Public activity data is temporarily unavailable.");
           return r.json();

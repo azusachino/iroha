@@ -76,7 +76,7 @@ test("yearly trend scales beyond a decade and includes empty years", async ({
   const years = Array.from({ length: 16 }, (_, index) => 2010 + index).filter(
     (year) => year !== 2018,
   );
-  await page.route("**/public/v1/books", (route) =>
+  await page.route("**/public/v1/books*", (route) =>
     route.fulfill({
       json: years.map((year) => ({
         id: String(year),
@@ -146,7 +146,7 @@ test("yearly trend scales beyond a decade and includes empty years", async ({
 test("distant dates do not make the trend unbounded", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await installPilotFixtures(page, "public");
-  await page.route("**/public/v1/books", (route) =>
+  await page.route("**/public/v1/books*", (route) =>
     route.fulfill({
       json: ["0000", "2025"].map((year) => ({
         id: year,
@@ -182,7 +182,7 @@ test("distant dates do not make the trend unbounded", async ({ page }) => {
 test("undated books with long titles fit a narrow screen", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await installPilotFixtures(page, "public");
-  await page.route("**/public/v1/books", (route) =>
+  await page.route("**/public/v1/books*", (route) =>
     route.fulfill({
       json: [
         {
@@ -208,7 +208,7 @@ test("undated books with long titles fit a narrow screen", async ({ page }) => {
 
 test("public reading section handles an empty book list", async ({ page }) => {
   await installPilotFixtures(page, "public");
-  await page.route("**/public/v1/books", (route) =>
+  await page.route("**/public/v1/books*", (route) =>
     route.fulfill({
       json: [],
     }),
@@ -222,7 +222,7 @@ test("public reading section quiets itself when the part is unavailable", async 
   page,
 }) => {
   await installPilotFixtures(page, "public");
-  await page.route("**/public/v1/books", (route) =>
+  await page.route("**/public/v1/books*", (route) =>
     route.fulfill({ status: 503, json: { error: "synthetic failure" } }),
   );
   await page.goto(PUBLIC_BASE_URL);
