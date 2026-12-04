@@ -21,10 +21,11 @@ export const load = (async ({ fetch, url }) => {
       return (await res.json()) as T;
     };
     // The year index comes first: every part is scoped, and there is no
-    // "every year" request to fall back on.
-    const scope = String(new Date().getFullYear());
-    const [meta, summary, activities] = await Promise.all([
-      get<Meta>("meta", scope),
+    // "every year" request to fall back on. The archive opens on the newest
+    // year it holds, which is the current year whenever that year has records.
+    const meta = await get<Meta>("meta", String(new Date().getFullYear()));
+    const scope = String(meta.years?.[0]?.year ?? new Date().getFullYear());
+    const [summary, activities] = await Promise.all([
       get<Summary>("summary", scope),
       get<Activity[]>("activities", scope),
     ]);

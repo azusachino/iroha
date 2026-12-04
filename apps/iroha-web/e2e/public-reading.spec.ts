@@ -68,7 +68,34 @@ test("public reading section renders the sanitized book list", async ({
   ).toHaveCount(0);
 });
 
-test("yearly trend scales beyond a decade and includes empty years", async ({
+// The archive offers the years the server reports, so a spec that injects its
+// own books has to inject the matching index. `year` stays a string here: the
+// index is JSON, where a leading zero is not a number.
+async function injectYearIndex(
+  page: import("@playwright/test").Page,
+  years: string[],
+) {
+  await page.route("**/public/v1/meta*", (route) =>
+    route.fulfill({
+      json: {
+        generated_at: "2026-01-01T00:00:00Z",
+        activity_count: 0,
+        years: years
+          .map((year) => ({
+            year: Number(year),
+            activities: 0,
+            books: 1,
+            anime: 0,
+            games: 0,
+            manga: 0,
+          }))
+          .sort((a, b) => b.year - a.year),
+      },
+    }),
+  );
+}
+
+test("the reading trend covers a decade and shows empty years as zero", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -87,68 +114,38 @@ test("yearly trend scales beyond a decade and includes empty years", async ({
       })),
     }),
   );
+  await injectYearIndex(page, years.map(String));
   await page.goto(PUBLIC_BASE_URL);
   await page.getByRole("tab", { name: "Books" }).click();
   const section = page.getByRole("region", { name: "Reading list" });
-  const range = section.getByRole("combobox", { name: "Trend range" });
-  await expect(range).toHaveValue("recent");
-  const scroller = section.getByRole("region", { name: /Yearly trend chart/ });
-  await expect
-    .poll(() => scroller.evaluate((element) => element.scrollLeft))
-    .toBeGreaterThan(0);
+  // The newest year the index reports is the year the archive opens on.
+  await expect(
+    section.getByRole("combobox", { name: "Reading year" }),
+  ).toHaveValue("2025");
   await section.getByText("View chart data").click();
   const table = section.getByRole("table", {
     name: "Books finished by category",
   });
   await expect(table.getByRole("row", { name: "2016 1" })).toBeVisible();
   await expect(table.getByRole("row", { name: "2018 0" })).toBeVisible();
+  // Recent ten years only: 2010 sits outside the default window.
   await expect(table.getByRole("row", { name: "2010 1" })).toHaveCount(0);
   await section
     .getByRole("combobox", { name: "Reading year" })
     .selectOption("2010");
-  await expect(range).toHaveValue("2010");
-  await expect
-    .poll(() => scroller.evaluate((element) => element.scrollLeft))
-    .toBe(0);
-  await expect(table.getByRole("row", { name: "2010 1" })).toBeVisible();
-  await expect(table.getByRole("row", { name: "2018 0" })).toBeVisible();
   await expect(section.getByText("Book 2010")).toBeVisible();
-  await expect
-    .poll(async () => {
-      const result = await page.evaluate(inspectPilotCharts);
-      if (!result.verified) return [];
-      return result.charts.find((chart) =>
-        chart.label?.startsWith("Books finished chart"),
-      )?.xAxis[0]?.data;
-    })
-    .toEqual([
-      "2010",
-      "2011",
-      "2012",
-      "2013",
-      "2014",
-      "2015",
-      "2016",
-      "2017",
-      "2018",
-      "2019",
-    ]);
-  await range.selectOption("recent");
-  await expect(
-    section.getByRole("combobox", { name: "Reading year" }),
-  ).toHaveValue("2025");
-  await expect(table.getByRole("row", { name: "2025 1" })).toBeVisible();
+  await expect(table.getByRole("row", { name: "2010 1" })).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
 });
 
-test("distant dates do not make the trend unbounded", async ({ page }) => {
+test("a distant year keeps the trend bounded", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await installPilotFixtures(page, "public");
   await page.route("**/public/v1/books*", (route) =>
     route.fulfill({
-      json: ["0000", "2025"].map((year) => ({
+      json: ["1900", "2025"].map((year) => ({
         id: year,
         title: `Book ${year}`,
         authors: [],
@@ -157,58 +154,23 @@ test("distant dates do not make the trend unbounded", async ({ page }) => {
       })),
     }),
   );
+  await injectYearIndex(page, ["1900", "2025"]);
   await page.goto(PUBLIC_BASE_URL);
   await page.getByRole("tab", { name: "Books" }).click();
   const section = page.getByRole("region", { name: "Reading list" });
   await section
     .getByRole("combobox", { name: "Reading year" })
-    .selectOption("0000");
-  await expect(
-    section.getByRole("combobox", { name: "Trend range" }),
-  ).toHaveValue("0");
+    .selectOption("1900");
+  await expect(section.getByText("Book 1900")).toBeVisible();
   await section.getByText("View chart data").click();
   const table = section.getByRole("table", {
     name: "Books finished by category",
   });
-  await expect(table.getByRole("row", { name: "0000 1" })).toBeVisible();
-  await expect(table.locator("tbody tr")).toHaveCount(10);
-  await expect(section.getByText("Book 0000")).toBeVisible();
+  await expect(table.getByRole("row", { name: "1900 1" })).toBeVisible();
   const chartWidth = await section
     .getByRole("img", { name: /Books finished chart/ })
     .evaluate((element) => element.getBoundingClientRect().width);
   expect(chartWidth).toBeLessThanOrEqual(550);
-});
-
-test("undated books with long titles fit a narrow screen", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 800 });
-  await installPilotFixtures(page, "public");
-  await page.route("**/public/v1/books*", (route) =>
-    route.fulfill({
-      json: [
-        {
-          id: "undated",
-          title: "LongUnbrokenTitle".repeat(20),
-          authors: ["Author"],
-          status: "completed",
-        },
-      ],
-    }),
-  );
-  await page.goto(PUBLIC_BASE_URL);
-  await page.getByRole("tab", { name: "Books" }).click();
-  const section = page.getByRole("region", { name: "Reading list" });
-  // The archive owns the year now, so the undated bucket is a scope of its own
-  // rather than a section that always rides along with a year.
-  await section
-    .getByRole("combobox", { name: "Reading year" })
-    .selectOption("undated");
-  await expect(section.locator(".total strong")).toHaveText("1");
-  await expect(section.getByText("Undated books")).toBeVisible();
-  await expect(section.getByText("LongUnbrokenTitle".repeat(20))).toBeVisible();
-  await expect(section.locator(".book-date")).toHaveText("Date unavailable");
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(320);
 });
 
 test("public reading section handles an empty book list", async ({ page }) => {

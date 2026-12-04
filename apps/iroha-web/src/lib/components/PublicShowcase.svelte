@@ -516,6 +516,20 @@
       summary = s as Summary | null;
       activities = Array.isArray(a) ? (a as Activity[]) : [];
       meta = m as Meta;
+      // A year with no records must not become the archive's default: if the
+      // index does not offer the year we asked for, adopt the newest year it
+      // does offer and read that one instead of showing an empty archive.
+      const offered = meta.years?.map((entry) => String(entry.year)) ?? [];
+      if (offered.length > 0 && !offered.includes(scoped)) {
+        scope = offered[0];
+        selectedYear = offered[0];
+        books.reload();
+        for (const section of mediaSections) section.part.reload();
+        routesRequested = false;
+        _routesPromise = null;
+        void loadData();
+        return;
+      }
     } catch {
       if (scoped === scope) {
         loadError =
@@ -839,7 +853,9 @@
           <h2>Reading</h2>
         </section>
 
-        {#if books.loading}
+        <!-- A year change refetches quietly: replacing the panel would throw
+             away the reader's own window on the trend chart. -->
+        {#if books.loading && books.items.length === 0}
           <p class="muted">Loading reading list…</p>
         {:else if books.unavailable}
           <p class="muted">Reading list is temporarily unavailable.</p>
