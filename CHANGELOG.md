@@ -7,6 +7,28 @@ contract between minor versions.
 
 ## [Unreleased]
 
+## [0.6.1-rc1] - 2026-12-04
+
+### Added
+
+- **Public media archive parts** (#260, #261): `/public/v1` serves `anime`, `games` and `manga` beside `summary`, `activities`, `activities/{id}`, `routes` and `books`. Every part lists public item IDs, titles, statuses and supported dates, excludes source IDs, provider IDs, notes, scores and exact progress, and the four media parts share one `readcache.NamespaceMedia` revision check. The archive gains Anime, Games and Manga tabs; the Manga panel states its counts are volumes. Public media statuses are `completed`, or `in_progress` with `hidden_from_continue` false — paused is not a status. `docs/public-site-publishing.md` names every part and the families it covers.
+- **One canonical calendar-date parser** (`parseCalendarDate`): the public archive adapter, the reading list and the shared format helpers share it instead of three spellings of "leading ten characters plus a `YYYY-MM-DD` test".
+
+### Changed
+
+- **Cockpit on the focal band** (#237, #246): Reports, Library, Patterns and To-Go adopt the shared focal band, `PanelFrame` and `EmptyNote` primitives, the tinted-canvas light tokens and the shared scales; the reports period statements are annotated with the specific `CONSTRAINTS.md` entries they carry, and the cockpit scroll/pager/overview end-to-end assertions were restored rather than dropped.
+- **Reading chart month labels** (#257): the public reading chart labels its columns `01`–`12` instead of single letters, so the axis matches the rest of the app.
+- **SvelteKit 3.4.1** (#258): the root load's return is declared with `satisfies PageLoad`. The previous `: PageLoad` annotation widened the return type, and `showcase` re-exporting it was the real cause of red #252; this fixes it with no suppression.
+- **`quality-floor-guard` counts assertions per file** and flags only a net loss, so a test rewritten with one more assertion than it replaces passes. Residual risk, stated in #261: two meaningful assertions replaced by two trivial ones still pass.
+- **Tooling** (#239, #240, #243, #244): the container runtime is resolved once and every operation runs through its own builder; the six TS-tree checks run on Bun with a parity gate against their Python originals, and the seven Python checkers were then deleted with the coverage floor re-based; five unused explorers were deleted and the coverage floor re-based again.
+- **Lean PR CI** (#245, #234): one PR job, database integration on demand and coverage as a report; the long-running Playwright shards are gone.
+- **One PostGIS version everywhere** (#241): the dev stack, the CI runner and local verification all use `postgis/postgis:18-3.7-alpine`.
+- **Dependencies**: go-redis 9.24.1, vite 8.4.0, `vite-plugin-svelte` 7.3.2, `@lucide/svelte` 1.84.0, `@types/node` 26.6.11, coverage 7.18.0.
+
+### Removed
+
+- **Source-regex guard for the shared date parser** (#261, reverted in #260): it failed on correct code wrapped by Prettier and passed on four planted copies. #259 records the analysis; the chosen answer is review plus the canonical-parser doc comment, not a gate.
+
 ## [0.6.0] - 2026-11-25
 
 ### Changed
