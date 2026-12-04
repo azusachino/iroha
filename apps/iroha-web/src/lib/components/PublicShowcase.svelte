@@ -100,9 +100,7 @@
     untrack(
       () =>
         initialData?.scope ??
-        String(
-          initialData?.meta?.years?.[0]?.year ?? new Date().getFullYear(),
-        ),
+        String(initialData?.meta?.years?.[0]?.year ?? new Date().getFullYear()),
     ),
   );
 
@@ -118,7 +116,9 @@
       context: "A record of anime watched",
       empty: "No anime records yet.",
       unavailable: "Anime list is temporarily unavailable.",
-      part: createLazyPart<PublicMediaEntry>(() => publicPartPath("anime", scope)),
+      part: createLazyPart<PublicMediaEntry>(() =>
+        publicPartPath("anime", scope),
+      ),
     },
     {
       id: "games",
@@ -126,7 +126,9 @@
       context: "A record of games played",
       empty: "No game records yet.",
       unavailable: "Game list is temporarily unavailable.",
-      part: createLazyPart<PublicMediaEntry>(() => publicPartPath("games", scope)),
+      part: createLazyPart<PublicMediaEntry>(() =>
+        publicPartPath("games", scope),
+      ),
     },
     {
       id: "manga",
@@ -135,7 +137,9 @@
       note: "Volumes: progress counts volumes read.",
       empty: "No manga records yet.",
       unavailable: "Manga list is temporarily unavailable.",
-      part: createLazyPart<PublicMediaEntry>(() => publicPartPath("manga", scope)),
+      part: createLazyPart<PublicMediaEntry>(() =>
+        publicPartPath("manga", scope),
+      ),
     },
   ] as const;
   const archiveSections = [
@@ -163,9 +167,7 @@
     untrack(() => {
       const initial =
         initialData?.scope ??
-        String(
-          initialData?.meta?.years?.[0]?.year ?? new Date().getFullYear(),
-        );
+        String(initialData?.meta?.years?.[0]?.year ?? new Date().getFullYear());
       return /^\d{4}$/.test(initial) ? initial : "";
     }),
   );
@@ -490,7 +492,10 @@
   }
 
   async function loadData() {
-    loading = true;
+    // Only a first load owns the page: a year change is a quiet refetch, and
+    // flipping this would replace every panel (and lose the reader's own state)
+    // on each scope change.
+    if (!summary && activities.length === 0) loading = true;
     loadError = null;
     const scoped = scope;
     try {

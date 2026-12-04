@@ -111,6 +111,20 @@
       return { year, count: counts.get(year) ?? 0 };
     });
   });
+  // The archive can re-create this panel when the scope changes (a year change
+  // remounts it), so the window cannot live only in the click that set it: it
+  // follows the selected year, and converges because the year then sits inside
+  // the window it chose.
+  $effect(() => {
+    const scoped = selected;
+    if (!scoped || scoped === undatedScope || scoped === "undated") return;
+    if (!yearly.length) return;
+    const year = Number(scoped);
+    if (!Number.isFinite(year)) return;
+    if (year < trendStart || year > trendEnd) {
+      trendRange = String(Math.floor(year / 10) * 10);
+    }
+  });
   function chooseYear(year: string) {
     selection = year;
     if (
