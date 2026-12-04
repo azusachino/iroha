@@ -88,7 +88,7 @@ func TestIntegrationPublicBooksAreSanitizedAndRevisionFresh(t *testing.T) {
 	}
 
 	bumpMediaRevision(t, db)
-	rec := publicGet(t, server, "/public/v1/books?year=all")
+	rec := publicGet(t, server, "/public/v1/books?year=2024")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET books = %d %s", rec.Code, rec.Body.String())
 	}
@@ -132,9 +132,12 @@ func TestIntegrationPublicBooksAreSanitizedAndRevisionFresh(t *testing.T) {
 	// A later media change must rebuild the snapshot despite the 24h TTL.
 	moreWork := seedWork(t, db, "book")
 	more := seedItem(t, db, moreWork, "book", "第三本书")
-	seedBookProgress(t, db, more, "completed", &recent, &recent)
+	// The same year as the part under test: a book finished in another year
+	// belongs to another representation and must not change this one.
+	later := time.Date(2024, time.June, 1, 0, 0, 0, 0, time.UTC)
+	seedBookProgress(t, db, more, "completed", &later, &later)
 	bumpMediaRevision(t, db)
-	conditional := httptest.NewRequest(http.MethodGet, "/public/v1/books?year=all", nil)
+	conditional := httptest.NewRequest(http.MethodGet, "/public/v1/books?year=2024", nil)
 	conditional.Header.Set("If-None-Match", etag)
 	rebuilt := httptest.NewRecorder()
 	server.ServeHTTP(rebuilt, conditional)
@@ -146,17 +149,17 @@ func TestIntegrationPublicBooksAreSanitizedAndRevisionFresh(t *testing.T) {
 		t.Fatalf("books after second seed = %d (%v)", len(after), err)
 	}
 	if after[0]["title"] != "第三本书" {
-		t.Fatalf("most recently touched completed book should be first: %v", after)
+		t.Fatalf("the latest completion in the year should be first: %v", after)
 	}
 
 	if err := db.Exec(`update tb_media_items set title = ' ' where id = ?`, more).Error; err != nil {
 		t.Fatalf("seed invalid book: %v", err)
 	}
 	bumpMediaRevision(t, db)
-	if got := publicGet(t, server, "/public/v1/books?year=all"); got.Code != http.StatusInternalServerError {
+	if got := publicGet(t, server, "/public/v1/books?year=2024"); got.Code != http.StatusInternalServerError {
 		t.Fatalf("invalid books response = %d, want 500", got.Code)
 	}
-	if got := publicGet(t, server, "/public/v1/summary?year=all"); got.Code != http.StatusOK {
+	if got := publicGet(t, server, "/public/v1/summary?year=2024"); got.Code != http.StatusOK {
 		t.Fatalf("invalid book broke activity summary: %d %s", got.Code, got.Body.String())
 	}
 }

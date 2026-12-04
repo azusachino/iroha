@@ -467,3 +467,27 @@ func (s *Service) periodActivities(filters PeriodFilters) ([]models.Activity, er
 	}
 	return rows, nil
 }
+
+// ActivityYearCount is the number of activities recorded in one calendar year.
+type ActivityYearCount struct {
+	Year  int `gorm:"column:year"`
+	Count int `gorm:"column:count"`
+}
+
+// PublicYearCounts counts activities per calendar year in the given timezone,
+// so the years offered match the boundaries a year-scoped read uses.
+func (s *Service) PublicYearCounts(timezone string) ([]ActivityYearCount, error) {
+	location, err := time.LoadLocation(timezone)
+	if err != nil {
+		return nil, fmt.Errorf("load timezone: %w", err)
+	}
+	var rows []ActivityYearCount
+	if err := s.db.Raw(`select extract(year from started_at at time zone ?)::int as year,
+			count(*)::int as count
+		from tb_activities
+		group by 1
+		order by 1 desc`, location.String()).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}

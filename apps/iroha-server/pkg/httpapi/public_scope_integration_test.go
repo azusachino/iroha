@@ -78,9 +78,6 @@ func TestIntegrationPublicMediaPartsScopeByYear(t *testing.T) {
 	if got, _ := count(t, "/public/v1/books"); got != 1 {
 		t.Fatalf("default scope must be the server's current year only, got %d books", got)
 	}
-	if got, _ := count(t, "/public/v1/books?year=all"); got != 3 {
-		t.Fatalf("all years = %d books, want 3", got)
-	}
 	if got, _ := count(t, "/public/v1/books?year="+strconv.Itoa(thisYear-1)); got != 1 {
 		t.Fatalf("previous year = %d books, want 1", got)
 	}
@@ -91,12 +88,37 @@ func TestIntegrationPublicMediaPartsScopeByYear(t *testing.T) {
 	// Each representation carries its own validator: a year change must not be
 	// served a cached body from another year.
 	_, thisTag := count(t, "/public/v1/books")
-	_, allTag := count(t, "/public/v1/books?year=all")
-	if thisTag == "" || thisTag == allTag {
-		t.Fatalf("year scopes share a validator: %q vs %q", thisTag, allTag)
+	_, previousTag := count(t, "/public/v1/books?year="+strconv.Itoa(thisYear-1))
+	if thisTag == "" || thisTag == previousTag {
+		t.Fatalf("year scopes share a validator: %q vs %q", thisTag, previousTag)
+	}
+
+	rec := publicGet(t, server, "/public/v1/meta")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET meta = %d %s", rec.Code, rec.Body.String())
+	}
+	var meta struct {
+		Years []struct {
+			Year  int `json:"year"`
+			Books int `json:"books"`
+		} `json:"years"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
+		t.Fatalf("decode meta: %v", err)
+	}
+	seen := map[int]int{}
+	for _, year := range meta.Years {
+		seen[year.Year] = year.Books
+	}
+	if seen[thisYear] != 1 || seen[thisYear-1] != 1 {
+		t.Fatalf("meta.years = %v, want one book in %d and one in %d", meta.Years, thisYear, thisYear-1)
+	}
+	if meta.Years[0].Year < meta.Years[len(meta.Years)-1].Year {
+		t.Fatalf("meta.years must be newest first: %v", meta.Years)
 	}
 
 	for _, path := range []string{
+		"/public/v1/books?year=all",
 		"/public/v1/books?year=nope",
 		"/public/v1/books?year=26",
 		"/public/v1/books?year=1800",
@@ -171,7 +193,7 @@ func TestIntegrationPublicMediaPublishesOriginalTitle(t *testing.T) {
 	seedMediaProgress(t, db, withNative, "in_progress", "volume", f(3), nil, false, time.Now().UTC())
 	seedMediaProgress(t, db, withoutNative, "in_progress", "volume", f(1), nil, false, time.Now().UTC())
 
-	rows, _ := publicRows(t, server, "/public/v1/manga?year=all")
+	rows, _ := publicRows(t, server, "/public/v1/manga?year=undated")
 	if len(rows) != 2 {
 		t.Fatalf("manga rows = %v, want the two seeded items", rows)
 	}
@@ -224,8 +246,10 @@ func TestIntegrationPublicActivityPartsScopeByYear(t *testing.T) {
 		return len(collection.Features)
 	}
 
-	if got := activitiesIn("all"); got == 0 {
-		t.Fatal("every year must still return the imported activity")
+	// The GPX fixture is dated 2026-07-07, which is deliberately not the
+	// server's pinned clock year: the scope, not the clock, decides.
+	if got := activitiesIn("2026"); got == 0 {
+		t.Fatal("the year the import belongs to must return it")
 	}
 	if got := activitiesIn("1900"); got != 0 {
 		t.Fatalf("an empty year returned %d activities", got)

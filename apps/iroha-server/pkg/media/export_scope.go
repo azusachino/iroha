@@ -57,3 +57,37 @@ func (s ExportScope) apply(db *gorm.DB) *gorm.DB {
 func (s ExportScope) order() string {
 	return datedMediaExpr + " DESC NULLS LAST, item.id DESC"
 }
+
+// MediaYearCount is the number of public records one family holds in one
+// calendar year. It feeds the archive's year list, so a visitor can choose a
+// year without the page having fetched that year's part first.
+type MediaYearCount struct {
+	Year   int    `gorm:"column:year"`
+	Family string `gorm:"column:family"`
+	Count  int    `gorm:"column:count"`
+}
+
+// PublicYearCounts counts public records per family and calendar year, using
+// the same date and status rules as the exports themselves. Undated records are
+// not counted here: they belong to the undated bucket, not to a year.
+func (s *Service) PublicYearCounts() ([]MediaYearCount, error) {
+	var rows []MediaYearCount
+	err := s.db.Raw(`select extract(year from ` + datedMediaExpr + `)::int as year,
+		case when item.media_type = 'book' then 'books'
+			when item.media_type = 'game' then 'games'
+			when item.media_type in ('manga', 'one_shot', 'light_novel') then 'manga'
+			else 'anime' end as family,
+		count(*)::int as count
+	from tb_media_items AS item
+	join tb_media_progress AS progress ON progress.media_item_id = item.id
+	where ` + datedMediaExpr + ` is not null
+		and ((item.media_type = 'book' and progress.status = 'completed')
+			or (item.media_type <> 'book' and (progress.status = 'completed'
+				or (progress.status = 'in_progress' and not coalesce(progress.hidden_from_continue, false)))))
+	group by 1, 2
+	order by 1 desc`).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}

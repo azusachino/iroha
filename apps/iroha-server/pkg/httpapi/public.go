@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,11 +29,10 @@ const (
 	// publicCacheControl lets browsers and the edge keep public data a day.
 	publicCacheControl = "public, max-age=86400"
 	// publicScopeQuery selects the calendar window one part covers. Without it
-	// a part serves the current year in the server's timezone.
+	// a part serves the current year in the server's timezone. There is no
+	// "every year" value: the archive browses one year at a time, so a single
+	// request can never pull the whole catalog.
 	publicScopeQuery = "year"
-	// publicScopeAll keeps every year, which is what the API served before
-	// scoping existed.
-	publicScopeAll = "all"
 	// publicScopeUndated selects records with no usable date. It is meaningful
 	// for the media parts only.
 	publicScopeUndated = "undated"
@@ -66,14 +66,12 @@ func (s *Server) parsePublicScope(r *http.Request) (publicexport.Scope, *time.Lo
 	switch raw {
 	case "":
 		return publicexport.Scope{Year: s.now().In(loc).Year()}, loc, nil
-	case publicScopeAll:
-		return publicexport.Scope{All: true}, loc, nil
 	case publicScopeUndated:
 		return publicexport.Scope{Undated: true}, loc, nil
 	}
 	year, convErr := strconv.Atoi(raw)
 	if convErr != nil || len(raw) != 4 || year < publicScopeMinYear || year > publicScopeMaxYear {
-		return publicexport.Scope{}, nil, fmt.Errorf("%s must be a four-digit year, %q, or %q", publicScopeQuery, publicScopeAll, publicScopeUndated)
+		return publicexport.Scope{}, nil, fmt.Errorf("%s must be a four-digit year or %q", publicScopeQuery, publicScopeUndated)
 	}
 	return publicexport.Scope{Year: year}, loc, nil
 }
@@ -183,6 +181,9 @@ func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *
 	if err != nil {
 		return nil, err
 	}
+	if snap.Meta.Years, err = s.publicYearIndex(loc); err != nil {
+		return nil, err
+	}
 	encoded, err := encodePublicSnapshot(snap)
 	if err != nil {
 		return nil, err
@@ -192,6 +193,62 @@ func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *
 	}
 	cache.entries[scope.Key()] = publicCacheEntry{encoded: encoded, builtAt: now, revision: revision}
 	return encoded, nil
+}
+
+// publicYearIndex lists the years the archive can browse, newest first, with
+// each part's public record count. It is scope-independent: every year request
+// answers with the same index, so the archive never has to fetch a year to find
+// out whether it exists. The current year is always present, because that is
+// what a bare request serves.
+func (s *Server) publicYearIndex(loc *time.Location) ([]publicexport.MetaYear, error) {
+	index := map[int]*publicexport.MetaYear{}
+	row := func(year int) *publicexport.MetaYear {
+		if existing, ok := index[year]; ok {
+			return existing
+		}
+		created := &publicexport.MetaYear{Year: year}
+		index[year] = created
+		return created
+	}
+	if s.deps.ActivityService != nil {
+		counts, err := s.deps.ActivityService.PublicYearCounts(loc.String())
+		if err != nil {
+			return nil, fmt.Errorf("count activity years: %w", err)
+		}
+		for _, count := range counts {
+			row(count.Year).Activities = count.Count
+		}
+	}
+	if s.deps.MediaService != nil {
+		counts, err := s.deps.MediaService.PublicYearCounts()
+		if err != nil {
+			return nil, fmt.Errorf("count media years: %w", err)
+		}
+		for _, count := range counts {
+			year := row(count.Year)
+			switch count.Family {
+			case "books":
+				year.Books = count.Count
+			case "anime":
+				year.Anime = count.Count
+			case "games":
+				year.Games = count.Count
+			case "manga":
+				year.Manga = count.Count
+			}
+		}
+	}
+	row(s.now().In(loc).Year())
+	years := make([]int, 0, len(index))
+	for year := range index {
+		years = append(years, year)
+	}
+	sort.Sort(sort.Reverse(sort.IntSlice(years)))
+	out := make([]publicexport.MetaYear, 0, len(years))
+	for _, year := range years {
+		out = append(out, *index[year])
+	}
+	return out, nil
 }
 
 // publicMediaParts are the parts built together from one media snapshot.

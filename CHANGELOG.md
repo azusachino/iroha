@@ -7,6 +7,10 @@ contract between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- **`/public/v1` no longer serves `?year=all`** (#265): the archive browses one year at a time, so no single request can pull the whole catalog. `meta` carries `years`, newest first, each with the public record count of `activities`, `books`, `anime`, `games` and `manga`, which is how the archive offers a year without fetching it first.
+
 ## [0.6.1] - 2026-12-04
 
 ### Added
