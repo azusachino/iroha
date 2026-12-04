@@ -52,4 +52,19 @@ export interface PublicMeta {
   generated_at: string;
   routes_included?: boolean;
   activity_count?: number;
+  /**
+   * Every year the archive can browse, newest first, with that year's public
+   * record count per part. It is how the archive offers a year without
+   * fetching the year's part first: there is no "every year" request.
+   */
+  years?: PublicMetaYear[];
+}
+
+export interface PublicMetaYear {
+  year: number;
+  activities: number;
+  books: number;
+  anime: number;
+  games: number;
+  manga: number;
 }

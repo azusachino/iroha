@@ -7,6 +7,12 @@ contract between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- **`/public/v1` no longer serves `?year=all`** (#265): the archive browses one year at a time, so no single request can pull the whole catalog. `meta` carries `years`, newest first, each with the public record count of `activities`, `books`, `anime`, `games` and `manga`, which is how the archive offers a year without fetching it first.
+- **The archive owns the year** (#265): a header selector lists the years the index reports plus "Date unavailable", every part refetches for that year, each media panel groups its rows by month with a heading, and the reading panel's year dropdown drives the same scope instead of filtering a list it no longer holds. A year change refetches quietly: the page no longer drops to a loading shell, so a panel's own state survives it.
+- **The archive opens on the newest year the index reports**, falling back to the current year only when the index is empty, so a new year with no records cannot leave the archive blank.
+
 ## [0.6.1] - 2026-12-04
 
 ### Added

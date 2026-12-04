@@ -26,7 +26,11 @@
     type PublicSortKey,
   } from "$lib/public/showcase-helpers";
   import { createLazyPart } from "$lib/public/lazy-part.svelte";
-  import { publicPartPath } from "$lib/public/scope";
+  import {
+    UNDATED_SCOPE,
+    isYearScope,
+    publicPartPath,
+  } from "$lib/public/scope";
   import { toMediaRows } from "$lib/public/media";
   import { site } from "$lib/public/site";
   import { nextTabId } from "$lib/tab-keys";
@@ -61,6 +65,7 @@
       summary?: Summary | null;
       activities?: Activity[];
       meta?: Meta;
+      scope?: string;
       error?: string;
     };
   } = $props();
@@ -89,8 +94,18 @@
   });
   let routesLoading = $state(true);
 
+  // The archive browses one year at a time (#265). Every part is fetched for
+  // this scope, and a scope change reloads the parts that are already loaded.
+  let scope = $state<string>(
+    untrack(
+      () =>
+        initialData?.scope ??
+        String(initialData?.meta?.years?.[0]?.year ?? new Date().getFullYear()),
+    ),
+  );
+
   // Each part below is fetched once, when its tab is first shown.
-  const books = createLazyPart<Book>(publicPartPath("books"));
+  const books = createLazyPart<Book>(() => publicPartPath("books", scope));
   let booksSectionEl = $state<HTMLElement>();
 
   // Media tabs: adding one entry here adds a whole tab, panel and fetch.
@@ -101,7 +116,9 @@
       context: "A record of anime watched",
       empty: "No anime records yet.",
       unavailable: "Anime list is temporarily unavailable.",
-      part: createLazyPart<PublicMediaEntry>(publicPartPath("anime")),
+      part: createLazyPart<PublicMediaEntry>(() =>
+        publicPartPath("anime", scope),
+      ),
     },
     {
       id: "games",
@@ -109,7 +126,9 @@
       context: "A record of games played",
       empty: "No game records yet.",
       unavailable: "Game list is temporarily unavailable.",
-      part: createLazyPart<PublicMediaEntry>(publicPartPath("games")),
+      part: createLazyPart<PublicMediaEntry>(() =>
+        publicPartPath("games", scope),
+      ),
     },
     {
       id: "manga",
@@ -118,7 +137,9 @@
       note: "Volumes: progress counts volumes read.",
       empty: "No manga records yet.",
       unavailable: "Manga list is temporarily unavailable.",
-      part: createLazyPart<PublicMediaEntry>(publicPartPath("manga")),
+      part: createLazyPart<PublicMediaEntry>(() =>
+        publicPartPath("manga", scope),
+      ),
     },
   ] as const;
   const archiveSections = [
@@ -135,11 +156,20 @@
       new Date().toISOString().slice(0, 10),
   );
 
-  const years = $derived(yearsFromActivities(activities));
+  const years = $derived<string[]>(
+    meta.years?.length
+      ? meta.years.map((year) => String(year.year))
+      : yearsFromActivities(activities),
+  );
+  // The run tab reads one year of activities at a time, and that year is the
+  // page scope: the client no longer filters a multi-year payload.
   let selectedYear = $state<string>(
-    untrack(
-      () => yearsFromActivities(initialData?.activities ?? [])[0] ?? "2026",
-    ),
+    untrack(() => {
+      const initial =
+        initialData?.scope ??
+        String(initialData?.meta?.years?.[0]?.year ?? new Date().getFullYear());
+      return /^\d{4}$/.test(initial) ? initial : "";
+    }),
   );
   let archiveTab = $state<ArchiveTab>("run");
   const activeMedia = $derived(
@@ -211,12 +241,6 @@
     const url = new URL(page.url.href);
     url.searchParams.set("activity", id);
     return `${url.pathname}${url.search}`;
-  }
-
-  function selectYear(year: string) {
-    selectedYear = year;
-    cityFilter = null;
-    visibleCount = batchSize;
   }
 
   function toggleSport(sport: string) {
@@ -372,8 +396,12 @@
   function ensureRoutesLoaded() {
     if (routesRequested) return;
     routesRequested = true;
+    if (!isYearScope(scope)) {
+      routesLoading = false;
+      return;
+    }
     if (!_routesPromise) {
-      _routesPromise = fetch(publicPartPath("routes")).then(
+      _routesPromise = fetch(publicPartPath("routes", scope)).then(
         (r) => r.json() as Promise<RouteFeatureCollection>,
       );
     }
@@ -433,36 +461,85 @@
     return () => observer.disconnect();
   });
 
+  // The selector offers every year the archive holds, plus the undated bucket
+  // the media parts keep for records with no usable date.
+  const scopeOptions = $derived.by(() => {
+    const options = years.map((year) => ({
+      value: year,
+      label: String(year),
+    }));
+    options.push({ value: UNDATED_SCOPE, label: "Date unavailable" });
+    return options;
+  });
+
+  // The undated bucket is a media concern: no activity part has one, so the
+  // run, routes and summary parts are empty rather than fetched.
+  function selectScope(next: string) {
+    if (next === scope) return;
+    scope = next;
+    selectedYear = isYearScope(next) ? next : "";
+    sportFilter = null;
+    cityFilter = null;
+    visibleCount = batchSize;
+    selectedActivityId = null;
+    books.reload();
+    for (const section of mediaSections) section.part.reload();
+    routesRequested = false;
+    _routesPromise = null;
+    routes = { type: "FeatureCollection", features: [] };
+    routesLoading = isYearScope(next);
+    void loadData();
+  }
+
   async function loadData() {
-    loading = true;
+    // Only a first load owns the page: a year change is a quiet refetch, and
+    // flipping this would replace every panel (and lose the reader's own state)
+    // on each scope change.
+    if (!summary && activities.length === 0) loading = true;
     loadError = null;
+    const scoped = scope;
     try {
+      if (!isYearScope(scoped)) {
+        summary = null;
+        activities = [];
+        loading = false;
+        loadError = null;
+        return;
+      }
+      const get = async (part: string) => {
+        const response = await fetch(publicPartPath(part, scoped));
+        if (!response.ok)
+          throw new Error("Public activity data is temporarily unavailable.");
+        return response.json();
+      };
       const [s, a, m] = await Promise.all([
-        fetch(publicPartPath("summary")).then(async (r) => {
-          if (!r.ok)
-            throw new Error("Public activity data is temporarily unavailable.");
-          return r.json();
-        }),
-        fetch(publicPartPath("activities")).then(async (r) => {
-          if (!r.ok)
-            throw new Error("Public activity data is temporarily unavailable.");
-          return r.json();
-        }),
-        fetch(publicPartPath("meta")).then(async (r) => {
-          if (!r.ok)
-            throw new Error("Public activity data is temporarily unavailable.");
-          return r.json();
-        }),
+        get("summary"),
+        get("activities"),
+        get("meta"),
       ]);
+      if (scoped !== scope) return; // a newer year won the race
       summary = s as Summary | null;
       activities = Array.isArray(a) ? (a as Activity[]) : [];
       meta = m as Meta;
-      if (a && a.length > 0 && !selectedYear) {
-        selectedYear = yearsFromActivities(a)[0] ?? "";
+      // A year with no records must not become the archive's default: if the
+      // index does not offer the year we asked for, adopt the newest year it
+      // does offer and read that one instead of showing an empty archive.
+      const offered = meta.years?.map((entry) => String(entry.year)) ?? [];
+      if (offered.length > 0 && !offered.includes(scoped)) {
+        scope = offered[0];
+        selectedYear = offered[0];
+        books.reload();
+        for (const section of mediaSections) section.part.reload();
+        routesRequested = false;
+        _routesPromise = null;
+        void loadData();
+        return;
       }
     } catch {
-      loadError =
-        "Public activity data is temporarily unavailable. No activity totals can be shown.";
+      if (scoped === scope) {
+        loadError =
+          "Public activity data is temporarily unavailable. No activity totals can be shown.";
+      }
     } finally {
       loading = false;
     }
@@ -541,18 +618,19 @@
           <span class="eyebrow visually-hidden">{site.name}</span>
         </a>
       {/snippet}
-      {#if archiveTab === "run" && years.length > 0}
-        <nav class="year-tabs" aria-label="Select year">
-          {#each years as year (year)}
-            <button
-              type="button"
-              class:active={selectedYear === year}
-              onclick={() => selectYear(year)}
-            >
-              {year}
-            </button>
-          {/each}
-        </nav>
+      {#if scopeOptions.length > 0}
+        <label class="scope-select">
+          <span>Year</span>
+          <select
+            value={scope}
+            aria-label="Archive year"
+            onchange={(event) => selectScope(event.currentTarget.value)}
+          >
+            {#each scopeOptions as option (option.value)}
+              <option value={option.value}>{option.label}</option>
+            {/each}
+          </select>
+        </label>
       {/if}
       {#snippet actions()}
         <div class="public-actions">
@@ -780,14 +858,21 @@
           <h2>Reading</h2>
         </section>
 
-        {#if books.loading}
+        <!-- A year change refetches quietly: replacing the panel would throw
+             away the reader's own window on the trend chart. -->
+        {#if books.loading && books.items.length === 0}
           <p class="muted">Loading reading list…</p>
         {:else if books.unavailable}
           <p class="muted">Reading list is temporarily unavailable.</p>
         {:else if books.items.length === 0}
           <p class="muted">No reading records yet.</p>
         {:else}
-          <PublicReading books={books.items} />
+          <PublicReading
+            books={books.items}
+            years={meta.years ?? []}
+            selected={isYearScope(scope) ? scope : UNDATED_SCOPE}
+            onSelect={selectScope}
+          />
         {/if}
       </div>
     {:else if activeMedia}
@@ -931,6 +1016,25 @@
     font-size: var(--type-body);
     line-height: 1.5;
   }
+  .scope-select {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .scope-select select {
+    font: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm, 0.4rem);
+    padding: 0.3rem 0.5rem;
+  }
   .hero-meta {
     display: flex;
     flex-wrap: wrap;
@@ -1000,53 +1104,6 @@
     .public-actions {
       align-items: flex-start;
     }
-  }
-  .year-tabs {
-    display: flex;
-    align-items: center;
-    flex-wrap: nowrap;
-    gap: 0.45rem;
-    max-width: 100%;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    padding: 0.25rem 0;
-    margin-bottom: 0;
-  }
-  .year-tabs::-webkit-scrollbar {
-    display: none;
-  }
-  .year-tabs button {
-    flex-shrink: 0;
-    padding: 0.42rem 0.9rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: var(--surface);
-    color: var(--text-muted);
-    font-size: var(--type-label);
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      border-color 0.15s ease,
-      background 0.15s ease,
-      color 0.15s ease;
-  }
-  .year-tabs button:hover {
-    border-color: var(--text);
-    color: var(--text);
-  }
-  .year-tabs button:focus-visible,
-  .year-tabs button:focus {
-    outline: 2px solid var(--color-focus, var(--accent)) !important;
-    outline-offset: 3px !important;
-  }
-  .year-tabs button.active {
-    border-color: var(--tab-active-border);
-    background: var(--tab-active-bg);
-    color: var(--tab-active-text);
-    font-weight: 750;
-    box-shadow: var(--tab-active-shadow);
   }
   .dashboard {
     display: grid;

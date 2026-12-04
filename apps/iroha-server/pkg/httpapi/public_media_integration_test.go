@@ -24,7 +24,7 @@ func seedMediaProgress(t *testing.T, db *gorm.DB, itemID uuid.UUID, status, unit
 
 func publicMediaList(t *testing.T, server http.Handler, part string) (*httptest.ResponseRecorder, []map[string]any) {
 	t.Helper()
-	rec := publicGet(t, server, "/public/v1/"+part+"?year=all")
+	rec := publicGet(t, server, "/public/v1/"+part+"?year=undated")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET %s = %d %s", part, rec.Code, rec.Body.String())
 	}
@@ -182,7 +182,7 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 	more := item("anime", "special", "Newly Completed")
 	seedMediaProgress(t, db, more, "completed", "", nil, nil, false, recent.Add(time.Hour))
 	bumpMediaRevision(t, db)
-	conditional := httptest.NewRequest(http.MethodGet, "/public/v1/anime?year=all", nil)
+	conditional := httptest.NewRequest(http.MethodGet, "/public/v1/anime?year=undated", nil)
 	conditional.Header.Set("If-None-Match", etag)
 	rebuilt := httptest.NewRecorder()
 	server.ServeHTTP(rebuilt, conditional)
@@ -198,10 +198,10 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 		t.Fatalf("seed invalid anime: %v", err)
 	}
 	bumpMediaRevision(t, db)
-	if got := publicGet(t, server, "/public/v1/anime?year=all"); got.Code != http.StatusInternalServerError {
+	if got := publicGet(t, server, "/public/v1/anime?year=undated"); got.Code != http.StatusInternalServerError {
 		t.Fatalf("invalid anime response = %d, want 500", got.Code)
 	}
-	if got := publicGet(t, server, "/public/v1/summary?year=all"); got.Code != http.StatusOK {
+	if got := publicGet(t, server, "/public/v1/summary?year=2026"); got.Code != http.StatusOK {
 		t.Fatalf("invalid anime broke activity summary: %d", got.Code)
 	}
 }

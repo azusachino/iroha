@@ -62,10 +62,11 @@ Every part takes `?year=`, so a visitor downloads one year instead of the whole 
 | Request | Serves |
 | --- | --- |
 | `?year=2026` | That calendar year, in the server's `IROHA_TIMEZONE`. |
-| `?year=all` | Every year, the pre-scope payload. |
 | `?year=undated` | Media rows with neither a completion nor a start date. Media parts only; any other part answers `400 invalid_year`. |
 | no `?year=` | The current calendar year in the server's timezone. |
-| anything else | `400 invalid_year`. There is no silent fallback to every year. |
+| anything else | `400 invalid_year`. There is no "every year" request: the archive browses one year at a time, so no single request can pull the whole catalog. |
+
+`meta` carries `years`, newest first, each with the public record count of every part (`activities`, `books`, `anime`, `games`, `manga`). That index is how the archive offers a year without fetching it first, and it replaces what an "every year" request used to be for.
 
 Each `(part, year)` representation has its own ETag, so a year change is never served another year's cached body, and a changed row only re-downloads the year it belongs to.
 

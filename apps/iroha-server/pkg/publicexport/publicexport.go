@@ -227,9 +227,23 @@ func SummaryInTimezone(svc *activities.Service, year, sport, timezone string) (a
 // Meta carries when a static snapshot was generated, so the public site can
 // show a freshness indicator instead of implying its data is live.
 type Meta struct {
-	GeneratedAt    time.Time `json:"generated_at"`
-	RoutesIncluded bool      `json:"routes_included"`
-	ActivityCount  int       `json:"activity_count"`
+	GeneratedAt    time.Time  `json:"generated_at"`
+	RoutesIncluded bool       `json:"routes_included"`
+	ActivityCount  int        `json:"activity_count"`
+	Years          []MetaYear `json:"years"`
+}
+
+// MetaYear is one year the archive can browse, with the public record count of
+// every part in it. It lets the archive offer a year without first fetching
+// that year's part, and it replaces the old "every year" request: a year is a
+// choice now, not a payload.
+type MetaYear struct {
+	Year       int `json:"year"`
+	Activities int `json:"activities"`
+	Books      int `json:"books"`
+	Anime      int `json:"anime"`
+	Games      int `json:"games"`
+	Manga      int `json:"manga"`
 }
 
 // RouteFeatureCollection and RouteFeature are minimal GeoJSON types for the
