@@ -7,24 +7,18 @@ contract between minor versions.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-04
+
 ### Added
 
 - **Year-scoped public parts** (#263): every `/public/v1` part takes `?year=YYYY`, `?year=all` or `?year=undated`, and a bare request serves the current calendar year in `IROHA_TIMEZONE`. Each `(part, year)` representation carries its own ETag, so one changed row re-downloads one year instead of the whole archive (`routes` alone was 1.08 MB). An unknown value is `400 invalid_year`; `undated` is accepted by the media parts only.
 - **Original work titles in the archive** (#263): `books`, `anime`, `games` and `manga` entries carry `original_title` and `original_language`, taken from the item row and then its work row, and omitted when neither records one. The panels show the work's own title with the resolved title beneath it when the two differ.
-
-### Changed
-
-- **Media ordering follows completion**, newest first, then start date, with the item id as the tiebreak; undated rows sort last. The previous order was "most recently touched", which no calendar view could read.
-
-## [0.6.1-rc1] - 2026-12-04
-
-### Added
-
 - **Public media archive parts** (#260, #261): `/public/v1` serves `anime`, `games` and `manga` beside `summary`, `activities`, `activities/{id}`, `routes` and `books`. Every part lists public item IDs, titles, statuses and supported dates, excludes source IDs, provider IDs, notes, scores and exact progress, and the four media parts share one `readcache.NamespaceMedia` revision check. The archive gains Anime, Games and Manga tabs; the Manga panel states its counts are volumes. Public media statuses are `completed`, or `in_progress` with `hidden_from_continue` false — paused is not a status. `docs/public-site-publishing.md` names every part and the families it covers.
 - **One canonical calendar-date parser** (`parseCalendarDate`): the public archive adapter, the reading list and the shared format helpers share it instead of three spellings of "leading ten characters plus a `YYYY-MM-DD` test".
 
 ### Changed
 
+- **Media ordering follows completion**, newest first, then start date, with the item id as the tiebreak; undated rows sort last. The previous order was "most recently touched", which no calendar view could read.
 - **Cockpit on the focal band** (#237, #246): Reports, Library, Patterns and To-Go adopt the shared focal band, `PanelFrame` and `EmptyNote` primitives, the tinted-canvas light tokens and the shared scales; the reports period statements are annotated with the specific `CONSTRAINTS.md` entries they carry, and the cockpit scroll/pager/overview end-to-end assertions were restored rather than dropped.
 - **Reading chart month labels** (#257): the public reading chart labels its columns `01`–`12` instead of single letters, so the axis matches the rest of the app.
 - **SvelteKit 3.4.1** (#258): the root load's return is declared with `satisfies PageLoad`. The previous `: PageLoad` annotation widened the return type, and `showcase` re-exporting it was the real cause of red #252; this fixes it with no suppression.
