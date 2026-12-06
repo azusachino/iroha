@@ -15,7 +15,9 @@ services:
       POSTGRES_PASSWORD: iroha_dev
       PGDATA: /var/lib/postgresql/data/pgdata
     ports:
-      - "5432:5432"
+      # Localhost only: a dev database with a fixed password must not be
+      # reachable from the LAN (harus-mini has no host firewall).
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./initdb/001-iroha-user.sql:/docker-entrypoint-initdb.d/001-iroha-user.sql
