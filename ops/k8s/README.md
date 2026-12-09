@@ -97,8 +97,9 @@ In the harus-k3s checkout:
 
 - `make apply-iroha` already waits for each rollout; check the pod phase if it
   fails.
-- Server health: `/healthz` and `/readyz` return OK (the private cockpit is
-  tailnet-only; check from the network).
+- Server health: `/healthz` and `/readyz` return OK (`iroha-web` does not
+  proxy them; check from inside the cluster, e.g. a port-forward to
+  `iroha-server`).
 - Web: `https://iroha.h.azusachino.com/` returns 200.
 - From this repository, `make smoke-k3s-cache` verifies the live Valkey cache
   path against the deployed API.

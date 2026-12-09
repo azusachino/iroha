@@ -166,8 +166,8 @@ The repo currently uses independent Go modules for `iroha-core`, `iroha-provider
 directives. The dependency direction is one-way: provider contracts sit in core, runtime infrastructure is shared by imports and both executables, and the server/job modules consume the import
 pipeline.
 
-The private frontend lives alongside the server at `apps/iroha-web` (SvelteKit on Node LTS). It, `apps/iroha-public-site` and `packages/iroha-shared` share one native Bun workspace and root `bun.lock`.
-`make frontend-install` performs one frozen workspace install; the older install target names are aliases. Both hosts declare `@iroha/shared` as `workspace:*`. The root Svelte dependency supplies
+The private frontend lives alongside the server at `apps/iroha-web` (SvelteKit on Node LTS). It also hosts the public archive (the separate `apps/iroha-public-site` app is retired). It and `packages/iroha-shared` share one native Bun workspace and root `bun.lock`.
+`make frontend-install` performs one frozen workspace install; the older install target names are aliases. `apps/iroha-web` declares `@iroha/shared` as `workspace:*`. The root Svelte dependency supplies
 one runtime for repository-scoped tests and shared peers. Bun installs and launches existing tooling; Vite/Vitest/Playwright remain. Vitest V8 coverage uses Node, not forced Bun execution. Source aliases remain for SvelteKit's shared TS/Svelte/CSS imports, not to repair runtime resolution. See [ADR0009](adr/0009-native-frontend-workspace.md).
 
 `make web-test` measures all private app/shared TS and Svelte sources, including never-imported files, and then checks the report against a filesystem inventory. The historical app-scoped report

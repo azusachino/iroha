@@ -26,7 +26,7 @@ the architecture decision.
 | Sleep                | Implemented | SleepAnalysis sessionization, durations, and stage segments                                    |
 | Daily summaries      | Implemented | ActivitySummary rings (full export); Move/Exercise/Stand (HAE when all three metrics are selected) |
 | Daily metrics        | Implemented | Steps, distance, resting/walking HR, HRV, flights, VO2 max, body mass, SpO2, respiratory rate (HAE and full export) |
-| Automated HAE intake | Implemented | Sparse Format v2 JSON parser, 10MB body limit, Tailnet perimeter security, bounded replacement |
+| Automated HAE intake | Implemented | Sparse Format v2 JSON parser, 10MB body limit, dedicated intake credential (ADR-0008), bounded replacement |
 
 ## Acceptance boundary
 

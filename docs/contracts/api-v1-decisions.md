@@ -8,7 +8,7 @@ may change together when the verification gate is updated in the same change.
 ## Surface ownership
 
 - `/api/v1` is the private application API.
-- The sanitized public projection is a static JSON/GeoJSON export consumed by `apps/iroha-public-site`; there is no live `/public/v1` API.
+- `/public/v1` is the anonymous, read-only sanitized projection, served live by `iroha-server` and consumed by the public archive in `apps/iroha-web`; see [public-site publishing](../public-site-publishing.md).
 - `/healthz` is an anonymous liveness endpoint and is not an application data contract.
 - Roadmap-only resources are excluded from OpenAPI until their handlers exist.
 
