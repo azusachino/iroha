@@ -719,19 +719,19 @@ func TestWorkoutToActivityResolvesActivityTaxonomy(t *testing.T) {
 			wantOrigin:   "system",
 		},
 		{
-			name:         "unmapped activity type keeps its provider title and slug",
+			name:         "taxonomy rowing type resolves to the rowing canonical",
 			activityType: "HKWorkoutActivityTypeRowing",
 			wantSport:    "rowing",
 			wantTitle:    "Rowing",
-			wantOrigin:   "custom",
+			wantOrigin:   "system",
 		},
 		{
-			name:         "unmapped activity type ignores location metadata",
+			name:         "family-located elliptical type ignores location metadata",
 			activityType: "HKWorkoutActivityTypeElliptical",
 			metadata:     []appleMetadataEntry{{Key: "HKIndoorWorkout", Value: "1"}},
 			wantSport:    "elliptical",
 			wantTitle:    "Elliptical",
-			wantOrigin:   "custom",
+			wantOrigin:   "system",
 		},
 		{
 			name:         "cycling enum maps to the outdoor cycling canonical",

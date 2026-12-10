@@ -171,10 +171,17 @@ func TestParseHaeWorkoutResolvesActivityTaxonomy(t *testing.T) {
 		},
 		{
 			name:       "unmapped sport keeps its own slug and title",
+			label:      "Fencing",
+			wantSport:  "fencing",
+			wantTitle:  "Fencing",
+			wantOrigin: "custom",
+		},
+		{
+			name:       "taxonomy rowing label resolves to the rowing canonical",
 			label:      "Rowing",
 			wantSport:  "rowing",
 			wantTitle:  "Rowing",
-			wantOrigin: "custom",
+			wantOrigin: "system",
 		},
 	}
 

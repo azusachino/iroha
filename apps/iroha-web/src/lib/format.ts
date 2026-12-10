@@ -106,6 +106,10 @@ export function formatDateShort(iso?: string, timezone?: string): string {
   }
 }
 
+// Words that stay lowercase inside a sport label, so a multi-word Apple title
+// such as "Preparation and Recovery" reads the way Apple writes it.
+const MINOR_WORDS = new Set(["and", "of", "the"]);
+
 // Normalize a sport type for display: iroha stores a mix of short lowercase
 // codes (run, walk, ride) and raw Apple PascalCase (FitnessGaming,
 // HighIntensityIntervalTraining). Render all of them as uniform Title Case.
@@ -117,6 +121,8 @@ export function formatSport(sport?: string): string {
     .trim()
     .toLowerCase()
     .split(/\s+/)
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .map((w, i) =>
+      i > 0 && MINOR_WORDS.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1),
+    )
     .join(" ");
 }
