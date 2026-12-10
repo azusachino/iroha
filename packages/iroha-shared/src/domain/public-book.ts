@@ -9,6 +9,8 @@ export interface PublicBook {
   /** The work's own title in its own language; absent when the source recorded none. */
   original_title?: string | null;
   original_language?: string | null;
+  /** Same-origin cover path this archive serves, versioned; absent when the item records none. */
+  cover_url?: string | null;
   authors: string[];
   status: "completed";
   started_at?: string;

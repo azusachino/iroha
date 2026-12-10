@@ -10,7 +10,7 @@
     formatPace,
   } from "../../format/format";
   import { sportColor, sportLabel } from "../../domain/sport";
-  import { mediaEventVerb } from "../../domain/media";
+  import { mediaEventVerb, secondaryOriginalTitle } from "../../domain/media";
   import FocalBand, {
     type FocalSecondaryItem,
   } from "../../components/FocalBand.svelte";
@@ -251,7 +251,9 @@
                     type="button"
                     onclick={() => onOpenMedia(event.media_id)}
                   >
-                    {event.native_title || event.title}
+                    {event.title}{#if secondaryOriginalTitle(event.title, event.original_title)}<small class="muted">
+                        · {secondaryOriginalTitle(event.title, event.original_title)}</small
+                      >{/if}
                   </button>
                 </td>
                 <td>{mediaEventVerb(event)}</td>

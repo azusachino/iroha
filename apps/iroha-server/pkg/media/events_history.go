@@ -173,13 +173,12 @@ func (s *Service) Events(filters EventListFilters) (EventPage, error) {
 	}
 	query := s.db.Table("tb_media_consumption_events AS event").
 		Select(`event.id, event.media_item_id, item.title, item.cover_image_url,
-			(SELECT t.title FROM tb_media_titles t
-			 WHERE t.scope_type = 'item' AND t.scope_id = item.id AND t.title_kind = 'original'
-			 ORDER BY t.is_primary DESC, t.created_at ASC LIMIT 1) AS native_title,
+			coalesce(work.original_title, '') AS original_title,
 			event.event_type, event.event_at AS occurred_at,
 			event.unit, event.position, event.total, event.progress_percent,
 			event.rating, event.rating_scale, event.note`).
-		Joins("JOIN tb_media_items AS item ON item.id = event.media_item_id")
+		Joins("JOIN tb_media_items AS item ON item.id = event.media_item_id").
+		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id")
 	// The schema makes event_at non-null and rejects list_state, so the exact
 	// event contract is structural rather than a best-effort filter.
 	if filters.From != nil {
@@ -212,15 +211,14 @@ func (s *Service) Changes(filters ChangeListFilters) (ChangePage, error) {
 	}
 	query := s.db.Table("tb_media_state_history AS state").
 		Select(`state.id, state.media_item_id, item.title, item.cover_image_url,
-			(SELECT t.title FROM tb_media_titles t
-			 WHERE t.scope_type = 'item' AND t.scope_id = item.id AND t.title_kind = 'original'
-			 ORDER BY t.is_primary DESC, t.created_at ASC LIMIT 1) AS native_title,
+			coalesce(work.original_title, '') AS original_title,
 			state.source_kind, state.change_kind, state.time_basis, state.observed_at,
 			state.effective_at, state.effective_on_value, state.effective_on_precision,
 			state.provider_recorded_at, state.source_event_id, state.raw_file_id, state.status,
 			state.unit, state.position, state.total, state.progress_percent, state.rating,
 			state.rating_scale, state.note, state.repeat_count`).
-		Joins("JOIN tb_media_items AS item ON item.id = state.media_item_id")
+		Joins("JOIN tb_media_items AS item ON item.id = state.media_item_id").
+		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id")
 	if filters.MediaItemID != nil {
 		query = query.Where("state.media_item_id = ?", *filters.MediaItemID)
 		query = query.Where("(state.change_kind = 'provider_activity' OR state.time_basis IN ('source_date', 'source_fuzzy_date'))")
@@ -267,15 +265,14 @@ func (s *Service) DatedChanges(from, to time.Time, limit int) (ChangePage, error
 	toDate := to.Format("2006-01-02")
 	query := s.db.Table("tb_media_state_history AS state").
 		Select(`state.id, state.media_item_id, item.title, item.cover_image_url,
-			(SELECT t.title FROM tb_media_titles t
-			 WHERE t.scope_type = 'item' AND t.scope_id = item.id AND t.title_kind = 'original'
-			 ORDER BY t.is_primary DESC, t.created_at ASC LIMIT 1) AS native_title,
+			coalesce(work.original_title, '') AS original_title,
 			state.source_kind, state.change_kind, state.time_basis, state.observed_at,
 			state.effective_at, state.effective_on_value, state.effective_on_precision,
 			state.provider_recorded_at, state.source_event_id, state.raw_file_id, state.status,
 			state.unit, state.position, state.total, state.progress_percent, state.rating,
 			state.rating_scale, state.note, state.repeat_count`).
 		Joins("JOIN tb_media_items AS item ON item.id = state.media_item_id").
+		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
 		Where(`(
 			(state.time_basis = 'source_date'
 				AND state.effective_on_precision = 'day'

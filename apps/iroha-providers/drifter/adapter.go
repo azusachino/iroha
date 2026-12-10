@@ -132,7 +132,9 @@ func mapBook(book readingSnapshotBook, location *time.Location) (observations.Me
 		Publisher:     strings.TrimSpace(book.Publisher),
 		CoverImageURL: strings.TrimSpace(book.CoverURL),
 		Titles: []observations.MediaTitle{{
-			Title: title, Language: languageChinese, TitleKind: "original", Provider: sourceProviderWeRead, IsPrimary: true,
+			// A WeRead shelf title is the consumed Chinese edition, not the work's
+			// authored title: a translation must never be projected as an original.
+			Title: title, Language: languageChinese, TitleKind: "localized", Provider: sourceProviderWeRead, IsPrimary: true,
 		}},
 		ExternalRefs: []observations.MediaExternalRef{{
 			Provider: sourceProviderWeRead, ExternalID: externalID, MatchedBy: "provider_id",
@@ -159,6 +161,13 @@ func mapBook(book readingSnapshotBook, location *time.Location) (observations.Me
 		if target.WorkID > 0 {
 			media.WorkExternalID = strconv.FormatInt(target.WorkID, 10)
 			media.WorkTitle = target.OriginalTitle
+			if original := strings.TrimSpace(target.OriginalTitle); original != "" {
+				// Hardcover knows the work, not only the edition: its original title
+				// is a claim about the authored title.
+				media.Titles = append(media.Titles, observations.MediaTitle{
+					Title: original, TitleKind: "original", Provider: sourceProviderHardcover,
+				})
+			}
 		}
 	}
 

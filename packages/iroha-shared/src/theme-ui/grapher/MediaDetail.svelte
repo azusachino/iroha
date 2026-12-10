@@ -4,7 +4,7 @@
   import PanelFrame from "../../components/PanelFrame.svelte";
   import BarChart from "../components/BarChart.svelte";
   import MediaUpdateList from "../components/MediaUpdateList.svelte";
-  import { mediaEventLabel } from "../../domain/media";
+  import { mediaEventLabel, secondaryOriginalTitle } from "../../domain/media";
 
   let { detail, progress, hasKnownTotal, theme }: MediaDetailThemeProps = $props();
   const progressEvents = $derived(
@@ -28,9 +28,12 @@
   <header class="detail-header">
     <div>
       <p class="kicker">Library / item record</p>
-      <h1 id="grapher-media-detail-title">
-        {detail.item.native_title || detail.item.title}
-      </h1>
+      <h1 id="grapher-media-detail-title">{detail.item.title}</h1>
+      {#if secondaryOriginalTitle(detail.item.title, detail.item.original_title)}
+        <p class="original-title">
+          {secondaryOriginalTitle(detail.item.title, detail.item.original_title)}
+        </p>
+      {/if}
       <p>
         {detail.item.media_type.replaceAll("_", " ")} · {detail.item.status ||
           "untracked"}

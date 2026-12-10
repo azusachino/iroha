@@ -52,6 +52,7 @@ export function toMediaRows(entries: PublicMediaEntry[]): PublicMediaRow[] {
       id: entry.id,
       title: entry.title,
       originalTitle: originalTitleOf(entry.original_title, entry.title),
+      coverUrl: entry.cover_url?.trim() || null,
       format: FORMAT_LABELS[entry.format] ?? titleCase(entry.format),
       status: STATUS_LABELS[entry.status] ?? titleCase(entry.status),
       progress: formatMediaProgress(entry.progress_units, entry.progress_total),

@@ -62,7 +62,7 @@ type Item struct {
 	Rating               *float64
 	RatingScale          *float64
 	HiddenFromContinue   bool
-	NativeTitle          *string
+	OriginalTitle        string
 	EpisodeCount         *int
 	ChapterCount         *int
 	StartedOnValue       *time.Time
@@ -79,6 +79,25 @@ type Page struct {
 	ActiveCount  int
 }
 
+// Public visibility rules. The public export and the public cover route decide
+// what is public from these two predicates, so they cannot drift apart: a book
+// is public once completed, and any other published family includes active
+// in-progress items but never paused, planned or abandoned ones.
+const (
+	publicBookSQL   = "item.media_type = 'book' AND progress.status = 'completed'"
+	publicFamilySQL = "(progress.status = 'completed' OR (progress.status = 'in_progress' AND NOT coalesce(progress.hidden_from_continue, false)))"
+)
+
+// publicCoverMediaTypes lists every non-book media_type the public media parts
+// publish; books have their own completed-only rule.
+func publicCoverMediaTypes() []string {
+	types := make([]string, 0, 16)
+	for _, family := range []string{"anime", "manga_book", "game"} {
+		types = append(types, familyMediaTypes[family]...)
+	}
+	return types
+}
+
 // BookExport is the minimal read model behind the public books projection:
 // identity and reading dates only. It deliberately carries no source ids,
 // notes, ratings, reading time or progress detail, so nothing private can
@@ -88,6 +107,7 @@ type BookExport struct {
 	Title            string     `gorm:"column:title"`
 	OriginalTitle    string     `gorm:"column:original_title"`
 	OriginalLanguage string     `gorm:"column:original_language"`
+	CoverImageURL    string     `gorm:"column:cover_image_url"`
 	AuthorsJSON      string     `gorm:"column:authors_json"`
 	Status           string     `gorm:"column:status"`
 	StartedOn        *time.Time `gorm:"column:started_on"`
@@ -103,6 +123,7 @@ type MediaExport struct {
 	OriginalTitle    string     `gorm:"column:original_title"`
 	OriginalLanguage string     `gorm:"column:original_language"`
 	MediaType        string     `gorm:"column:media_type"`
+	CoverImageURL    string     `gorm:"column:cover_image_url"`
 	Status           string     `gorm:"column:status"`
 	Unit             string     `gorm:"column:unit"`
 	Position         *float64   `gorm:"column:position"`
@@ -252,7 +273,7 @@ type Event struct {
 	ID              uuid.UUID `gorm:"column:id"`
 	MediaItemID     uuid.UUID `gorm:"column:media_item_id"`
 	Title           string    `gorm:"column:title"`
-	NativeTitle     *string   `gorm:"column:native_title"`
+	OriginalTitle   string    `gorm:"column:original_title"`
 	CoverImageURL   string    `gorm:"column:cover_image_url"`
 	EventType       string    `gorm:"column:event_type"`
 	OccurredAt      time.Time `gorm:"column:occurred_at"`
@@ -305,7 +326,7 @@ type Change struct {
 	ID                   uuid.UUID
 	MediaItemID          uuid.UUID
 	Title                string
-	NativeTitle          *string
+	OriginalTitle        string
 	CoverImageURL        string
 	SourceKind           string
 	ChangeKind           string

@@ -58,7 +58,7 @@ func seedMediaItem(t *testing.T, db *gorm.DB, title, mediaType, itemRole string,
 	}
 	if err := db.Create(&models.MediaItem{
 		ID: seeded.itemID, WorkID: &seeded.workID, MediaType: mediaType, ItemRole: itemRole,
-		Title: title, OriginalTitle: title, ReleaseDate: &releaseDate,
+		Title: title, ReleaseDate: &releaseDate,
 		CreatedAt: now, UpdatedAt: now,
 	}).Error; err != nil {
 		t.Fatalf("seed media item: %v", err)

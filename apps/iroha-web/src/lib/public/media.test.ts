@@ -1,4 +1,10 @@
 import { describe, expect, it } from "vitest";
+import {
+  PUBLIC_COVER_HEIGHT,
+  PUBLIC_COVER_WIDTH,
+  publicCoverImage,
+} from "@iroha/shared/domain/public-media";
+import { secondaryOriginalTitle } from "@iroha/shared/domain/media";
 import { formatMediaProgress, toMediaRows } from "./media";
 
 describe("formatMediaProgress", () => {
@@ -89,5 +95,62 @@ describe("toMediaRows", () => {
       date: null,
       dateLabel: null,
     });
+  });
+});
+
+describe("public covers", () => {
+  it("maps the entry's cover path into the row the list renders", () => {
+    const [withCover] = toMediaRows([
+      {
+        id: "a",
+        title: "Frieren",
+        format: "anime_season",
+        status: "completed",
+        progress_units: null,
+        progress_total: null,
+        cover_url: "/public/v1/media/media_a/cover?v=abc",
+      },
+    ]);
+    const [withoutCover] = toMediaRows([
+      {
+        id: "b",
+        title: "No Cover",
+        format: "game",
+        status: "completed",
+        progress_units: null,
+        progress_total: null,
+      },
+    ]);
+    expect(withCover.coverUrl).toBe("/public/v1/media/media_a/cover?v=abc");
+    expect(withoutCover.coverUrl).toBeNull();
+  });
+
+  it("gives a covered row an img with size, lazy loading and empty alt", () => {
+    expect(publicCoverImage("/public/v1/media/media_a/cover?v=abc")).toEqual({
+      src: "/public/v1/media/media_a/cover?v=abc",
+      width: PUBLIC_COVER_WIDTH,
+      height: PUBLIC_COVER_HEIGHT,
+      loading: "lazy",
+      decoding: "async",
+      alt: "",
+    });
+  });
+
+  it("gives a row without a cover nothing to render, so the placeholder shows", () => {
+    expect(publicCoverImage(null)).toBeNull();
+    expect(publicCoverImage("   ")).toBeNull();
+  });
+});
+
+describe("secondaryOriginalTitle", () => {
+  it("shows the work's original title only when it differs from the item title", () => {
+    expect(
+      secondaryOriginalTitle("The Apothecary Diaries", "薬屋のひとりごと"),
+    ).toBe("薬屋のひとりごと");
+    expect(secondaryOriginalTitle("Norwegian Wood", " Norwegian Wood ")).toBe(
+      "",
+    );
+    expect(secondaryOriginalTitle("Norwegian Wood", undefined)).toBe("");
+    expect(secondaryOriginalTitle("Norwegian Wood", "   ")).toBe("");
   });
 });

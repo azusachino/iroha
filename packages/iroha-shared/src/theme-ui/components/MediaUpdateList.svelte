@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { MediaChange } from "../../domain/media";
   import { formatDateOnly } from "../../format/format";
+  import { secondaryOriginalTitle } from "../../domain/media";
 
   let {
     updates,
@@ -48,8 +49,16 @@
         >
           <span class="media-update-mark" aria-hidden="true"></span>
           <span class="media-update-copy">
-            <strong>{update.native_title || update.title}</strong>
-            <span>{updateLabel(update)} · {basisLabel(update)}</span>
+            <strong>{update.title}</strong>
+            <span>
+              {[
+                secondaryOriginalTitle(update.title, update.original_title),
+                updateLabel(update),
+                basisLabel(update),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
           </span>
           <span class="media-update-date">{dateLabel(update)}</span>
         </button>
@@ -57,8 +66,16 @@
         <div class="media-update-row static">
           <span class="media-update-mark" aria-hidden="true"></span>
           <span class="media-update-copy">
-            <strong>{update.native_title || update.title}</strong>
-            <span>{updateLabel(update)} · {basisLabel(update)}</span>
+            <strong>{update.title}</strong>
+            <span>
+              {[
+                secondaryOriginalTitle(update.title, update.original_title),
+                updateLabel(update),
+                basisLabel(update),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
           </span>
           <span class="media-update-date">{dateLabel(update)}</span>
         </div>
