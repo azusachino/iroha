@@ -1,0 +1,86 @@
+# First-load assets referenced by GET / (2026-12-10, raw and gzip bytes)
+# generated with: curl -s http://127.0.0.1:18080/ | grep -oE "/_app[^\"]+\\.(js|css)" | sort -u
+
+   489935    170879 /_app/immutable/chunks/DhXC46TE.js
+    55109     21602 /_app/immutable/chunks/Ct0ULYfT.js
+    53890     17966 /_app/immutable/nodes/0.Czfk_TMP.js
+    51774     19208 /_app/immutable/chunks/cZ0ZyMhV.js
+    48288      9786 /_app/immutable/assets/0.BjsUf1Qm.css
+    41511     15579 /_app/immutable/chunks/zl8LNTqG.js
+    23222      7759 /_app/immutable/chunks/DuLZF1VK.js
+    19781      7646 /_app/immutable/chunks/BwPnrtE9.js
+    16078      5513 /_app/immutable/chunks/DYXYcfTc.js
+    13345      5019 /_app/immutable/chunks/Ey5vhjd5.js
+    12863      4433 /_app/immutable/chunks/CRebv1Ou.js
+    10754      2834 /_app/immutable/chunks/CBdrlafu.js
+     9691      3668 /_app/immutable/chunks/CkEQHIvp.js
+     9092      3520 /_app/immutable/chunks/DAhhkRfe.js
+     9043      2101 /_app/immutable/assets/Media.DumGe67T.css
+     8631      2187 /_app/immutable/assets/Reports.a6mkSDqu.css
+     8500      2937 /_app/immutable/entry/app.Dgch7vz5.js
+     7089      2795 /_app/immutable/chunks/43UKkO1L.js
+     6354      1555 /_app/immutable/assets/Expenses.Dyw4qWOq.css
+     6008      2221 /_app/immutable/chunks/CdJfBjh4.js
+     5420      2291 /_app/immutable/chunks/CVkmnnCH.js
+     5234      1335 /_app/immutable/assets/Activities.XX5AEZ7J.css
+     4970      2003 /_app/immutable/chunks/DqwhpT6D.js
+     4504      1193 /_app/immutable/assets/Dashboard.D9XwSjWA.css
+     3907      1831 /_app/immutable/chunks/D824gBNL.js
+     3884      1680 /_app/immutable/chunks/BTXVIjQo.js
+     3587      1681 /_app/immutable/chunks/Czxf9jlX.js
+     3128      1139 /_app/immutable/chunks/luTBz_GF.js
+     3046      1544 /_app/immutable/chunks/B2F5IvRk.js
+     2853       781 /_app/immutable/assets/FocalBand.kq-dtb_P.css
+     2497       966 /_app/immutable/chunks/HtzAYH4Y.js
+     2357       836 /_app/immutable/assets/ActivityHeatmap.CyiOZt0a.css
+     2330      1134 /_app/immutable/chunks/BPPSVZuv.js
+     2297       776 /_app/immutable/assets/MediaDetail.DhVCq-dE.css
+     2142       889 /_app/immutable/chunks/BRcJqxg5.js
+     2092       843 /_app/immutable/chunks/DlWTDxpU.js
+     2027       676 /_app/immutable/assets/Today.DLA1L96f.css
+     2022       768 /_app/immutable/assets/Sleep.BatYR-iT.css
+     1801       649 /_app/immutable/assets/Daily.CiFAvJk6.css
+     1734       891 /_app/immutable/chunks/B170L63e.js
+     1703       754 /_app/immutable/chunks/DmLcw1qu.js
+     1694       706 /_app/immutable/chunks/D7_nq3CX.js
+     1667       796 /_app/immutable/chunks/o43fJuNL.js
+     1518       554 /_app/immutable/assets/MediaUpdateList.DM48GA7M.css
+     1430       572 /_app/immutable/assets/MetricTable.CDvwt53-.css
+     1374       547 /_app/immutable/assets/ActivityDetail.DEEmazIY.css
+     1331       670 /_app/immutable/chunks/DRJe5Zrb.js
+     1267       599 /_app/immutable/chunks/DHtjfRiU.js
+     1155       527 /_app/immutable/assets/RingGauge.Ceg1NhA1.css
+     1037       550 /_app/immutable/chunks/C1_xJvu-.js
+      974       490 /_app/immutable/chunks/CsQL6j1-.js
+      943       402 /_app/immutable/assets/SourceBadge.e0JhVQWE.css
+      938       496 /_app/immutable/chunks/hsGUTBPH.js
+      909       568 /_app/immutable/chunks/FEI8XITg.js
+      765       371 /_app/immutable/assets/RouteHeader.ByYHcdLl.css
+      739       364 /_app/immutable/assets/PanelFrame.D_oEv-Dn.css
+      728       321 /_app/immutable/assets/BrandMark.o6OP_v4m.css
+      701       363 /_app/immutable/assets/RetryNotice.DpVvxgOA.css
+      689       333 /_app/immutable/assets/BarChart.BTs0rscv.css
+      669       422 /_app/immutable/chunks/BH5nfYuS.js
+      626       358 /_app/immutable/entry/start.Cg0fKEN0.js
+      562       306 /_app/immutable/chunks/DoZfz_4a.js
+      516       264 /_app/immutable/assets/MetricMetadata.DMiGJX21.css
+      511       511 /_app/immutable/chunks/D7KAdB09.js
+      497       497 /_app/immutable/chunks/BF9Id660.js
+      466       466 /_app/immutable/chunks/CQCmdeBi.js
+      459       459 /_app/immutable/chunks/Bbkvzshl.js
+      437       437 /_app/immutable/chunks/BJ4hujXu.js
+      431       431 /_app/immutable/chunks/DOIFRy9Y.js
+      358       358 /_app/immutable/chunks/C63fJ4si.js
+      220       220 /_app/immutable/chunks/P3Pd_6ND.js
+       90        90 /_app/immutable/assets/EmptyNote.DFNY1wav.css
+       81        81 /_app/immutable/chunks/DYrviY11.js
+       70        70 /_app/immutable/chunks/2WDYri6V.js
+       65        65 /_app/immutable/entry/payload.DSmR2FwN.js
+       52        52 /_app/immutable/chunks/B9Wd00Vi.js
+       22        22 /_app/immutable/chunks/CDN3uCuZ.js
+
+TOTAL raw=990484 gzip=348206 assets=77
+
+modulepreload links in index.html: 53
+stylesheet links: 24
+inline <script> blocks in index.html: 2
