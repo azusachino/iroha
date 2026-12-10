@@ -112,7 +112,7 @@ The correction is intentionally narrow:
 
 - daily and sleep briefing contributors now query `[date, date + 1 day)`;
 - the existing `/api/v1/daily/dates` path now unions the four cockpit domains (daily, activities, sleep, and dated media events), while retaining its date-only response shape;
-- `/today` is a permanent application redirect to `/`, preserving `?date=YYYY-MM-DD`;
+- `/today` was a permanent application redirect to `/`, preserving `?date=YYYY-MM-DD`. Since the public shell split (2026-12-10) `/` is the public archive's own route and `/today` is the cockpit's Today page, so the redirect is gone and a signed-in owner landing on `/` is sent to `/today` with a history replace; this line is kept as the record of the older behaviour.
 - the integration regression seeds one record per domain, verifies daily and sleep briefing rows on their selected days, and verifies all four dates in the shared index;
 - the frontend route test verifies the redirect target and query preservation.
 
