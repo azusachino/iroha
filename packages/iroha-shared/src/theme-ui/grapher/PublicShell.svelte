@@ -29,6 +29,13 @@
 
 <style>
   .public-site {
+    /* The archive reads in the cockpit's content measure: the same 1440px
+       ceiling Shell.svelte uses for its `--shell-width`, so the public page and
+       the private workspace line up instead of inventing a second width. The
+       inset is the theme's page gutter, fluid between the 1rem the phone needs
+       and the 2rem the desktop column gets. */
+    --public-column: 1440px;
+    --public-inset: clamp(var(--space-4), 4vi, var(--space-8));
     display: flex;
     flex-direction: column;
     min-height: 100dvh;
@@ -38,7 +45,11 @@
 
   .public-main {
     flex: 1;
-    min-width: 0;
+    min-inline-size: 0;
+    inline-size: 100%;
+    max-inline-size: calc(var(--public-column) + var(--public-inset) * 2);
+    margin-inline: auto;
+    padding-inline: var(--public-inset);
   }
 
   .public-footer {
@@ -46,8 +57,12 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2) var(--gutter-page);
-    padding: var(--space-4) var(--gutter-page);
+    gap: var(--space-2) var(--public-inset);
+    inline-size: 100%;
+    max-inline-size: calc(var(--public-column) + var(--public-inset) * 2);
+    margin-inline: auto;
+    padding-block: var(--space-4);
+    padding-inline: var(--public-inset);
     border-top: 1px solid var(--border);
     color: var(--text-muted);
     font-size: var(--type-caption);

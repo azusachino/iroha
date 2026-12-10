@@ -50,6 +50,43 @@ test("the archive renders in its own shell and loads no cockpit chunk", async ({
   expect(fixture.unknown).toEqual([]);
 });
 
+// The archive is a page of its own: no cockpit shell supplies the page gutter,
+// so the public shell must. Without it the brand, the year select, the tabs and
+// the panels run flush to the viewport edge, which is how v0.7.0-rc1 shipped.
+for (const width of [1280, 390]) {
+  test(`the archive keeps a page inset at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await installPilotFixtures(page, "public");
+    await page.goto("/");
+
+    const targets = {
+      title: page.getByRole("heading", { level: 1 }),
+      tabs: page.getByRole("tablist", { name: "Archive sections" }),
+      panel: page.getByRole("tabpanel").first(),
+    };
+    for (const [name, target] of Object.entries(targets)) {
+      await expect(target, `${name} is on the page`).toBeVisible();
+      const box = await target.boundingBox();
+      expect(box, `${name} has a box`).not.toBeNull();
+      if (!box) continue;
+      expect(box.x, `${name} clears the left inset`).toBeGreaterThanOrEqual(12);
+      expect(
+        box.x + box.width,
+        `${name} clears the right inset`,
+      ).toBeLessThanOrEqual(width - 12);
+    }
+
+    const overflow = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }));
+    expect(
+      overflow.scroll,
+      "the page does not overflow inline",
+    ).toBeLessThanOrEqual(overflow.client);
+  });
+}
+
 test("a cockpit URL still shows the auth gate when signed out", async ({
   page,
 }) => {

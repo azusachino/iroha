@@ -7,6 +7,10 @@ contract between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The public archive keeps a page inset.** `PublicShell` now gives `/` and `/showcase` a centred content column: the cockpit shell's own 1440px measure, centred, with an inline gutter that is fluid between 1rem and 2rem. The brand, year select, tab list, panels and footer no longer run flush to the viewport edge, which they did once the `(public)` route group stopped inheriting the cockpit shell's padding. `apps/iroha-web/e2e/public-shell.spec.ts` measures the `h1`, the tab list and the first panel at 1280px and 390px and fails on a page that touches either edge.
+
 ## [0.7.0-rc1] - 2026-12-11
 
 ### Added
