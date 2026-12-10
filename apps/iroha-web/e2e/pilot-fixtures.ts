@@ -126,9 +126,11 @@ function fixtureYears(activityCount: number) {
       year,
       activities: year === current ? activityCount : 0,
       books: counts.get(year) ?? 0,
-      anime: 0,
-      games: 0,
-      manga: 0,
+      // The media parts these specs route hold records in the current year, so
+      // the index must offer those families a tab (an empty family has none).
+      anime: year === current ? 2 : 0,
+      games: year === current ? 1 : 0,
+      manga: year === current ? 2 : 0,
     }));
 }
 

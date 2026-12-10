@@ -58,6 +58,13 @@ export interface PublicMediaRow {
   title: string;
   /** The work's own title, when it differs from the resolved title. */
   originalTitle: string | null;
+  /**
+   * The BCP 47 language tag of `originalTitle`, for the `lang` attribute that
+   * makes a screen reader pronounce it in its own language. Null when the
+   * source recorded no language: an unknown language is omitted, never guessed
+   * from the script.
+   */
+  originalLanguage: string | null;
   /** Same-origin cover the list may show; null when there is none. */
   coverUrl: string | null;
   format: string;

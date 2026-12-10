@@ -181,6 +181,15 @@
     gap: 0.2rem;
   }
 
+  /* A week column is a self-contained block of the strip, and most of them sit
+     outside the viewport: skip their layout and paint until they come near it.
+     Both axes are stated so the flex row keeps its scroll width, which is what
+     the horizontal scroll and its hint are measured from. */
+  .week {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 0.68rem auto 6rem;
+  }
+
   .weekday-labels {
     flex: 0 0 1.55rem;
     color: var(--text-muted);

@@ -5,7 +5,7 @@ import {
   publicCoverImage,
 } from "@iroha/shared/domain/public-media";
 import { secondaryOriginalTitle } from "@iroha/shared/domain/media";
-import { formatMediaProgress, toMediaRows } from "./media";
+import { formatMediaProgress, languageTagOf, toMediaRows } from "./media";
 
 describe("formatMediaProgress", () => {
   it("shows units over total when both are present", () => {
@@ -95,6 +95,53 @@ describe("toMediaRows", () => {
       date: null,
       dateLabel: null,
     });
+  });
+});
+
+describe("the original title's language", () => {
+  const entry = (fields: Record<string, unknown>) =>
+    ({
+      id: "a",
+      title: "You and I Are Polar Opposites",
+      format: "manga",
+      status: "completed",
+      progress_units: null,
+      progress_total: null,
+      ...fields,
+    }) as Parameters<typeof toMediaRows>[0][number];
+
+  it("carries the language the source recorded for the original title", () => {
+    const [row] = toMediaRows([
+      entry({ original_title: "相反的你和我", original_language: "zh-Hans" }),
+    ]);
+    expect(row.originalTitle).toBe("相反的你和我");
+    expect(row.originalLanguage).toBe("zh-Hans");
+  });
+
+  it("omits the language rather than guessing it", () => {
+    const [unknown] = toMediaRows([entry({ original_title: "相反的你和我" })]);
+    const [malformed] = toMediaRows([
+      entry({ original_title: "相反的你和我", original_language: "chinese" }),
+    ]);
+    // No original title means no title whose language could be declared.
+    const [sameTitle] = toMediaRows([
+      entry({
+        original_title: "You and I Are Polar Opposites",
+        original_language: "ja",
+      }),
+    ]);
+    expect(unknown.originalLanguage).toBeNull();
+    expect(malformed.originalLanguage).toBeNull();
+    expect(sameTitle.originalTitle).toBeNull();
+    expect(sameTitle.originalLanguage).toBeNull();
+  });
+
+  it("accepts a well-formed tag and rejects a label that is not one", () => {
+    expect(languageTagOf("ja")).toBe("ja");
+    expect(languageTagOf(" zh-Hant-TW ")).toBe("zh-Hant-TW");
+    expect(languageTagOf("Japanese")).toBeNull();
+    expect(languageTagOf("")).toBeNull();
+    expect(languageTagOf(undefined)).toBeNull();
   });
 });
 

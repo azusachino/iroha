@@ -9,20 +9,25 @@
   import {
     formatCyclingSpeed,
     formatSwimmingPace,
-    hasMeaningfulActivityTitle,
     isCycling,
     isNonDistanceSport,
+    isSystemSportTitle,
     isSwimming,
     type PublicSortEntry,
     type PublicSortKey,
   } from "$lib/public/showcase-helpers";
   import type { Activity } from "$lib/public/types";
+  import { isDistanceSport } from "@iroha/shared/domain/sport";
   import PanelFrame from "@iroha/shared/components/PanelFrame.svelte";
   import SportBadge from "@iroha/shared/components/SportBadge.svelte";
 
-  const columns: { id: PublicSortKey; header: string }[] = [
+  const BASE_COLUMNS: { id: PublicSortKey; header: string }[] = [
     { id: "started_at", header: "Date" },
     { id: "sport_type", header: "Activity" },
+  ];
+  // Distance and Pace only describe a filtered set that has them: a gym, dance
+  // or strength filter would otherwise render a column of em dashes.
+  const DISTANCE_COLUMNS: { id: PublicSortKey; header: string }[] = [
     { id: "distance_m", header: "Distance / Duration" },
     { id: "avg_pace_s_per_km", header: "Pace / HR" },
   ];
@@ -32,6 +37,7 @@
     totalSortedCount,
     visibleActivities,
     sorting,
+    sportFilter,
     hasMore,
     activityHref,
     onToggleSort,
@@ -41,11 +47,18 @@
     totalSortedCount: number;
     visibleActivities: Activity[];
     sorting: PublicSortEntry[];
+    sportFilter: string | null;
     hasMore: boolean;
     activityHref: (id: string) => string;
     onToggleSort: (id: PublicSortKey, event: MouseEvent) => void;
     onLoadMore: () => void;
   } = $props();
+
+  const columns = $derived(
+    sportFilter && !isDistanceSport(sportFilter)
+      ? BASE_COLUMNS
+      : [...BASE_COLUMNS, ...DISTANCE_COLUMNS],
+  );
 
   let recordsScroll = $state<HTMLDivElement>();
 </script>
@@ -115,42 +128,44 @@
               <td>
                 <div class="activity-cell">
                   <SportBadge sport={activity.sport_type} />
-                  {#if hasMeaningfulActivityTitle(activity)}
+                  {#if !isSystemSportTitle(activity.title, activity.sport_type)}
                     <span class="activity-title">{activity.title}</span>
                   {/if}
                 </div>
               </td>
-              <td>
-                {#if isNonDistanceSport(activity.sport_type, activity.distance_m)}
-                  {formatDuration(
-                    activity.duration_s ?? activity.moving_time_s,
-                  )}
-                {:else}
-                  {formatDistance(activity.distance_m)}
-                {/if}
-              </td>
-              <td>
-                {#if isNonDistanceSport(activity.sport_type, activity.distance_m)}
-                  {#if activity.avg_hr}Avg HR: {formatHr(
-                      activity.avg_hr,
-                    )}{:else if activity.max_hr}Max HR: {formatHr(
-                      activity.max_hr,
-                    )}{:else}—{/if}
-                {:else if isCycling(activity.sport_type)}
-                  {formatCyclingSpeed(
-                    activity.distance_m,
-                    activity.duration_s ?? activity.moving_time_s,
-                  )}
-                {:else if isSwimming(activity.sport_type)}
-                  {formatSwimmingPace(
-                    activity.distance_m,
-                    activity.duration_s ?? activity.moving_time_s,
-                  )}
-                {:else}
-                  {formatPace(activity.avg_pace_s_per_km)}
-                  {#if activity.avg_hr}· {formatHr(activity.avg_hr)}{/if}
-                {/if}
-              </td>
+              {#if columns.length > 2}
+                <td>
+                  {#if isNonDistanceSport(activity.sport_type, activity.distance_m)}
+                    {formatDuration(
+                      activity.duration_s ?? activity.moving_time_s,
+                    )}
+                  {:else}
+                    {formatDistance(activity.distance_m)}
+                  {/if}
+                </td>
+                <td>
+                  {#if isNonDistanceSport(activity.sport_type, activity.distance_m)}
+                    {#if activity.avg_hr}Avg HR: {formatHr(
+                        activity.avg_hr,
+                      )}{:else if activity.max_hr}Max HR: {formatHr(
+                        activity.max_hr,
+                      )}{:else}—{/if}
+                  {:else if isCycling(activity.sport_type)}
+                    {formatCyclingSpeed(
+                      activity.distance_m,
+                      activity.duration_s ?? activity.moving_time_s,
+                    )}
+                  {:else if isSwimming(activity.sport_type)}
+                    {formatSwimmingPace(
+                      activity.distance_m,
+                      activity.duration_s ?? activity.moving_time_s,
+                    )}
+                  {:else}
+                    {formatPace(activity.avg_pace_s_per_km)}
+                    {#if activity.avg_hr}· {formatHr(activity.avg_hr)}{/if}
+                  {/if}
+                </td>
+              {/if}
             </tr>
           {/each}
         </tbody>
@@ -219,6 +234,13 @@
   .table-wrap {
     overflow-x: auto;
     padding: 0.25rem;
+    /* The records sit below the fold on both layouts; the browser skips their
+       layout and paint until they scroll near it. The stated size is the
+       50-row first page so the scrollbar cannot jump, and `auto` remembers the
+       real height afterwards. Rows stay in the accessibility tree and in
+       find-in-page because `auto` keeps them focusable/searchable. */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 640px;
   }
   table {
     width: 100%;

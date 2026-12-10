@@ -307,3 +307,68 @@ test("pending or failing reads are never reported as not found", async ({
   );
   await expect(page.getByText("not in the public archive")).toHaveCount(0);
 });
+
+test("time tiles say what they measure, and a gym filter drops the distance columns", async ({
+  page,
+}) => {
+  await installPilotFixtures(page, "public");
+  // One phone-recorded run (moving and elapsed) and one gym record (elapsed
+  // only), so the two totals differ and each tile has a population to state.
+  await page.route("**/public/v1/activities?*", (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "synthetic-moving",
+          sport_type: "run",
+          title: "Running",
+          started_at: "2026-08-14T12:00:00Z",
+          timezone: "UTC",
+          distance_m: 5000,
+          duration_s: 3600,
+          moving_time_s: 3300,
+          avg_pace_s_per_km: 660,
+        },
+        {
+          id: "synthetic-gym",
+          sport_type: "elliptical",
+          title: "Elliptical",
+          started_at: "2026-08-15T12:00:00Z",
+          timezone: "UTC",
+          duration_s: 1800,
+          avg_hr: 130,
+        },
+      ],
+    }),
+  );
+  await page.goto(PUBLIC_BASE_URL);
+
+  const moving = page.locator(".stat-tile-wrap", { hasText: "Moving time" });
+  await expect(moving).toContainText("Moving time for 1 of 2 activities");
+  await expect(moving).toContainText("55 min");
+  const elapsed = page.locator(".stat-tile-wrap", { hasText: "Elapsed time" });
+  await expect(elapsed).toContainText("1 h 30 min");
+  await expect(page.getByText("Total time", { exact: true })).toHaveCount(0);
+
+  // A device title that only names the sport is not repeated beside the badge:
+  // the run row says "Run", never "Running", and the gym row names its sport
+  // once (the badge), not twice.
+  const table = page.getByRole("table", { name: "Public activity records" });
+  await expect(table).not.toContainText("Running");
+  expect((await table.innerText()).match(/Elliptical/g)?.length).toBe(1);
+  await expect(
+    table.getByRole("button", { name: /^Distance \/ Duration/ }),
+  ).toBeVisible();
+
+  // A gym filter has no distance to show, so its columns are not offered.
+  await page
+    .getByRole("button", { name: /Elliptical/ })
+    .first()
+    .click();
+  await expect(table.locator("thead th")).toHaveCount(2);
+  await expect(
+    table.getByRole("button", { name: /^Distance \/ Duration/ }),
+  ).toHaveCount(0);
+  await expect(table.getByRole("button", { name: /^Pace \/ HR/ })).toHaveCount(
+    0,
+  );
+});
