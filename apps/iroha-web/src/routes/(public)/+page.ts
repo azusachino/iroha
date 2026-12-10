@@ -8,10 +8,7 @@ export const prerender = false;
 // `satisfies` checks the load against PageLoad without widening its return
 // type: an annotation would erase the object shape to Record<string, any>, and
 // the showcase route re-exports this load, so its PageData would inherit that.
-export const load = (async ({ fetch, url }) => {
-  if (url.searchParams.has("date")) {
-    return { isCockpit: true };
-  }
+export const load = (async ({ fetch }) => {
   try {
     const get = async <T>(path: string, scope: string): Promise<T> => {
       const res = await fetch(publicPartPath(path, scope));
@@ -29,11 +26,8 @@ export const load = (async ({ fetch, url }) => {
       get<Summary>("summary", scope),
       get<Activity[]>("activities", scope),
     ]);
-    return { summary, activities, meta, scope, isCockpit: false };
+    return { summary, activities, meta, scope };
   } catch {
-    return {
-      isCockpit: false,
-      error: "Public activity data is temporarily unavailable.",
-    };
+    return { error: "Public activity data is temporarily unavailable." };
   }
 }) satisfies PageLoad;

@@ -586,7 +586,6 @@
         >
           <BrandMark size={22} />
           <span class="brand-title">{site.name}</span>
-          <span class="eyebrow visually-hidden">{site.name}</span>
         </a>
       </div>
       <h1>The shape of the miles.</h1>
@@ -608,15 +607,16 @@
             ?.context ?? "")}
     >
       {#snippet titleSnippet()}
-        <a
-          class="brand"
-          href={page.url.pathname === "/showcase" ? "/showcase" : "/"}
-          aria-label={`${site.name} home`}
-        >
-          <BrandMark size={22} />
+        <div class="brand-lockup">
+          <a
+            class="brand"
+            href={page.url.pathname === "/showcase" ? "/showcase" : "/"}
+            aria-label={`${site.name} home`}
+          >
+            <BrandMark size={22} />
+          </a>
           <h1 class="brand-title">{site.name}</h1>
-          <span class="eyebrow visually-hidden">{site.name}</span>
-        </a>
+        </div>
       {/snippet}
       {#if scopeOptions.length > 0}
         <label class="scope-select">
@@ -998,6 +998,11 @@
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 0.4rem;
+  }
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
   .hero h1 {
     margin: 0;

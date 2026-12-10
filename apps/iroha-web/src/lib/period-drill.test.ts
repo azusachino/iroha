@@ -1,7 +1,7 @@
 import { render } from "svelte/server";
 import { describe, expect, it, vi } from "vitest";
 import PeriodDrill from "@iroha/shared/theme-ui/components/PeriodDrill.svelte";
-import FallbackPatternsTable from "../routes/patterns/FallbackPatternsTable.svelte";
+import FallbackPatternsTable from "../routes/(cockpit)/patterns/FallbackPatternsTable.svelte";
 
 describe("PeriodDrill", () => {
   it.each([
