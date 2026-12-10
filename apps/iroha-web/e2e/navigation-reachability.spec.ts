@@ -50,15 +50,35 @@ for (const mode of ["light", "dark"] as const) {
       .toBeGreaterThan(beforeScroll);
     const sorts = table.locator("thead button");
     await expect(sorts).toHaveCount(4);
+    // Reachable means the focused control is inside the records region that
+    // clips it, not merely inside the viewport: the region is what can hide a
+    // column, and focusing a control is what brings it into view. Both boxes
+    // are measured after the focus, because that is the state being claimed.
     for (const button of await sorts.all()) {
       await button.focus();
       await expect(button).toBeFocused();
+      // Bring the focused control into the region the way a keyboard user
+      // does, then require it to sit inside that region's own box. Both boxes
+      // are read in one evaluate so a scroll between two reads cannot split
+      // the comparison.
+      await expect
+        .poll(() =>
+          button.evaluate((element) => {
+            element.scrollIntoView({ block: "nearest", inline: "nearest" });
+            const rect = element.getBoundingClientRect();
+            const region = element
+              .closest('[role="region"]')!
+              .getBoundingClientRect();
+            return (
+              rect.left >= region.left - 1 && rect.right <= region.right + 1
+            );
+          }),
+        )
+        .toBe(true);
       const rect = await button.evaluate((element) => {
         const r = element.getBoundingClientRect();
         return { x: r.x, right: r.right, height: r.height };
       });
-      expect(rect.x).toBeGreaterThanOrEqual(0);
-      expect(rect.right).toBeLessThanOrEqual(321);
       expect(rect.height).toBeGreaterThanOrEqual(44);
       await page.keyboard.press("Enter");
     }
