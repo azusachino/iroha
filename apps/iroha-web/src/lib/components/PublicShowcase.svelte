@@ -20,6 +20,9 @@
   import {
     MONTH_LABELS,
     buildPublicSportBuckets,
+    displayActivityTitle,
+    familiesWithRecords,
+    populationCaption,
     sortPublicActivities,
     summarizePublicActivities,
     type PublicSortEntry,
@@ -142,13 +145,25 @@
       ),
     },
   ] as const;
-  const archiveSections = [
+  const archiveSectionsAll = [
     { id: "run", label: "Run", context: "" },
     { id: "books", label: "Books", context: "A record of books and reading" },
     ...mediaSections,
   ] as const;
-  type ArchiveTab = (typeof archiveSections)[number]["id"];
-  const archiveTabIds = archiveSections.map((section) => section.id);
+  type ArchiveTab = (typeof archiveSectionsAll)[number]["id"];
+  const mediaTabIds: string[] = mediaSections.map((section) => section.id);
+  // A media family with no record in any year the index reports has no tab:
+  // its panel could only ever be empty and its part never read. A family with
+  // records in some year keeps its tab and shows its own empty state in a year
+  // without any.
+  const mediaFamilies = $derived(familiesWithRecords(meta.years));
+  const archiveSections = $derived(
+    archiveSectionsAll.filter(
+      (section) =>
+        !mediaTabIds.includes(section.id) || mediaFamilies.has(section.id),
+    ),
+  );
+  const archiveTabIds = $derived(archiveSections.map((section) => section.id));
 
   const activeDays = $derived(activeDaysFromActivities(activities));
   const latestDay = $derived(
@@ -175,6 +190,11 @@
   const activeMedia = $derived(
     mediaSections.find((section) => section.id === archiveTab),
   );
+  // A family that leaves the index must not keep the selected tab: the tablist
+  // would render no selected tab and the panel nothing.
+  $effect(() => {
+    if (!archiveTabIds.includes(archiveTab)) archiveTab = "run";
+  });
   $effect(() => {
     activeMedia?.part.ensure();
   });
@@ -483,7 +503,8 @@
     visibleCount = batchSize;
     selectedActivityId = null;
     books.reload();
-    for (const section of mediaSections) section.part.reload();
+    for (const section of mediaSections)
+      if (archiveTabIds.includes(section.id)) section.part.reload();
     routesRequested = false;
     _routesPromise = null;
     routes = { type: "FeatureCollection", features: [] };
@@ -529,7 +550,8 @@
         scope = offered[0];
         selectedYear = offered[0];
         books.reload();
-        for (const section of mediaSections) section.part.reload();
+        for (const section of mediaSections)
+          if (archiveTabIds.includes(section.id)) section.part.reload();
         routesRequested = false;
         _routesPromise = null;
         void loadData();
@@ -646,7 +668,7 @@
 
   {#snippet selectedRecord(activity: Activity)}
     <a href={page.url.pathname}>← Back to archive</a>
-    <h2>{activity.title || formatSport(activity.sport_type)}</h2>
+    <h2>{displayActivityTitle(activity)}</h2>
     <p>
       Distance: {formatDistance(activity.distance_m)} · Duration:
       {formatDuration(activity.duration_s)}
@@ -745,12 +767,26 @@
           </div>
           <div class="stat-tile-wrap" style="--accent: #f43f5e;">
             <StatTile
-              label="Total time"
+              label="Moving time"
               context={summaryContext}
-              value={formatHumanDuration(
-                selectedYearTotals.moving_time_s ||
-                  selectedYearTotals.duration_s,
+              sub={populationCaption(
+                selectedYearTotals.moving_time_known_count,
+                selectedYearTotals.activity_count,
+                "Moving time",
               )}
+              value={formatHumanDuration(selectedYearTotals.moving_time_s)}
+            />
+          </div>
+          <div class="stat-tile-wrap" style="--accent: #a78bfa;">
+            <StatTile
+              label="Elapsed time"
+              context={summaryContext}
+              sub={populationCaption(
+                selectedYearTotals.duration_known_count,
+                selectedYearTotals.activity_count,
+                "Elapsed time",
+              )}
+              value={formatHumanDuration(selectedYearTotals.duration_s)}
             />
           </div>
         </div>
@@ -840,6 +876,7 @@
           totalSortedCount={sortedActivities.length}
           {visibleActivities}
           {sorting}
+          {sportFilter}
           hasMore={hasMoreActivities}
           {activityHref}
           onToggleSort={toggleSort}
@@ -1061,7 +1098,7 @@
   }
   .stat-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
     gap: 0.75rem;
     margin-bottom: 1.25rem;
   }

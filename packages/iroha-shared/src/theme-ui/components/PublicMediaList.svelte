@@ -69,7 +69,9 @@
         </span>
         <div class="media-main">
           {#if row.originalTitle}
-            <span class="media-title">{row.originalTitle}</span>
+            <span class="media-title" lang={row.originalLanguage ?? undefined}
+              >{row.originalTitle}</span
+            >
             <span class="media-resolved">{row.title}</span>
           {:else}
             <span class="media-title">{row.title}</span>
