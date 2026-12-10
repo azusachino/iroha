@@ -99,3 +99,26 @@ func TestNormalizeTitleKind(t *testing.T) {
 		})
 	}
 }
+
+// A Chinese-authored book read on WeRead records its authored title only as the
+// edition title, and the provider never says whether the edition is authored or
+// translated, so an unmatched book projects no original title at all. That is
+// the shipped rule (ADR-0012, 2026-12-10 amendment), and a catalog original is
+// what puts one back.
+func TestProjectOriginalTitleLeavesAnUnmatchedWereadBookEmpty(t *testing.T) {
+	edition := TitleCandidate{
+		Title: "三体", Language: "zh", TitleKind: NormalizeTitleKind("weread", TitleKindOriginal),
+		Provider: "weread", IsPrimary: true,
+	}
+	if title, language := ProjectOriginalTitle([]TitleCandidate{edition}); title != "" || language != "" {
+		t.Fatalf("original = %q/%q, want empty for a book with only a WeRead edition title", title, language)
+	}
+
+	candidates := []TitleCandidate{
+		edition,
+		{Title: "The Three-Body Problem", TitleKind: TitleKindOriginal, Provider: "hardcover"},
+	}
+	if title, _ := ProjectOriginalTitle(candidates); title != "The Three-Body Problem" {
+		t.Fatalf("original title = %q, want the catalog's original title once matched", title)
+	}
+}

@@ -12,8 +12,9 @@ const (
 )
 
 // editionOnlyProviders publish the title of the edition you consumed (a
-// translated Chinese book), never the work's authored title, so their claim
-// cannot be an original no matter what it declares.
+// translated Chinese paperback, or a Chinese-authored book whose edition
+// carries the authored title), and the provider does not tell the two apart, so
+// its claim is never the work's authored title: it is always the edition's.
 var editionOnlyProviders = map[string]bool{"weread": true}
 
 // NormalizeTitleKind downgrades an "original" claim from a provider that only
