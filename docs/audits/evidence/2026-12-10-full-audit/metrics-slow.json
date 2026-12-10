@@ -1,0 +1,15 @@
+{
+  "profile": {
+    "network": "Slow 4G (1.6 Mbps, 150ms RTT)",
+    "cpu": "4x throttle",
+    "viewport": "390x844"
+  },
+  "measured_at": "2026-12-10T12:38:11.481Z",
+  "ms_until_first_activity_row": 2725,
+  "fcp": 1248,
+  "dom_content_loaded": 1233,
+  "load": 1667,
+  "lcp": null,
+  "hero_title_present": true,
+  "cls": 0
+}

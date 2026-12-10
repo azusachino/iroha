@@ -1,0 +1,216 @@
+{
+  "base": "http://127.0.0.1:18080/",
+  "measured_at": "2026-12-10T12:36:41.829Z",
+  "viewports": {
+    "desk": {
+      "paints": {
+        "first-paint": 48,
+        "first-contentful-paint": 48
+      },
+      "dom_content_loaded": 32,
+      "load_event": 40,
+      "lcp": {
+        "ms": 200,
+        "element": "H1",
+        "size": 7980
+      },
+      "cls": 0,
+      "longtasks": 1,
+      "longtask_ms": 103,
+      "doc_height": 4620,
+      "doc_width": 1280,
+      "viewport": {
+        "w": 1280,
+        "h": 900
+      },
+      "overflowing_elements": [],
+      "sidebar": {
+        "height": 900,
+        "sticky": "sticky",
+        "text_head": "iroha / v0.6.2 /  / PRIVATE WORKSPACE"
+      },
+      "shell_class": "grapher-content svelte-1jqeeb5",
+      "shell": {
+        "private_sidebar": true,
+        "sign_in_button": true
+      },
+      "h1_count": 1,
+      "h1_text": ["Miles & Margins"],
+      "imgs": 0,
+      "thumbs": 0,
+      "html_lang": "en",
+      "lang_attrs": 1,
+      "activation": "auto",
+      "tables": 3,
+      "requests": {
+        "count": 118,
+        "encoded_bytes": 1014024,
+        "js_encoded_bytes": 677980,
+        "css_encoded_bytes": 45211,
+        "biggest": [
+          {
+            "url": "/_app/immutable/chunks/CgpT0d3g.js",
+            "status": 200,
+            "encoded": 314120,
+            "ms": 9
+          },
+          {
+            "url": "/_app/immutable/chunks/DhXC46TE.js",
+            "status": 200,
+            "encoded": 171472,
+            "ms": 28
+          },
+          {
+            "url": "/public/v1/routes?year=2026",
+            "status": 200,
+            "encoded": 47587,
+            "ms": 4
+          },
+          {
+            "url": "https://tile.openstreetmap.org/5/26/13.png",
+            "status": 200,
+            "encoded": 34865,
+            "ms": 52
+          },
+          {
+            "url": "/fonts/outfit-variable.woff2",
+            "status": 200,
+            "encoded": 32292,
+            "ms": 4
+          }
+        ],
+        "failing": []
+      },
+      "tab_switch": [
+        {
+          "tab": "Books",
+          "frames_to_paint_ms": 33,
+          "rows": 0
+        },
+        {
+          "tab": "Anime",
+          "frames_to_paint_ms": 19,
+          "rows": 39
+        },
+        {
+          "tab": "Games",
+          "frames_to_paint_ms": 33,
+          "rows": 0
+        },
+        {
+          "tab": "Manga",
+          "frames_to_paint_ms": 33,
+          "rows": 73
+        }
+      ]
+    },
+    "phone": {
+      "paints": {
+        "first-paint": 64,
+        "first-contentful-paint": 64
+      },
+      "dom_content_loaded": 27,
+      "load_event": 35,
+      "lcp": {
+        "ms": 224,
+        "element": "H1",
+        "size": 7980
+      },
+      "cls": 0,
+      "longtasks": 2,
+      "longtask_ms": 154,
+      "doc_height": 8940,
+      "doc_width": 390,
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "overflowing_elements": [
+        "div.weeks svelte-9eemvn",
+        "table.svelte-tvmmzk",
+        "thead.",
+        "tr.",
+        "tbody.svelte-tvmmzk"
+      ],
+      "sidebar": {
+        "height": 97,
+        "sticky": "sticky",
+        "text_head": "iroha / v0.6.2 / Sign in"
+      },
+      "shell_class": "grapher-content svelte-1jqeeb5",
+      "shell": {
+        "private_sidebar": false,
+        "sign_in_button": true
+      },
+      "h1_count": 1,
+      "h1_text": ["Miles & Margins"],
+      "imgs": 0,
+      "thumbs": 0,
+      "html_lang": "en",
+      "lang_attrs": 1,
+      "activation": "auto",
+      "tables": 3,
+      "requests": {
+        "count": 117,
+        "encoded_bytes": 951712,
+        "js_encoded_bytes": 677980,
+        "css_encoded_bytes": 45211,
+        "biggest": [
+          {
+            "url": "/_app/immutable/chunks/CgpT0d3g.js",
+            "status": 200,
+            "encoded": 314120,
+            "ms": 9
+          },
+          {
+            "url": "/_app/immutable/chunks/DhXC46TE.js",
+            "status": 200,
+            "encoded": 171472,
+            "ms": 26
+          },
+          {
+            "url": "/public/v1/routes?year=2026",
+            "status": 200,
+            "encoded": 47587,
+            "ms": 4
+          },
+          {
+            "url": "/fonts/outfit-variable.woff2",
+            "status": 200,
+            "encoded": 32292,
+            "ms": 5
+          },
+          {
+            "url": "https://tile.openstreetmap.org/4/13/6.png",
+            "status": 200,
+            "encoded": 21825,
+            "ms": 46
+          }
+        ],
+        "failing": []
+      },
+      "tab_switch": [
+        {
+          "tab": "Books",
+          "frames_to_paint_ms": 36,
+          "rows": 0
+        },
+        {
+          "tab": "Anime",
+          "frames_to_paint_ms": 26,
+          "rows": 39
+        },
+        {
+          "tab": "Games",
+          "frames_to_paint_ms": 33,
+          "rows": 0
+        },
+        {
+          "tab": "Manga",
+          "frames_to_paint_ms": 33,
+          "rows": 73
+        }
+      ]
+    }
+  }
+}
