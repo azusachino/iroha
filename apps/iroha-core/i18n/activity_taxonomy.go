@@ -27,6 +27,26 @@ const (
 	ActivityKeyFitnessGaming    = "fitness_gaming"
 	ActivityKeyWorkoutGeneric   = "workout.generic"
 	ActivityKeyCustom           = "custom"
+
+	// Gym, cardio-machine and snow sports. Each slug matches its ActivityKey
+	// above because each is one sport with a single canonical entry.
+	ActivityKeyElliptical             = "elliptical"
+	ActivityKeyRowing                 = "rowing"
+	ActivityKeyCardioDance            = "cardio_dance"
+	ActivityKeySnowSports             = "snow_sports"
+	ActivityKeySnowboarding           = "snowboarding"
+	ActivityKeyStairClimbing          = "stair_climbing"
+	ActivityKeyStepTraining           = "step_training"
+	ActivityKeyMixedCardio            = "mixed_cardio"
+	ActivityKeyCoreTraining           = "core_training"
+	ActivityKeyCrossTraining          = "cross_training"
+	ActivityKeyFlexibility            = "flexibility"
+	ActivityKeyCooldown               = "cooldown"
+	ActivityKeyPilates                = "pilates"
+	ActivityKeyJumpRope               = "jump_rope"
+	ActivityKeyKickboxing             = "kickboxing"
+	ActivityKeyBoxing                 = "boxing"
+	ActivityKeyPreparationAndRecovery = "preparation_and_recovery"
 )
 
 // Canonical sport slugs. These are the only values activity persistence and
@@ -43,6 +63,28 @@ const (
 	SportYoga                        = "yoga"
 	SportFitnessGaming               = "fitness_gaming"
 	SportOther                       = "other"
+
+	// Gym, cardio-machine and snow sports. Each is one honest, location-unknown
+	// sport with no indoor or outdoor sibling to promote into, and each slug
+	// keeps the value the provider label already produced, so rows stored before
+	// the taxonomy owned them classify without a data migration.
+	SportElliptical             = "elliptical"
+	SportRowing                 = "rowing"
+	SportCardioDance            = "cardio_dance"
+	SportSnowSports             = "snow_sports"
+	SportSnowboarding           = "snowboarding"
+	SportStairClimbing          = "stair_climbing"
+	SportStepTraining           = "step_training"
+	SportMixedCardio            = "mixed_cardio"
+	SportCoreTraining           = "core_training"
+	SportCrossTraining          = "cross_training"
+	SportFlexibility            = "flexibility"
+	SportCooldown               = "cooldown"
+	SportPilates                = "pilates"
+	SportJumpRope               = "jump_rope"
+	SportKickboxing             = "kickboxing"
+	SportBoxing                 = "boxing"
+	SportPreparationAndRecovery = "preparation_and_recovery"
 )
 
 // Canonical activity titles. System taxonomy titles are universal English:
@@ -65,6 +107,26 @@ const (
 	ActivityTitleYoga             = "Yoga"
 	ActivityTitleFitnessGaming    = "Fitness Gaming"
 	ActivityTitleWorkout          = "Workout"
+
+	// Apple's own Fitness and Health app titles for the gym, cardio-machine and
+	// snow workout types.
+	ActivityTitleElliptical             = "Elliptical"
+	ActivityTitleRowing                 = "Rowing"
+	ActivityTitleCardioDance            = "Cardio Dance"
+	ActivityTitleSnowSports             = "Snow Sports"
+	ActivityTitleSnowboarding           = "Snowboarding"
+	ActivityTitleStairClimbing          = "Stair Climbing"
+	ActivityTitleStepTraining           = "Step Training"
+	ActivityTitleMixedCardio            = "Mixed Cardio"
+	ActivityTitleCoreTraining           = "Core Training"
+	ActivityTitleCrossTraining          = "Cross Training"
+	ActivityTitleFlexibility            = "Flexibility"
+	ActivityTitleCooldown               = "Cooldown"
+	ActivityTitlePilates                = "Pilates"
+	ActivityTitleJumpRope               = "Jump Rope"
+	ActivityTitleKickboxing             = "Kickboxing"
+	ActivityTitleBoxing                 = "Boxing"
+	ActivityTitlePreparationAndRecovery = "Preparation and Recovery"
 )
 
 // Activity locations describe where an entry sits in the taxonomy. A family
@@ -330,6 +392,183 @@ var activityEntries = []ActivityEntry{
 			LangEN: {ActivityTitleFitnessGaming, "FitnessGaming", "HKWorkoutActivityTypeFitnessGaming"},
 			LangJA: {"フィットネスゲーム"},
 			LangZH: {"健身游戏"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyElliptical,
+		SportType:      SportElliptical,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleElliptical,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleElliptical},
+			LangZH: {"椭圆机"},
+			LangJA: {"エリプティカル"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyRowing,
+		SportType:      SportRowing,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleRowing,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleRowing},
+			LangZH: {"划船"},
+			LangJA: {"ローイング"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyCardioDance,
+		SportType:      SportCardioDance,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleCardioDance,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleCardioDance},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeySnowSports,
+		SportType:      SportSnowSports,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleSnowSports,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleSnowSports},
+			LangZH: {"雪上运动"},
+			LangJA: {"スノースポーツ"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeySnowboarding,
+		SportType:      SportSnowboarding,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleSnowboarding,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleSnowboarding},
+			LangZH: {"单板滑雪"},
+			LangJA: {"スノーボード"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyStairClimbing,
+		SportType:      SportStairClimbing,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleStairClimbing,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleStairClimbing},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyStepTraining,
+		SportType:      SportStepTraining,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleStepTraining,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleStepTraining},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyMixedCardio,
+		SportType:      SportMixedCardio,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleMixedCardio,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleMixedCardio},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyCoreTraining,
+		SportType:      SportCoreTraining,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleCoreTraining,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleCoreTraining},
+			LangZH: {"核心训练"},
+			LangJA: {"コアトレーニング"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyCrossTraining,
+		SportType:      SportCrossTraining,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleCrossTraining,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleCrossTraining},
+			LangZH: {"交叉训练"},
+			LangJA: {"クロストレーニング"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyFlexibility,
+		SportType:      SportFlexibility,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleFlexibility,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleFlexibility},
+			LangZH: {"柔韧度"},
+			LangJA: {"柔軟性"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyCooldown,
+		SportType:      SportCooldown,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleCooldown,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleCooldown},
+			LangZH: {"放松"},
+			LangJA: {"クールダウン"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyPilates,
+		SportType:      SportPilates,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitlePilates,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitlePilates},
+			LangZH: {"普拉提"},
+			LangJA: {"ピラティス"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyJumpRope,
+		SportType:      SportJumpRope,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleJumpRope,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleJumpRope},
+			LangZH: {"跳绳"},
+			LangJA: {"なわとび"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyKickboxing,
+		SportType:      SportKickboxing,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleKickboxing,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleKickboxing},
+			LangZH: {"踢拳"},
+			LangJA: {"キックボクシング"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyBoxing,
+		SportType:      SportBoxing,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitleBoxing,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitleBoxing},
+			LangZH: {"拳击"},
+			LangJA: {"ボクシング"},
+		},
+	},
+	{
+		CanonicalKey:   ActivityKeyPreparationAndRecovery,
+		SportType:      SportPreparationAndRecovery,
+		Location:       ActivityLocationFamily,
+		CanonicalTitle: ActivityTitlePreparationAndRecovery,
+		Synonyms: map[Language][]string{
+			LangEN: {ActivityTitlePreparationAndRecovery},
 		},
 	},
 	{

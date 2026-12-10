@@ -83,6 +83,91 @@
   inherits: true;
   initial-value: #94a3b8;
 }
+@property --sport-elliptical {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #c4b5fd;
+}
+@property --sport-rowing {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #5eead4;
+}
+@property --sport-cardio_dance {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f9a8d4;
+}
+@property --sport-snow_sports {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #67e8f9;
+}
+@property --sport-snowboarding {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #7dd3fc;
+}
+@property --sport-stair_climbing {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fde047;
+}
+@property --sport-step_training {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fbbf24;
+}
+@property --sport-mixed_cardio {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fda4af;
+}
+@property --sport-core_training {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #22d3ee;
+}
+@property --sport-cross_training {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #bef264;
+}
+@property --sport-flexibility {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #d8b4fe;
+}
+@property --sport-cooldown {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #a5f3fc;
+}
+@property --sport-pilates {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f0abfc;
+}
+@property --sport-jump_rope {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fdba74;
+}
+@property --sport-kickboxing {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #fca5a5;
+}
+@property --sport-boxing {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #f87171;
+}
+@property --sport-preparation_and_recovery {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #cbd5e1;
+}
 @property --category-groceries {
   syntax: "<color>";
   inherits: true;
@@ -177,6 +262,23 @@
   --sport-ride: light-dark(#9a3412, #fb923c);
   --sport-swim: light-dark(#4338ca, #a5b4fc);
   --sport-other: light-dark(#475569, #94a3b8);
+  --sport-elliptical: light-dark(#6d28d9, #c4b5fd);
+  --sport-rowing: light-dark(#0f766e, #5eead4);
+  --sport-cardio_dance: light-dark(#be185d, #f9a8d4);
+  --sport-snow_sports: light-dark(#0e7490, #67e8f9);
+  --sport-snowboarding: light-dark(#075985, #7dd3fc);
+  --sport-stair_climbing: light-dark(#854d0e, #fde047);
+  --sport-step_training: light-dark(#78350f, #fbbf24);
+  --sport-mixed_cardio: light-dark(#9f1239, #fda4af);
+  --sport-core_training: light-dark(#155e75, #22d3ee);
+  --sport-cross_training: light-dark(#3f6212, #bef264);
+  --sport-flexibility: light-dark(#7e22ce, #d8b4fe);
+  --sport-cooldown: light-dark(#1a6b85, #a5f3fc);
+  --sport-pilates: light-dark(#831843, #f0abfc);
+  --sport-jump_rope: light-dark(#92400e, #fdba74);
+  --sport-kickboxing: light-dark(#7f1d1d, #fca5a5);
+  --sport-boxing: light-dark(#b91c1c, #f87171);
+  --sport-preparation_and_recovery: light-dark(#1e293b, #cbd5e1);
   --category-groceries: light-dark(#3f6212, #bef264);
   --category-shopping: light-dark(#be123c, #fda4af);
   --category-utilities: light-dark(#0e7490, #67e8f9);
