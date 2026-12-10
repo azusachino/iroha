@@ -7,6 +7,8 @@ contract between minor versions.
 
 ## [Unreleased]
 
+## [0.7.0-rc1] - 2026-12-11
+
 ### Added
 
 - **Gym, cardio-machine and snow sports in the activity taxonomy**: `elliptical`, `rowing`, `cardio_dance`, `snow_sports`, `snowboarding`, `stair_climbing`, `step_training`, `mixed_cardio`, `core_training`, `cross_training`, `flexibility`, `cooldown`, `pilates`, `jump_rope`, `kickboxing`, `boxing` and `preparation_and_recovery` are canonical entries with Apple's own English title, so a workout recorded by Health Auto Export or the native Apple Health export lands on one key and one sport slug instead of an unmapped provider slug. Every slug keeps the value already stored, so production rows classify without a migration. Each sport also carries its own theme colour and icon instead of the generic fallback.
