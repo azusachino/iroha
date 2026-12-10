@@ -15,7 +15,7 @@ flowchart LR
     DB[(Postgres/PostGIS)] --> SNAP["iroha-server: publicexport.BuildSnapshot<br/>+ Validate (schema + privacy gate)"]
     SNAP --> CACHE["in-memory snapshot<br/>(24h, rebuilt on activity revision change)"]
     CACHE --> API["GET /public/v1/{summary,activities,routes,books,anime,games,manga,meta}<br/>GET /public/v1/activities/{id}"]
-    API --> SITE["iroha-web image<br/>(Caddy: static shell + /public/v1 proxy)"]
+    API --> SITE["iroha-web image<br/>(Caddy: static shell + /public/v1 and /api proxy)"]
     SITE --> LIVE["iroha.azusachino.com (Cloudflare Tunnel)"]
 ```
 
@@ -98,5 +98,5 @@ holds. The `iroha-export-public` CLI (`make export-public`) still writes a stati
 ## Deployment contract
 
 1. Build and deploy the `iroha-web` image (`make image-web`) with `IROHA_SERVER_UPSTREAM` pointing at iroha-server.
-2. Let the public site's pods reach iroha-server on its HTTP port.
-3. Verify that `https://iroha.azusachino.com/` loads, opening an activity loads its detail, and `/api/v1/…` on the public host returns the site shell rather than private data.
+2. Let the `iroha-web` pods reach iroha-server on its HTTP port. The same Caddy also proxies `/api/*`, so the public host serves the private API behind the owner session; see [public exposure](iroha-server.md#auth).
+3. Verify that `https://iroha.azusachino.com/` loads, opening an activity loads its detail, and a private `/api/v1/…` read on the public host without a session answers `401` rather than private data.
