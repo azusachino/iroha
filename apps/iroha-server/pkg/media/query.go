@@ -116,14 +116,14 @@ func (s *Service) ExportBooks(scope ExportScope) ([]BookExport, error) {
 			progress.status AS status,
 			CASE WHEN progress.started_on_precision = 'day' THEN progress.started_on_value END AS started_on,
 			CASE WHEN progress.completed_on_precision = 'day' THEN progress.completed_on_value END AS completed_on,
+			coalesce(item.cover_image_url, '') AS cover_image_url,
 			coalesce((SELECT json_agg(creator.name ORDER BY creator.sort_name, creator.name)
 				FROM tb_media_creator_roles AS role
 				JOIN tb_media_creators AS creator ON creator.id = role.creator_id
 				WHERE role.scope_type = 'item' AND role.scope_id = item.id AND role.role = 'author'), '[]') AS authors_json`).
 		Joins("JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
 		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
-		Where("item.media_type = 'book'").
-		Where("progress.status = 'completed'")
+		Where(publicBookSQL)
 	if err := scope.apply(query).
 		Order(scope.order()).
 		Scan(&rows).Error; err != nil {
@@ -148,6 +148,7 @@ func (s *Service) ExportFamily(family string, scope ExportScope) ([]MediaExport,
 			coalesce(work.original_title, '') AS original_title,
 			coalesce(work.original_language, '') AS original_language,
 			item.media_type,
+			coalesce(item.cover_image_url, '') AS cover_image_url,
 			progress.status AS status,
 			progress.unit AS unit, progress.position AS position, progress.total AS total,
 			CASE WHEN progress.started_on_precision = 'day' THEN progress.started_on_value END AS started_on,
@@ -155,7 +156,7 @@ func (s *Service) ExportFamily(family string, scope ExportScope) ([]MediaExport,
 		Joins("JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
 		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
 		Where("item.media_type IN ?", types).
-		Where("(progress.status = 'completed' OR (progress.status = 'in_progress' AND NOT coalesce(progress.hidden_from_continue, false)))")
+		Where(publicFamilySQL)
 	if err := scope.apply(query).
 		Order(scope.order()).
 		Scan(&rows).Error; err != nil {

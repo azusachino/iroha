@@ -407,6 +407,10 @@ func (s *Server) handleGetMedia(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// privateCoverCacheControl lets a browser keep a private cover a week: the
+// owner may change it, and a changed URL arrives under a new ETag.
+const privateCoverCacheControl = "public, max-age=604800, stale-while-revalidate=86400"
+
 func (s *Server) handleGetMediaCover(w http.ResponseWriter, r *http.Request) {
 	id, err := ids.Decode(ids.MediaPrefix, chi.URLParam(r, "mediaId"))
 	if err != nil {
@@ -424,12 +428,12 @@ func (s *Server) handleGetMediaCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.serveCover(w, r, strings.TrimSpace(detail.Item.CoverImageURL))
+	s.serveCover(w, r, strings.TrimSpace(detail.Item.CoverImageURL), privateCoverCacheControl)
 }
 
 // serveCover serves the image at coverURL. The ETag is keyed by the URL, so a
 // changed cover URL is fetched again.
-func (s *Server) serveCover(w http.ResponseWriter, r *http.Request, coverURL string) {
+func (s *Server) serveCover(w http.ResponseWriter, r *http.Request, coverURL, cacheControl string) {
 	etag := `"` + imagefetch.Key(coverURL) + `"`
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)
@@ -453,7 +457,7 @@ func (s *Server) serveCover(w http.ResponseWriter, r *http.Request, coverURL str
 	w.Header().Set("Content-Type", img.ContentType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "sandbox")
-	w.Header().Set("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+	w.Header().Set("Cache-Control", cacheControl)
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Content-Length", strconv.Itoa(len(img.Data)))
 	_, _ = w.Write(img.Data)

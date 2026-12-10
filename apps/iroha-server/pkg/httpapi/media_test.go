@@ -85,7 +85,7 @@ func newCoverTestServer(t *testing.T, opts ...imagefetch.Option) *Server {
 
 func serveCoverTest(s *Server, coverURL string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	s.serveCover(rec, httptest.NewRequest("GET", "/api/v1/media/x/cover", nil), coverURL)
+	s.serveCover(rec, httptest.NewRequest("GET", "/api/v1/media/x/cover", nil), coverURL, privateCoverCacheControl)
 	return rec
 }
 

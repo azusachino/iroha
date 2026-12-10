@@ -55,6 +55,9 @@ func validateBook(book Book) error {
 	if len(book.Title) > maxMediaFieldLen || len(book.OriginalTitle) > maxMediaFieldLen || len(book.OriginalLanguage) > maxMediaFieldLen {
 		return fmt.Errorf("field too long")
 	}
+	if err := validateCoverURL(book.CoverURL); err != nil {
+		return err
+	}
 	if book.Status != StatusCompleted {
 		return fmt.Errorf("status %q is not public; only %q books are", book.Status, StatusCompleted)
 	}
@@ -105,6 +108,9 @@ func validateMediaEntry(entry MediaEntry) error {
 	if len(entry.OriginalTitle) > maxMediaFieldLen || len(entry.OriginalLanguage) > maxMediaFieldLen {
 		return fmt.Errorf("original title field too long")
 	}
+	if err := validateCoverURL(entry.CoverURL); err != nil {
+		return err
+	}
 	if entry.Status != StatusCompleted && entry.Status != StatusInProgress {
 		return fmt.Errorf("status %q is not public; only %q and %q are", entry.Status, StatusCompleted, StatusInProgress)
 	}
@@ -112,6 +118,22 @@ func validateMediaEntry(entry MediaEntry) error {
 		if v != nil && *v < 0 {
 			return fmt.Errorf("negative progress")
 		}
+	}
+	return nil
+}
+
+// validateCoverURL keeps every published cover on iroha's own route: a provider
+// CDN URL here would send a visitor's browser to that provider, which is the
+// thing this projection exists to prevent.
+func validateCoverURL(value string) error {
+	if value == "" {
+		return nil
+	}
+	if len(value) > maxMediaFieldLen {
+		return fmt.Errorf("cover_url too long")
+	}
+	if !strings.HasPrefix(value, publicCoverPathPrefix) || !strings.Contains(value, "/cover?v=") {
+		return fmt.Errorf("cover_url %q is not a public cover path", value)
 	}
 	return nil
 }

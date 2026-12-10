@@ -7,6 +7,12 @@ contract between minor versions.
 
 ## [Unreleased]
 
+### Added
+
+- **Covers on the public archive.** `books`, `anime`, `games` and `manga` entries carry a `cover_url` pointing at iroha's own `GET /public/v1/media/{id}/cover`, which reuses the private cover cache and answers `Cache-Control: public, max-age=31536000, immutable` because the URL carries the upstream cover's hash. Only an item a public part publishes has a cover there; any other id answers 404, so the route cannot confirm an id exists, and a visitor's browser never contacts a provider CDN. The reading list and the media lists show a fixed-ratio thumbnail (explicit size, lazy, empty alt) or a neutral placeholder.
+
+### Changed
+
 ### Changed
 
 - **An original title is a work fact, projected only from `title_kind = 'original'` claims.** The display title no longer fills it: `tb_media_items.original_title` (migration 00030) and the two display-title fallbacks in the import path are gone, so a work with no original claim has an empty original title and language instead of a copy of its display title. Ties break by confidence, then provider rank (anilist, then bangumi); romanized and localized claims never win. A WeRead `zh` title is now a localized edition claim and Hardcover's work title an original claim, so matched books gain a real original title instead of their Chinese edition title.

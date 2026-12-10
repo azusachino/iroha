@@ -90,6 +90,7 @@ func (s *Server) publicRoutes(r chi.Router) {
 		r.Get("/"+part, s.servePublic(part))
 	}
 	r.Get("/activities/{activityId}", s.handlePublicActivityDetail)
+	r.Get("/media/{mediaId}/cover", s.handlePublicMediaCover)
 }
 
 type publicRepresentation struct {
@@ -319,6 +320,31 @@ func (s *Server) publicMediaSnapshot(r *http.Request, scope publicexport.Scope) 
 	}
 	cache.entries[scope.Key()] = publicCacheEntry{encoded: encoded, builtAt: now, revision: revision}
 	return encoded, nil
+}
+
+// publicCoverCacheControl marks a public cover immutable: the URL carries the
+// cover URL's hash, so a replaced cover is a new URL, never a stale one.
+const publicCoverCacheControl = "public, max-age=31536000, immutable"
+
+// handlePublicMediaCover serves one published item's cover. Anything the public
+// export would not publish answers 404, so the route cannot confirm that an id
+// exists outside the archive.
+func (s *Server) handlePublicMediaCover(w http.ResponseWriter, r *http.Request) {
+	id, err := ids.Decode(ids.MediaPrefix, chi.URLParam(r, "mediaId"))
+	if err != nil {
+		writeContractError(w, http.StatusNotFound, "not_found", "cover not found")
+		return
+	}
+	coverURL, found, err := s.deps.MediaService.PublicCover(id)
+	switch {
+	case err != nil:
+		s.deps.Logger.Error("lookup public cover", "error", err)
+		writeContractError(w, http.StatusInternalServerError, "public_unavailable", "public data is unavailable")
+	case !found:
+		writeContractError(w, http.StatusNotFound, "not_found", "cover not found")
+	default:
+		s.serveCover(w, r, coverURL, publicCoverCacheControl)
+	}
 }
 
 func (s *Server) handlePublicActivityDetail(w http.ResponseWriter, r *http.Request) {

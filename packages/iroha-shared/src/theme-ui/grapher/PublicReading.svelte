@@ -2,6 +2,7 @@
   import PanelFrame from "../../components/PanelFrame.svelte";
   import BarChart from "../components/BarChart.svelte";
   import type { PublicBook } from "../../domain/public-book";
+  import { publicCoverImage } from "../../domain/public-media";
   import { parseCalendarDate } from "../../format/date";
   import { MONTH_NUMBER_LABELS, MONTH_OPTIONS } from "../../format/month";
 
@@ -341,7 +342,23 @@
     </div>
     <ul class="book-list">
       {#each visible as book (book.id)}
+        {@const cover = publicCoverImage(book.cover_url)}
         <li class="book-row">
+          <span class="book-cover">
+            {#if cover}
+              <img
+                src={cover.src}
+                width={cover.width}
+                height={cover.height}
+                loading={cover.loading}
+                decoding={cover.decoding}
+                alt={cover.alt}
+                referrerpolicy="no-referrer"
+              />
+            {:else}
+              <span class="book-cover-empty"></span>
+            {/if}
+          </span>
           <div>
             <span class="book-title">{originalTitle(book) ?? book.title}</span
             >{#if originalTitle(book)}<span class="book-resolved"
@@ -562,7 +579,7 @@
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    align-items: baseline;
+    align-items: center;
     padding: 0.8rem 0;
     border-bottom: 1px solid var(--border);
   }
@@ -570,8 +587,28 @@
     border-bottom: 0;
   }
   .book-row > div {
+    flex: 1 1 auto;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .book-cover {
+    flex: 0 0 auto;
+    width: 60px;
+    height: 80px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  }
+  .book-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .book-cover-empty {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
   .book-title {
     display: block;

@@ -9,12 +9,46 @@ export interface PublicMediaEntry {
   title: string;
   original_title?: string | null;
   original_language?: string | null;
+  /** Same-origin cover path this archive serves, versioned; absent when the item records none. */
+  cover_url?: string | null;
   format: string;
   status: "completed" | "in_progress";
   progress_units: number | null;
   progress_total: number | null;
   started_at?: string | null;
   finished_at?: string | null;
+}
+
+/** Cover thumbnail size in CSS pixels: 3:4, so the row cannot shift. */
+export const PUBLIC_COVER_WIDTH = 60;
+export const PUBLIC_COVER_HEIGHT = 80;
+
+/** The attributes a published cover thumbnail must carry. */
+export interface PublicCoverImage {
+  src: string;
+  width: number;
+  height: number;
+  loading: "lazy";
+  decoding: "async";
+  alt: "";
+}
+
+// A row renders an img only from this record, so it cannot reach the
+// browser without its size, lazy loading and empty alt (the title is
+// adjacent text). A row with no cover gets null and renders the placeholder.
+export function publicCoverImage(
+  coverUrl?: string | null,
+): PublicCoverImage | null {
+  const src = coverUrl?.trim();
+  if (!src) return null;
+  return {
+    src,
+    width: PUBLIC_COVER_WIDTH,
+    height: PUBLIC_COVER_HEIGHT,
+    loading: "lazy",
+    decoding: "async",
+    alt: "",
+  };
 }
 
 // The view contract the shared media list renders. The app adapts the wire
@@ -24,6 +58,8 @@ export interface PublicMediaRow {
   title: string;
   /** The work's own title, when it differs from the resolved title. */
   originalTitle: string | null;
+  /** Same-origin cover the list may show; null when there is none. */
+  coverUrl: string | null;
   format: string;
   status: string;
   /** "12/24", "12" or null when the title has no unit. Never "0/0". */

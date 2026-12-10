@@ -48,9 +48,10 @@ Each part serves only the rows below. Every other row, in any media type, stays 
 
 Planning, abandoned, and paused rows are not public. A paused row is an `in_progress` item hidden from the continue shelf.
 
-Book entries carry a title, an original title, authors, a status, and dates. Anime, game, and manga entries carry a title, an original title, a format, a status, progress, and dates. Dates are published only at day precision, and are omitted when unknown.
+Book entries carry a title, an original title, authors, a status, dates, and an optional cover. Anime, game, and manga entries carry a title, an original title, a format, a status, progress, dates, and an optional cover. Dates are published only at day precision, and are omitted when unknown.
 
-- `original_title` is the work's own title in its own language (`原作の題名`, `潜水员戴夫`), with `original_language` beside it. It comes from the item row, then from its work row; when neither records one the field is omitted rather than filled in from the resolved title. The resolved `title` still ships, so the archive can show a name the reader can search for. This replaced an earlier rule that never published native titles.
+- `original_title` is the work's own title in its own language (`原作の題名`, `潜水员戴夫`), with `original_language` beside it. It comes only from the work projection over the work's `title_kind = 'original'` claims (ADR-0012); when the work records no original claim the field is omitted rather than filled in from the resolved title. The resolved `title` still ships, so the archive can show a name the reader can search for.
+- `cover_url` is the same-origin path `/public/v1/media/{id}/cover?v=<hash>` for a row whose item records a cover; the field is omitted otherwise. iroha fetches and caches that image itself, so a visitor's browser never contacts a provider CDN. The hash is the upstream cover URL's `imagefetch.Key`, so a replaced cover is a new URL and the response can be `immutable`.
 - `progress_units` and `progress_total` are null when the title has no counted unit.
 - Manga progress counts volumes. The unit name is not published.
 - Scores, ratings, provider ids, external refs, matching metadata, notes and reading time are never published.
