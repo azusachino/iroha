@@ -245,7 +245,7 @@ test("public detail deep link loads its map and back navigation destroys the old
   ).toBeVisible();
   await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
   await expect(page.locator(".map")).toHaveAttribute("aria-busy", "false");
-  await page.getByRole("button", { name: "2026", exact: true }).focus();
+  await page.getByLabel("Archive year").focus();
 });
 
 test("public single raster tile failure is partial and leaves the route map usable", async ({

@@ -77,7 +77,7 @@ for (const mode of ["light", "dark"] as const) {
       const fixture = await fixtures(page);
       fixture.failures.add(read);
       await page.emulateMedia({ colorScheme: mode });
-      await page.goto("/?date=2020-08-15");
+      await page.goto("/today?date=2020-08-15");
       const retry = page.getByRole("button", { name: label, exact: true });
       await expect(retry).toBeVisible();
       await retry.click();
@@ -110,7 +110,7 @@ for (const mode of ["light", "dark"] as const) {
   }) => {
     await fixtures(page);
     await page.emulateMedia({ colorScheme: mode });
-    await page.goto("/?date=2020-08-15&keep=yes");
+    await page.goto("/today?date=2020-08-15&keep=yes");
     await expect(
       page.getByRole("heading", {
         name: "No records for 2020-08-15.",
@@ -146,7 +146,7 @@ for (const mode of ["light", "dark"] as const) {
     const fixture = await fixtures(page);
     fixture.state.unavailable = true;
     await page.emulateMedia({ colorScheme: mode });
-    await page.goto("/?date=2020-08-15");
+    await page.goto("/today?date=2020-08-15");
     await expect(
       page.getByText(/Unavailable briefing sections: activities, sleep, media/),
     ).toBeVisible();
