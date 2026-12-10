@@ -38,9 +38,8 @@ func (s *Service) List(filters ListFilters) (Page, error) {
 			rating.rating,
 			rating.rating_scale,
 			coalesce(progress.hidden_from_continue, false) AS hidden_from_continue,
-			(SELECT t.title FROM tb_media_titles t
-			 WHERE t.scope_type = 'item' AND t.scope_id = item.id AND t.title_kind = 'original'
-			 ORDER BY t.is_primary DESC, t.created_at ASC LIMIT 1) AS native_title`).
+			coalesce(work.original_title, '') AS original_title`).
+		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
 		Joins("LEFT JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
 		Joins(`LEFT JOIN LATERAL (
 			SELECT state.rating, state.rating_scale, state.observed_at AS rated_at
@@ -228,7 +227,6 @@ func (s *Service) Get(id uuid.UUID) (Detail, bool, error) {
 		Rating               *float64   `gorm:"column:rating"`
 		RatingScale          *float64   `gorm:"column:rating_scale"`
 		HiddenFromContinue   bool       `gorm:"column:hidden_from_continue"`
-		NativeTitle          *string    `gorm:"column:native_title"`
 		EpisodeCount         *int       `gorm:"column:episode_count"`
 		ChapterCount         *int       `gorm:"column:chapter_count"`
 		Publisher            string     `gorm:"column:publisher"`
@@ -250,11 +248,11 @@ func (s *Service) Get(id uuid.UUID) (Detail, bool, error) {
 			coalesce(progress.last_update_at, item.updated_at) AS last_update_at,
 			rating.rating, rating.rating_scale,
 			coalesce(progress.hidden_from_continue, false) AS hidden_from_continue,
-			(SELECT t.title FROM tb_media_titles t
-			 WHERE t.scope_type = 'item' AND t.scope_id = item.id AND t.title_kind = 'original'
-			 ORDER BY t.is_primary DESC, t.created_at ASC LIMIT 1) AS native_title,
-			work.id AS work_id, work.work_kind, work.primary_title, work.original_title,
-			work.original_language, work.first_release_date, work.description`).
+
+			work.id AS work_id, work.work_kind, work.primary_title,
+			coalesce(work.original_title, '') AS original_title,
+			coalesce(work.original_language, '') AS original_language,
+			work.first_release_date, work.description`).
 		Joins("LEFT JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
 		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
 		Joins(`LEFT JOIN LATERAL (
@@ -283,7 +281,7 @@ func (s *Service) Get(id uuid.UUID) (Detail, bool, error) {
 			CoverImageURL: row.CoverImageURL, Publisher: row.Publisher, ReadingTimeSeconds: row.ReadingTimeSeconds, Status: row.Status, Position: row.Position,
 			Total: row.Total, ProgressPercent: row.ProgressPercent, LastUpdateAt: row.LastUpdateAt,
 			Rating: row.Rating, RatingScale: row.RatingScale, HiddenFromContinue: row.HiddenFromContinue,
-			NativeTitle: row.NativeTitle, EpisodeCount: row.EpisodeCount, ChapterCount: row.ChapterCount,
+			OriginalTitle: row.OriginalTitle, EpisodeCount: row.EpisodeCount, ChapterCount: row.ChapterCount,
 			StartedOnValue: row.StartedOnValue, StartedOnPrecision: row.StartedOnPrecision,
 			CompletedOnValue: row.CompletedOnValue, CompletedOnPrecision: row.CompletedOnPrecision,
 		},

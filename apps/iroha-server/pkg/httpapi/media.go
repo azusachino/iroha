@@ -38,7 +38,7 @@ type mediaResponse struct {
 	LastUpdateAt       time.Time `json:"last_update_at"`
 	Rating             *float64  `json:"rating,omitempty"`
 	HiddenFromContinue bool      `json:"hidden_from_continue"`
-	NativeTitle        *string   `json:"native_title,omitempty"`
+	OriginalTitle      string    `json:"original_title,omitempty"`
 	EpisodeCount       *int      `json:"episode_count,omitempty"`
 	ChapterCount       *int      `json:"chapter_count,omitempty"`
 	Publisher          string    `json:"publisher,omitempty"`
@@ -143,7 +143,7 @@ type mediaChangeResponse struct {
 	ID                 string     `json:"id"`
 	MediaID            string     `json:"media_id"`
 	Title              string     `json:"title"`
-	NativeTitle        *string    `json:"native_title,omitempty"`
+	OriginalTitle      string     `json:"original_title,omitempty"`
 	CoverImageURL      string     `json:"cover_image_url,omitempty"`
 	SourceKind         string     `json:"source_kind"`
 	ChangeKind         string     `json:"change_kind"`
@@ -175,7 +175,7 @@ type mediaHomeEventResponse struct {
 	ID              string    `json:"id"`
 	MediaID         string    `json:"media_id"`
 	Title           string    `json:"title"`
-	NativeTitle     *string   `json:"native_title,omitempty"`
+	OriginalTitle   string    `json:"original_title,omitempty"`
 	CoverImageURL   string    `json:"cover_image_url,omitempty"`
 	EventType       string    `json:"event_type"`
 	OccurredAt      time.Time `json:"occurred_at"`
@@ -243,7 +243,7 @@ func (s *Server) handleListMediaEvents(w http.ResponseWriter, r *http.Request) {
 	for _, event := range page.Items {
 		items = append(items, mediaHomeEventResponse{
 			ID: mediaEventID(event.ID), MediaID: ids.Encode(ids.MediaPrefix, event.MediaItemID),
-			Title: event.Title, NativeTitle: event.NativeTitle, CoverImageURL: mediaCoverURL(event.MediaItemID, event.CoverImageURL), EventType: event.EventType,
+			Title: event.Title, OriginalTitle: event.OriginalTitle, CoverImageURL: mediaCoverURL(event.MediaItemID, event.CoverImageURL), EventType: event.EventType,
 			OccurredAt: event.OccurredAt, Unit: event.Unit, Position: event.Position, Total: event.Total,
 			ProgressPercent: event.ProgressPercent, Rating: normalizedRating(event.Rating, event.RatingScale),
 		})
@@ -548,7 +548,7 @@ func toMediaResponse(row media.Item) mediaResponse {
 		LastUpdateAt:       row.LastUpdateAt,
 		Rating:             normalizedRating(row.Rating, row.RatingScale),
 		HiddenFromContinue: row.HiddenFromContinue,
-		NativeTitle:        row.NativeTitle,
+		OriginalTitle:      row.OriginalTitle,
 		Publisher:          row.Publisher,
 		ReadingTimeSeconds: row.ReadingTimeSeconds,
 		EpisodeCount:       row.EpisodeCount,
@@ -565,7 +565,7 @@ func toMediaChangeResponse(change media.Change) mediaChangeResponse {
 	}
 	return mediaChangeResponse{
 		ID: ids.Encode(ids.MediaChangePrefix, change.ID), MediaID: ids.Encode(ids.MediaPrefix, change.MediaItemID),
-		Title: change.Title, NativeTitle: change.NativeTitle, CoverImageURL: mediaCoverURL(change.MediaItemID, change.CoverImageURL),
+		Title: change.Title, OriginalTitle: change.OriginalTitle, CoverImageURL: mediaCoverURL(change.MediaItemID, change.CoverImageURL),
 		SourceKind: change.SourceKind, ChangeKind: change.ChangeKind, TimeBasis: change.TimeBasis,
 		ObservedAt: change.ObservedAt, EffectiveAt: change.EffectiveAt,
 		EffectiveOn:   partialDateString(change.EffectiveOnValue, change.EffectiveOnPrecision),

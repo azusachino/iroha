@@ -5,6 +5,7 @@
     mediaTypeColor,
     mediaTypeLabel,
     progressPercent,
+    secondaryOriginalTitle,
   } from "../../domain/media";
   import type { DesignLanguage } from "../../theme/themes";
 
@@ -16,7 +17,10 @@
     theme: DesignLanguage;
   } = $props();
 
-  const title = $derived(item.native_title || item.title);
+  const title = $derived(item.title);
+  const originalTitle = $derived(
+    secondaryOriginalTitle(item.title, item.original_title),
+  );
   const percent = $derived(
     progressPercent(
       item.status,
@@ -54,6 +58,7 @@
   </span>
 
   <strong class="asset-title">{title}</strong>
+  {#if originalTitle}<small class="asset-original">{originalTitle}</small>{/if}
   <span class="asset-type">
     <i
       class="asset-type-dot"
@@ -145,6 +150,7 @@
 
   .asset-title,
   .asset-meta,
+  .asset-original,
   .asset-type {
     min-width: 0;
     overflow: hidden;
@@ -157,6 +163,7 @@
     font-weight: 600;
   }
 
+  .asset-original,
   .asset-type,
   .asset-meta {
     color: var(--text-muted);

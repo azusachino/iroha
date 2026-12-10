@@ -62,7 +62,7 @@ type Item struct {
 	Rating               *float64
 	RatingScale          *float64
 	HiddenFromContinue   bool
-	NativeTitle          *string
+	OriginalTitle        string
 	EpisodeCount         *int
 	ChapterCount         *int
 	StartedOnValue       *time.Time
@@ -252,7 +252,7 @@ type Event struct {
 	ID              uuid.UUID `gorm:"column:id"`
 	MediaItemID     uuid.UUID `gorm:"column:media_item_id"`
 	Title           string    `gorm:"column:title"`
-	NativeTitle     *string   `gorm:"column:native_title"`
+	OriginalTitle   string    `gorm:"column:original_title"`
 	CoverImageURL   string    `gorm:"column:cover_image_url"`
 	EventType       string    `gorm:"column:event_type"`
 	OccurredAt      time.Time `gorm:"column:occurred_at"`
@@ -305,7 +305,7 @@ type Change struct {
 	ID                   uuid.UUID
 	MediaItemID          uuid.UUID
 	Title                string
-	NativeTitle          *string
+	OriginalTitle        string
 	CoverImageURL        string
 	SourceKind           string
 	ChangeKind           string

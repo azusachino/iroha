@@ -1,5 +1,15 @@
 import type { DesignLanguage } from "../theme/themes";
 
+// The original title is a work fact served beside the item's display title. It
+// earns a second line only when it says something the display title does not.
+export function secondaryOriginalTitle(
+  displayTitle: string,
+  originalTitle?: string,
+): string {
+  const original = originalTitle?.trim() ?? "";
+  return original !== "" && original !== displayTitle ? original : "";
+}
+
 export interface MediaRow {
   id: string;
   title: string;
@@ -14,7 +24,7 @@ export interface MediaRow {
   last_update_at: string;
   rating?: number;
   hidden_from_continue?: boolean;
-  native_title?: string;
+  original_title?: string;
   episode_count?: number;
   chapter_count?: number;
   publisher?: string;
@@ -27,7 +37,7 @@ export interface MediaHomeEvent {
   id: string;
   media_id: string;
   title: string;
-  native_title?: string;
+  original_title?: string;
   cover_image_url?: string;
   event_type: string;
   occurred_at: string;
@@ -143,7 +153,7 @@ export interface MediaChange {
   id: string;
   media_id: string;
   title: string;
-  native_title?: string;
+  original_title?: string;
   cover_image_url?: string;
   source_kind: string;
   change_kind: string;

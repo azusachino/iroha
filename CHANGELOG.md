@@ -11,6 +11,7 @@ contract between minor versions.
 
 - **An original title is a work fact, projected only from `title_kind = 'original'` claims.** The display title no longer fills it: `tb_media_items.original_title` (migration 00030) and the two display-title fallbacks in the import path are gone, so a work with no original claim has an empty original title and language instead of a copy of its display title. Ties break by confidence, then provider rank (anilist, then bangumi); romanized and localized claims never win. A WeRead `zh` title is now a localized edition claim and Hardcover's work title an original claim, so matched books gain a real original title instead of their Chinese edition title.
 - **`iroha-job -backfill-media-titles`** rebuilds every work's original title and language from its stored claims without a provider replay. It is idempotent: a second run rewrites nothing.
+- **The private media API's `native_title` is now `original_title`.** It carries the work's projected original title from one source, the same value the public archive already publishes, is omitted when the work records none, and has no compatibility alias. The library card, update list, today table and item detail show the item title as the headline and the original title as a secondary line only when it differs; the item-scoped subtitle queries behind the old key are gone.
 
 ## [0.6.2] - 2026-12-04
 
