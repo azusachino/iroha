@@ -173,9 +173,9 @@ func TestIntegrationPublicMediaOrdersNewestCompletionFirst(t *testing.T) {
 	}
 }
 
-// TestIntegrationPublicMediaPublishesOriginalTitle proves the native title
-// ships beside the resolved one, and is omitted rather than guessed when the
-// source recorded none.
+// TestIntegrationPublicMediaPublishesOriginalTitle proves the work's native
+// title ships beside the resolved item title, and is omitted rather than
+// guessed when the work records none.
 func TestIntegrationPublicMediaPublishesOriginalTitle(t *testing.T) {
 	db := openIntegrationDB(t)
 	resetIntegrationDB(t, db)
@@ -185,7 +185,7 @@ func TestIntegrationPublicMediaPublishesOriginalTitle(t *testing.T) {
 
 	work := seedWork(t, db, "manga")
 	withNative := seedItem(t, db, work, "manga", "Translated Name")
-	if err := db.Exec(`update tb_media_items set original_title = ? where id = ?`, "原作の題名", withNative).Error; err != nil {
+	if err := db.Exec(`update tb_media_works set original_title = ? where id = ?`, "原作の題名", work).Error; err != nil {
 		t.Fatalf("set original title: %v", err)
 	}
 	withoutNative := seedItem(t, db, seedWork(t, db, "manga"), "light_novel", "Only Name")

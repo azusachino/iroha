@@ -43,12 +43,11 @@ type WorkTitleResolution struct {
 //     translation never overwrites the authored title, and a provider's
 //     IsPrimary marker on a translation (Bangumi marks NameCN as primary) is
 //     ignored for this decision.
-//   - An original claim fills an empty OriginalTitle. When the caller declares
-//     an original language, an original claim in that language may also correct
-//     an existing OriginalTitle (for example one seeded from a translated
-//     edition). Without a declaration, an existing original title wins: the
-//     projection cannot tell a provider correction from a different edition's
-//     claim, so it preserves the evidence already recorded.
+//   - An original claim replaces the recorded OriginalTitle, because the
+//     projection cannot tell an authored title from a value seeded from a
+//     display title. When the caller declares an original language, only a
+//     claim that agrees with it is eligible; otherwise the highest-confidence
+//     claim wins, then the higher-ranked provider.
 //   - PrimaryTitle is the authored title whenever it is known. Otherwise it
 //     falls back to a universal English claim, then to the first claim offered,
 //     and finally to the current primary title.
@@ -70,14 +69,8 @@ func ResolveWorkTitles(currentPrimary, currentOriginal, declaredOriginalLang str
 		return resolution
 	}
 
-	original := selectOriginalCandidate(candidates, declaredOriginalLang)
-	if original != nil {
-		switch {
-		case resolution.OriginalTitle == "":
-			resolution.OriginalTitle = original.Title
-		case declaredOriginalLang != "" && candidateMatchesLanguage(*original, declaredOriginalLang):
-			resolution.OriginalTitle = original.Title
-		}
+	if original := selectOriginalCandidate(candidates, declaredOriginalLang); original != nil {
+		resolution.OriginalTitle = original.Title
 		if resolution.OriginalLanguage == "" {
 			resolution.OriginalLanguage = original.Language
 		}
@@ -101,13 +94,31 @@ func ResolveWorkTitles(currentPrimary, currentOriginal, declaredOriginalLang str
 	return resolution
 }
 
+// ProjectOriginalTitle projects a work's original title and language from its
+// stored claims alone, starting from empty: a work with no original claim has
+// no original title, and no display title can stand in for one.
+func ProjectOriginalTitle(candidates []TitleCandidate) (title, language string) {
+	original := selectOriginalCandidate(candidates, "")
+	if original == nil {
+		return "", ""
+	}
+	return original.Title, original.Language
+}
+
+// originalProviderRank breaks a confidence tie between original claims: the
+// provider with the lower rank is the more authoritative title source.
+var originalProviderRank = map[string]int{
+	"anilist": 0,
+	"bangumi": 1,
+}
+
 // selectOriginalCandidate picks the authored-title claim to trust.
 //
 // With a declared original language, only claims that agree with it are
 // eligible: a declared language is authority, so a Japanese claim cannot
 // displace a work declared Chinese just because its script looks more
-// "original". Without a declaration, the highest-confidence claim wins, with
-// the provider's own primary marker and declaration order as tie-breakers.
+// "original". Without a declaration, the highest-confidence claim wins, then
+// the higher-ranked provider, then the provider's own primary marker.
 func selectOriginalCandidate(candidates []TitleCandidate, declaredLang string) *TitleCandidate {
 	var best *TitleCandidate
 	for i := range candidates {
@@ -129,7 +140,17 @@ func outranksOriginal(candidate, current TitleCandidate) bool {
 	if candidateConfidence(candidate) != candidateConfidence(current) {
 		return candidateConfidence(candidate) > candidateConfidence(current)
 	}
+	if candidateRank(candidate) != candidateRank(current) {
+		return candidateRank(candidate) < candidateRank(current)
+	}
 	return candidate.IsPrimary && !current.IsPrimary
+}
+
+func candidateRank(candidate TitleCandidate) int {
+	if rank, ok := originalProviderRank[candidate.Provider]; ok {
+		return rank
+	}
+	return len(originalProviderRank)
 }
 
 func candidateConfidence(candidate TitleCandidate) float64 {

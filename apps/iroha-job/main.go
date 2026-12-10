@@ -51,6 +51,7 @@ func main() {
 	once := flag.Bool("once", false, "process at most one due schedule and one queued job")
 	pollInterval := flag.Duration("poll-interval", time.Second, "idle backoff between polls when the queue is empty")
 	concurrency := flag.Int("concurrency", 4, "number of worker goroutines draining the queue")
+	backfillMediaTitles := flag.Bool("backfill-media-titles", false, "rebuild every media work's original title and language from its stored claims, then exit")
 	flag.Parse()
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -71,6 +72,16 @@ func main() {
 	if err != nil {
 		logger.Error("build worker id", "error", err)
 		os.Exit(1)
+	}
+
+	if *backfillMediaTitles {
+		updated, backfillErr := imports.BackfillMediaWorkTitles(db)
+		if backfillErr != nil {
+			logger.Error("backfill media work titles", "error", backfillErr)
+			os.Exit(1)
+		}
+		logger.Info("media work titles backfilled", "works_changed", updated)
+		return
 	}
 
 	parserVersion := os.Getenv("IROHA_PARSER_VERSION")

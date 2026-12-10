@@ -112,7 +112,7 @@ func (s *Service) ExportBooks(scope ExportScope) ([]BookExport, error) {
 	var rows []BookExport
 	query := s.db.Table("tb_media_items AS item").
 		Select(`item.id, item.title,
-			coalesce(nullif(item.original_title, ''), work.original_title, '') AS original_title,
+			coalesce(work.original_title, '') AS original_title,
 			coalesce(work.original_language, '') AS original_language,
 			progress.status AS status,
 			CASE WHEN progress.started_on_precision = 'day' THEN progress.started_on_value END AS started_on,
@@ -146,7 +146,7 @@ func (s *Service) ExportFamily(family string, scope ExportScope) ([]MediaExport,
 	var rows []MediaExport
 	query := s.db.Table("tb_media_items AS item").
 		Select(`item.id, item.title,
-			coalesce(nullif(item.original_title, ''), work.original_title, '') AS original_title,
+			coalesce(work.original_title, '') AS original_title,
 			coalesce(work.original_language, '') AS original_language,
 			item.media_type,
 			progress.status AS status,

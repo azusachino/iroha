@@ -162,3 +162,17 @@ Costs and Prerequisites:
 - `apps/iroha-core/i18n` introduces an activity taxonomy catalog requiring ongoing maintenance for new Apple HealthKit activity types.
 - Adapters must be extended to populate `original_language` and `item.language`.
 - Migration 00027 requires integration testing against fixture databases with simulated English, Japanese, and Chinese workout records.
+
+---
+
+## 2026-12-10 Amendment: the original title is a work projection over original claims
+
+The original title is a fact about the **work**, and it has exactly one source: the work projection over that work's stored `title_kind = 'original'` claims.
+
+- **Only original claims compete.** `romanized` and `localized` claims can never become the original title. Ties break by confidence, then provider rank (`anilist`, then `bangumi`), then the provider's primary marker. `i18n.ProjectOriginalTitle` is that rule, and the import path uses the same selector.
+- **No claim means no original title.** The display title never stands in for one. A work with no original claim has an empty `tb_media_works.original_title` and an empty `original_language`, and no reader invents a value.
+- **An existing original never outranks evidence.** A seeded display title is replaced by the first original claim, and re-running the projection is idempotent.
+- **Books:** a WeRead `zh` title is the consumed edition, so it is a `localized` claim (unless a book is declared zh-authored). Hardcover's work title is an `original` claim.
+- **One reader.** `tb_media_items.original_title` was dropped by migration 00030; the item keeps its edition title, and the private API and the public export serve the projected work original.
+- **Display follows the projection:** a list shows the original title as a secondary line only when it differs from the item's display title.
+- **Backfill:** `iroha-job -backfill-media-titles` recomputes every work from its stored claims, starting from empty. No provider replay, and no read-time derivation in SQL that would copy the Go precedence.
