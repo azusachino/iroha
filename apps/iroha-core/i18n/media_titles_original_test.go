@@ -78,3 +78,24 @@ func TestResolveWorkTitlesReplacesASeededOriginal(t *testing.T) {
 		t.Fatalf("original language = %q, want ja", resolution.OriginalLanguage)
 	}
 }
+
+func TestNormalizeTitleKind(t *testing.T) {
+	tests := []struct {
+		name     string
+		provider string
+		kind     string
+		want     string
+	}{
+		{"a weread edition title can never be an original", "weread", TitleKindOriginal, TitleKindLocalized},
+		{"a weread localized claim stays localized", "weread", TitleKindLocalized, TitleKindLocalized},
+		{"an anilist native title stays an original", "anilist", TitleKindOriginal, TitleKindOriginal},
+		{"a provider with no edition rule passes through", "hardcover", TitleKindOriginal, TitleKindOriginal},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := NormalizeTitleKind(test.provider, test.kind); got != test.want {
+				t.Fatalf("NormalizeTitleKind(%q, %q) = %q, want %q", test.provider, test.kind, got, test.want)
+			}
+		})
+	}
+}

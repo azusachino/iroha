@@ -11,6 +11,21 @@ const (
 	TitleKindLocalized = "localized"
 )
 
+// editionOnlyProviders publish the title of the edition you consumed (a
+// translated Chinese book), never the work's authored title, so their claim
+// cannot be an original no matter what it declares.
+var editionOnlyProviders = map[string]bool{"weread": true}
+
+// NormalizeTitleKind downgrades an "original" claim from a provider that only
+// publishes edition titles. Every other claim passes through unchanged, so the
+// ingest path and the stored claims both answer the same question the same way.
+func NormalizeTitleKind(provider, kind string) string {
+	if kind == TitleKindOriginal && editionOnlyProviders[provider] {
+		return TitleKindLocalized
+	}
+	return kind
+}
+
 // TitleCandidate is one provider's title claim for a work.
 //
 // Language is the provider's declared BCP 47 tag (for example "zh-Hans"); an
