@@ -20,7 +20,7 @@ import {
   Snowflake,
   StretchHorizontal,
   Swords,
-  WavesLadder,
+  Waves,
   Wind,
   Zap,
 } from "@lucide/svelte";
@@ -33,7 +33,7 @@ const SPORT_ICONS: Record<string, LucideIcon> = {
   walk: Footprints,
   hike: Mountain,
   ride: Bike,
-  swim: WavesLadder,
+  swim: Waves,
   elliptical: Repeat,
   rowing: Sailboat,
   cardio_dance: Disc3,
