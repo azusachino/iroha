@@ -89,7 +89,7 @@ for (const mode of ["light", "dark"] as const) {
           ),
         );
       const before = await readLayout();
-      await page.getByRole("button", { name: "2025", exact: true }).click();
+      await page.getByLabel("Archive year").selectOption("2025");
       await expect(
         page.getByText("8.00 km", { exact: true }).first(),
       ).toBeVisible();

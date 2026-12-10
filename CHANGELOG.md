@@ -7,6 +7,11 @@ contract between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- **The public archive has its own shell**: `/` and `/showcase` live in a `(public)` route group that renders a public shell with no private-workspace rail, no cockpit navigation, no command palette and no auth dialog; the cockpit routes moved into a `(cockpit)` group that keeps the Grapher shell and its auth gate, and their URLs are unchanged. The design-language provider moved into the cockpit layout, so the public first load no longer imports the theme registry's Grapher compositions: the built `index.html` links one stylesheet instead of 24. A signed-in owner landing on `/` is sent to `/today` (which is now the cockpit's Today page instead of a redirect) with a history replace, `/showcase` stays public for the owner, and the archive footer carries the quiet `Sign in` link that reaches the cockpit only when used.
+- **The archive's only `h1` is the site name, not a link**, and the duplicate visually-hidden brand text is gone.
+
 ## [0.6.2] - 2026-12-04
 
 ### Changed

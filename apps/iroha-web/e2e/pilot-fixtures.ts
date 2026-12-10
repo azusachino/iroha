@@ -386,6 +386,10 @@ export async function installPilotFixtures(
       activities: records,
       routes,
       books: scenario === "empty" ? [] : books,
+      // A year change refetches every media part, so all four must be known.
+      anime: [],
+      manga: [],
+      games: [],
       meta: {
         generated_at: instant,
         activity_count: records.length,

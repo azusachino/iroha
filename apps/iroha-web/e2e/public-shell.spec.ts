@@ -63,3 +63,35 @@ test("a cockpit URL still shows the auth gate when signed out", async ({
     page.getByRole("main").getByRole("button", { name: "Sign in" }),
   ).toBeVisible();
 });
+
+test("a signed-in owner landing on / reaches the cockpit's Today", async ({
+  page,
+}) => {
+  await installPilotFixtures(page, "public");
+  await fakeSession(page, {
+    setup_required: false,
+    authenticated: true,
+    username: "synthetic-owner",
+    display_name: "Synthetic owner",
+  });
+  await page.route("**/api/v1/briefing**", (route) =>
+    route.fulfill({ json: { sections: [] } }),
+  );
+  await page.route("**/api/v1/tasks**", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/daily/dates**", (route) =>
+    route.fulfill({ json: [] }),
+  );
+
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(
+    page.getByRole("navigation", { name: "Primary navigation" }),
+  ).toBeVisible();
+
+  // /showcase stays the public archive for the owner too.
+  await page.goto("/showcase");
+  await expect(
+    page.getByRole("heading", { name: "Miles & Margins", exact: true }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/showcase$/);
+});

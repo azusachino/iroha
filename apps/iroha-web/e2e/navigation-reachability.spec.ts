@@ -64,10 +64,7 @@ for (const mode of ["light", "dark"] as const) {
     }
     await expect(table.locator("tbody tr")).toHaveCount(1);
     await expect(table).toContainText("Synthetic run 2026");
-    await page
-      .getByRole("navigation", { name: "Select year", exact: true })
-      .getByRole("button", { name: "2025", exact: true })
-      .click();
+    await page.getByLabel("Archive year").selectOption("2025");
     await expect(table.locator("tbody tr")).toHaveCount(1);
     await expect(table).toContainText("Synthetic run 2025");
     expect(fixture.unknown).toEqual([]);
