@@ -20,8 +20,15 @@ import (
 )
 
 const (
-	// publicRateLimitPerMin bounds anonymous reads per client.
+	// publicRateLimitPerMin bounds anonymous JSON part reads per client.
 	publicRateLimitPerMin = 120
+	// publicCoverRateLimitPerMin bounds anonymous cover reads per client. One
+	// media panel opens dozens of covers at once and the archive opens several
+	// panels, so the parts' budget rejected covers with 429 while it still had
+	// room. A cover URL is versioned and immutable and its upstream fetch is
+	// bounded by the finite public item set behind the imagefetch cache and
+	// singleflight, so covers get their own, wider budget instead of none.
+	publicCoverRateLimitPerMin = 1200
 	// publicSnapshotTTL caps how long one projection is served. It is also
 	// keyed on the activity revision, so a new or changed activity rebuilds
 	// it at once and anonymous traffic never triggers more than that.
@@ -85,12 +92,19 @@ func (s *Server) publicRoutes(r chi.Router) {
 		AllowedMethods: []string{http.MethodGet, http.MethodHead, http.MethodOptions},
 		MaxAge:         300,
 	}))
-	r.Use(s.limitByClient(publicRateLimitPerMin, time.Minute))
-	for _, part := range []string{"summary", "activities", "routes", "books", "anime", "games", "manga", "meta"} {
-		r.Get("/"+part, s.servePublic(part))
-	}
-	r.Get("/activities/{activityId}", s.handlePublicActivityDetail)
-	r.Get("/media/{mediaId}/cover", s.handlePublicMediaCover)
+	// The JSON parts share one per-client budget, and only they do: a cover
+	// request must not spend it. The group's middleware is chained into these
+	// routes alone, so the cover route below keeps its own budget.
+	r.Group(func(r chi.Router) {
+		r.Use(s.limitByClient(publicRateLimitPerMin, time.Minute))
+		for _, part := range []string{"summary", "activities", "routes", "books", "anime", "games", "manga", "meta"} {
+			r.Get("/"+part, s.servePublic(part))
+		}
+		r.Get("/activities/{activityId}", s.handlePublicActivityDetail)
+	})
+	// Covers open dozens at a time per panel, so they carry their own budget.
+	r.With(s.limitByClient(publicCoverRateLimitPerMin, time.Minute)).
+		Get("/media/{mediaId}/cover", s.handlePublicMediaCover)
 }
 
 type publicRepresentation struct {

@@ -15,6 +15,13 @@ tags:
   - name: system
   - name: auth
   - name: public
+    description: |
+      Anonymous, sanitized public projection (ADR-0008). Every route here is read-only,
+      open to any origin, and rate limited per client in two separate budgets: the JSON
+      parts (`summary`, `activities`, `routes`, `books`, `anime`, `games`, `manga`, `meta`
+      and `activities/{activityId}`) share 120 requests/minute, and the cover route has
+      its own 1200 requests/minute, so loading a media panel's covers cannot spend the
+      parts' allowance. A request past its budget answers 429 `rate_limited`.
   - name: admin
   - name: coverage
   - name: imports
@@ -373,7 +380,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "429":
-          description: Rate limited.
+          description: "Rate limited: 1200 requests/minute per client, separate from the JSON parts' 120."
         "502":
           description: The upstream cover could not be fetched.
   /public/v1/meta:

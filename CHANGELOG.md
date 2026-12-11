@@ -7,6 +7,10 @@ contract between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Opening every media panel on the public archive no longer exhausts its rate limit.** One media panel loads dozens of covers, and the archive opens several panels and their `Date unavailable` groups at once, but cover requests spent the same 120-per-minute per-client budget as the JSON parts: the live `v0.7.0-rc2` answered `429` for most `/public/v1/media/{id}/cover` requests, and the Manga undated group rendered 0 of its 366 rows. The cover route now carries its own budget (`publicCoverRateLimitPerMin = 1200`) while the parts keep 120, so a panel's covers cannot spend the parts' allowance; covers are still limited rather than exempt, and a client past 1200 cover requests in a minute still gets `429 rate_limited`.
+
 ## [0.7.0-rc2] - 2026-12-11
 
 ### Fixed
