@@ -774,3 +774,103 @@ func TestIntegrationPublicMediaOrdersCoarseDatesLastInTheirPeriod(t *testing.T) 
 		}
 	}
 }
+
+// TestIntegrationPublicMediaBooksKeepDayPrecisionDating proves a book is filed
+// under the same date the reading tab lists it by: its day-precision completion
+// day, else its day-precision start day, else no date at all. A book whose only
+// date is the provider's list-entry instant, and a book whose completion the
+// source recorded at month precision, therefore belong to the undated group and
+// to no year part, while the same provider instant still dates an anime.
+func TestIntegrationPublicMediaBooksKeepDayPrecisionDating(t *testing.T) {
+	db := openIntegrationDB(t)
+	resetIntegrationDB(t, db)
+	resetMediaTables(t, db)
+	t.Cleanup(func() { resetIntegrationDB(t, db) })
+	server := newIntegrationServer(t, db)
+
+	thisYear := serverYear(t, server)
+	recordedAt := time.Date(thisYear, time.April, 2, 10, 0, 0, 0, time.UTC)
+
+	// A completed book the source logged but never dated: the provider recorded
+	// a list-entry time, which the reading tab cannot show as a completion.
+	loggedBook := seedItem(t, db, seedWork(t, db, "book"), "book", "Logged Book")
+	seedBookProgress(t, db, loggedBook, "completed", nil, nil)
+	seedProviderRecordedAt(t, db, loggedBook, "hardcover", recordedAt)
+	// A completed book whose completion the source knew only to the month.
+	may := time.Date(thisYear, time.May, 1, 0, 0, 0, 0, time.UTC)
+	coarseBook := seedItem(t, db, seedWork(t, db, "book"), "book", "Coarse Finish Book")
+	seedPartialDates(t, db, coarseBook, "completed", nil, &may, "", "month")
+	// The same kind of logged-only record in a family that publishes a logged
+	// date: it stays dated by it.
+	loggedAnime := seedItem(t, db, seedWork(t, db, "anime"), "anime_season", "Logged Anime")
+	seedPartialDates(t, db, loggedAnime, "in_progress", nil, nil, "", "")
+	seedProviderRecordedAt(t, db, loggedAnime, "anilist", recordedAt)
+
+	titles := func(rows []map[string]any) map[string]bool {
+		found := make(map[string]bool, len(rows))
+		for _, row := range rows {
+			found[stringValueOrEmpty(row["title"])] = true
+		}
+		return found
+	}
+
+	undatedBooks := titles(mustPublicRows(t, server, "/public/v1/books?year="+publicScopeUndated))
+	for _, title := range []string{"Logged Book", "Coarse Finish Book"} {
+		if !undatedBooks[title] {
+			t.Fatalf("books?year=undated = %v, want %q: the reading tab lists neither a logged time nor a coarse date as a completion",
+				undatedBooks, title)
+		}
+	}
+	if len(undatedBooks) != 2 {
+		t.Fatalf("books?year=undated = %v, want only the two books with no day-precision date", undatedBooks)
+	}
+	if rows := mustPublicRows(t, server, "/public/v1/books?year="+strconv.Itoa(thisYear)); len(rows) != 0 {
+		t.Fatalf("books?year=%d = %v, want none: neither book has a day-precision date in %d", thisYear, rows, thisYear)
+	}
+
+	datedAnime := mustPublicRows(t, server, "/public/v1/anime?year="+strconv.Itoa(thisYear))
+	if len(datedAnime) != 1 || stringValueOrEmpty(datedAnime[0]["title"]) != "Logged Anime" {
+		t.Fatalf("anime?year=%d = %v, want the logged record the provider's time files there", thisYear, datedAnime)
+	}
+	if got := stringValueOrEmpty(datedAnime[0]["date_basis"]); got != "list_updated" {
+		t.Fatalf("logged anime date_basis = %q, want list_updated", got)
+	}
+	if rows := mustPublicRows(t, server, "/public/v1/anime?year="+publicScopeUndated); len(rows) != 0 {
+		t.Fatalf("anime?year=undated = %v, want none: the provider recorded a time", rows)
+	}
+
+	rec := publicGet(t, server, "/public/v1/meta")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET meta = %d %s", rec.Code, rec.Body.String())
+	}
+	var meta struct {
+		Undated familyCounts `json:"undated"`
+		Years   []struct {
+			Year int `json:"year"`
+			familyCounts
+		} `json:"years"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
+		t.Fatalf("decode meta: %v", err)
+	}
+	if meta.Undated.Books != 2 {
+		t.Fatalf("meta.undated.books = %d, want 2: a logged or coarse book is not listed under a year", meta.Undated.Books)
+	}
+	if meta.Undated.Anime != 0 {
+		t.Fatalf("meta.undated.anime = %d, want 0: the provider recorded a time", meta.Undated.Anime)
+	}
+	byYear := map[int]familyCounts{}
+	for _, year := range meta.Years {
+		byYear[year.Year] = year.familyCounts
+	}
+	if got := byYear[thisYear]; got.Books != 0 || got.Anime != 1 {
+		t.Fatalf("meta.years[%d] = %+v, want the logged anime only", thisYear, got)
+	}
+	// The index must still describe exactly the rows its parts serve.
+	for _, year := range meta.Years {
+		rows := mustPublicRows(t, server, "/public/v1/books?year="+strconv.Itoa(year.Year))
+		if len(rows) != year.Books {
+			t.Fatalf("books?year=%d returned %d rows, meta says %d", year.Year, len(rows), year.Books)
+		}
+	}
+}

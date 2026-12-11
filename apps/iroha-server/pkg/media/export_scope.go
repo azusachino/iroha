@@ -118,26 +118,70 @@ func providerRecordedDate(zone string) dateSQL {
 	}
 }
 
-// datedMedia is the calendar date an export files, scopes and orders a record
-// under, resolved in order: the completion date at any precision, the start
-// date at any precision, then the provider's list-entry update. A coarse date is
-// filed at the first day of its month or year, which is a representative value
-// only: nothing user-facing renders it as that day (the published
-// date_precision says how much of it the source supplied). Only a record with
-// none of the three is undated.
-func datedMedia(zone string) dateSQL {
-	provider := providerRecordedDate(zone)
+// Day-precision progress dates: the source's value only when the source also
+// supplied the day, so a month- or year-precision date is never promoted to its
+// representative first day.
+const (
+	completedDaySQL = `case when progress.completed_on_precision = '` + DatePrecisionDay + `' then progress.completed_on_value end`
+	startedDaySQL   = `case when progress.started_on_precision = '` + DatePrecisionDay + `' then progress.started_on_value end`
+)
+
+// byFamily composes one archive expression from the form a book row takes and
+// the form every other published family takes. Books are the exception because
+// the reading tab lists a book only by its day-precision completion date
+// (packages/iroha-shared/src/theme-ui/grapher/public-reading.ts), so filing one
+// by a coarse date or by its provider's list-entry time would put it in a year
+// the tab cannot show and drop it out of the undated group. Every caller reads
+// the date from here, so the scope, the year index, the undated count, the score
+// buckets and the ordering cannot disagree about which family a date belongs to.
+func byFamily(books, others dateSQL) dateSQL {
+	bookTypes := familyMediaTypes["book"]
+	args := make([]any, 0, 1+len(books.args)+len(others.args))
+	args = append(args, bookTypes)
+	args = append(args, books.args...)
+	args = append(args, others.args...)
 	return dateSQL{
-		sql:  "coalesce(progress.completed_on_value, progress.started_on_value, " + provider.sql + ")",
-		args: provider.args,
+		sql:  "case when item.media_type in (?) then " + books.sql + " else " + others.sql + " end",
+		args: args,
 	}
 }
 
+// booksDate is the date a book is filed under: the completion day when it has
+// day precision, otherwise the start day when it has day precision, otherwise
+// no date at all. It is the pre-resolution-order expression, kept for books
+// alone, and it is also the ordering position of a book: a book has no coarse
+// date to move to the end of its period.
+func booksDate() dateSQL {
+	return dateSQL{sql: "coalesce(" + completedDaySQL + ", " + startedDaySQL + ")"}
+}
+
+// datedMedia is the calendar date an export files, scopes and orders a record
+// under. Every published family but books resolves it in order: the completion
+// date at any precision, the start date at any precision, then the provider's
+// list-entry update; a coarse date is filed at the first day of its month or
+// year, which is a representative value only, because nothing user-facing
+// renders it as that day (the published date_precision says how much of it the
+// source supplied). Books keep their own rule (booksDate). Only a record with
+// none of its family's fields is undated.
+func datedMedia(zone string) dateSQL {
+	provider := providerRecordedDate(zone)
+	others := dateSQL{
+		sql:  "coalesce(progress.completed_on_value, progress.started_on_value, " + provider.sql + ")",
+		args: provider.args,
+	}
+	return byFamily(booksDate(), others)
+}
+
 // dateBasis names which field datedMedia resolved for the row, so the archive
-// can label a logged date differently from a finished one.
+// can label a logged date differently from a finished one. A book is never
+// dated by a list update, so a book filed undated has no basis either.
 func dateBasis(zone string) dateSQL {
 	provider := providerRecordedDate(zone)
-	return dateSQL{
+	books := dateSQL{sql: `case
+		when progress.completed_on_precision = '` + DatePrecisionDay + `' then '` + DateBasisCompleted + `'
+		when progress.started_on_precision = '` + DatePrecisionDay + `' then '` + DateBasisStarted + `'
+	end`}
+	others := dateSQL{
 		sql: `case
 		when progress.completed_on_value is not null then '` + DateBasisCompleted + `'
 		when progress.started_on_value is not null then '` + DateBasisStarted + `'
@@ -145,13 +189,19 @@ func dateBasis(zone string) dateSQL {
 	end`,
 		args: provider.args,
 	}
+	return byFamily(books, others)
 }
 
 // datePrecision is how much of the date the source supplied. A provider record
-// time is an instant, so a logged date is always day precision.
+// time is an instant, so a logged date is always day precision, and a book's
+// date is only ever day precision or absent.
 func datePrecision(zone string) dateSQL {
 	provider := providerRecordedDate(zone)
-	return dateSQL{
+	books := dateSQL{sql: `case
+		when progress.completed_on_precision = '` + DatePrecisionDay + `' then '` + DatePrecisionDay + `'
+		when progress.started_on_precision = '` + DatePrecisionDay + `' then '` + DatePrecisionDay + `'
+	end`}
+	others := dateSQL{
 		sql: `case
 		when progress.completed_on_value is not null then progress.completed_on_precision
 		when progress.started_on_value is not null then progress.started_on_precision
@@ -159,6 +209,7 @@ func datePrecision(zone string) dateSQL {
 	end`,
 		args: provider.args,
 	}
+	return byFamily(books, others)
 }
 
 // filedDateSelect selects the date a record is filed under beside the basis and
@@ -186,16 +237,19 @@ func coarseLastDayExpr(valueColumn, precisionColumn string) string {
 // datedMediaSort is the order key of one record: the date it is filed under,
 // with a coarse date moved to the end of its own month or year (see
 // coarseLastDayExpr). Membership in a year, the undated bucket and the counts
-// still use datedMedia: only the ordering position of a partial date moves.
+// still use datedMedia: only the ordering position of a partial date moves. A
+// book has no coarse date and no logged one, so its order key is its filed
+// date: a book the reading tab cannot place stays with the undated rows.
 func datedMediaSort(zone string) dateSQL {
 	provider := providerRecordedDate(zone)
-	return dateSQL{
+	others := dateSQL{
 		sql: `coalesce(
 		` + coarseLastDayExpr("progress.completed_on_value", "progress.completed_on_precision") + `,
 		` + coarseLastDayExpr("progress.started_on_value", "progress.started_on_precision") + `,
 		` + provider.sql + `)`,
 		args: provider.args,
 	}
+	return byFamily(booksDate(), others)
 }
 
 // apply adds the scope's WHERE clause.
