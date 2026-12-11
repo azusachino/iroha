@@ -637,7 +637,7 @@ for (const mode of ["light", "dark"] as const) {
     await expect(action).toHaveCSS("align-items", "center");
     await expect(action).toHaveCSS("justify-content", "space-between");
     const measured = await action.evaluate((node) => {
-      const label = node.querySelector("strong");
+      const label = node.querySelector("span");
       const icon = node.querySelector("svg");
       if (!label || !icon) {
         throw new Error("action button lost its label or play icon");

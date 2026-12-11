@@ -82,9 +82,24 @@
     gap: 1rem;
     margin: 1.5rem 0 0.75rem;
   }
+  .section-heading h2 {
+    margin: 0;
+    font-size: var(--type-title);
+    letter-spacing: -0.02em;
+  }
   .undated-group {
     border-top: 1px solid var(--border);
     padding-top: 0.75rem;
     margin-top: 0.75rem;
+  }
+  .undated-group > summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: var(--type-label);
+  }
+  .undated-group > summary:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
 </style>

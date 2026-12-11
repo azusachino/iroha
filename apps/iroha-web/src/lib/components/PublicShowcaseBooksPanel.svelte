@@ -52,4 +52,9 @@
     gap: 1rem;
     margin: 1.5rem 0 0.75rem;
   }
+  .section-heading h2 {
+    margin: 0;
+    font-size: var(--type-title);
+    letter-spacing: -0.02em;
+  }
 </style>
