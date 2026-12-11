@@ -136,6 +136,7 @@
     line-height: 1.25;
   }
   .eyebrow {
+    margin: 0;
     display: flex;
     align-items: center;
     gap: 0.4rem;

@@ -218,6 +218,20 @@
     font-size: var(--type-caption);
     line-height: 1.45;
   }
+  .panel-head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .panel-head-title {
+    margin: 0;
+    font-size: var(--type-title-small);
+    font-weight: 700;
+    line-height: 1.25;
+  }
   .eyebrow {
     display: flex;
     align-items: center;
@@ -271,7 +285,10 @@
     padding: 0.55rem 0.7rem;
     resize: vertical;
   }
-  .task-form button,
+  .task-form button {
+    padding: 0 0.9rem;
+    cursor: pointer;
+  }
   button:hover {
     border-color: var(--accent);
     color: var(--accent);
@@ -310,38 +327,6 @@
     background: transparent;
     color: var(--text-muted);
     cursor: pointer;
-  }
-  .task-copy {
-    display: grid;
-    gap: 0.2rem;
-    min-width: 0;
-  }
-  .task-copy strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .task-copy small,
-  .task-copy p {
-    color: var(--text-muted);
-    font-size: 0.72rem;
-  }
-  .task-copy p {
-    margin: 0;
-    overflow: hidden;
-    font-size: 0.82rem;
-    line-height: 1.35;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .completed-block {
-    display: grid;
-    gap: 0.35rem;
-    margin-top: 1rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--border);
-    color: var(--text-muted);
-    font-size: 0.8rem;
   }
   .task-copy {
     display: grid;
