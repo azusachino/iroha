@@ -33,9 +33,8 @@
   </RouteHeader>
 
   <p class="scope-note">
-    Showing up to TASK_READ_LIMIT={m.TASK_READ_LIMIT} loaded tasks (up to COMPLETED_TASK_DISPLAY_LIMIT={m.COMPLETED_TASK_DISPLAY_LIMIT}
-    completed m.today) and JOB_READ_LIMIT={m.JOB_READ_LIMIT} recent action m.jobs;
-    importer jobs excluded.
+    Showing up to {m.TASK_READ_LIMIT} loaded tasks (up to {m.COMPLETED_TASK_DISPLAY_LIMIT}
+    completed today) and {m.JOB_READ_LIMIT} recent action jobs; importer jobs excluded.
   </p>
 
   <FocalBand
@@ -76,12 +75,12 @@
           />
         {/if}
         {#if m.createError}<p class="error" role="alert">
-            Could not add task: createError={m.createError}
+            Could not add task: {m.createError}
           </p>{/if}
         {#if m.finishError}<p class="error" role="alert">
             {m.finishError.message}
           </p>{/if}
-        {#if m.taskReceipt}<p role="status">taskReceipt={m.taskReceipt}</p>{/if}
+        {#if m.taskReceipt}<p role="status">{m.taskReceipt}</p>{/if}
 
         <form
           class="task-form"
