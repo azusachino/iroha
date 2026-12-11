@@ -18,9 +18,14 @@ var selectedRecordTypes = map[string]string{
 	"HKQuantityTypeIdentifierRunningSpeed":           "running_speed",
 	"HKQuantityTypeIdentifierRunningPower":           "running_power",
 	"HKQuantityTypeIdentifierRunningStrideLength":    "stride_length",
-	"HKQuantityTypeIdentifierDistanceWalkingRunning": "distance",
+	"HKQuantityTypeIdentifierDistanceWalkingRunning": samplingTypeDistance,
 	"HKQuantityTypeIdentifierActiveEnergyBurned":     "active_energy",
 }
+
+// samplingTypeDistance is the sampling_type slug of the distance <Record>
+// samples. It is shared by pass 2 and by the lap distance/pace derivation so
+// the two cannot disagree on what a distance sample is.
+const samplingTypeDistance = "distance"
 
 // workoutWindow is a workout's [start, end] time span paired with a pointer
 // into the activities slice it came from, used to associate pass-2 records
@@ -149,4 +154,53 @@ func selectedRecordSamplingType(start xml.StartElement) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// applyLapDistanceMetrics gives every lap the distance its own window covers
+// and the pace that distance implies, once pass 2 has attached the activity's
+// distance samplings. A lap with no distance samples keeps both fields unset
+// rather than reporting a computed zero.
+func applyLapDistanceMetrics(activities []ActivityObservation) {
+	for i := range activities {
+		applyActivityLapDistance(&activities[i])
+	}
+}
+
+// applyActivityLapDistance sums the distance samples whose start falls in each
+// lap's [start, end) window, so a sample exactly on a lap boundary belongs to
+// the lap that starts there and never to both. Metric conversion uses the
+// sample's own unit.
+func applyActivityLapDistance(activity *ActivityObservation) {
+	if len(activity.Laps) == 0 || len(activity.Samplings) == 0 {
+		return
+	}
+
+	for i := range activity.Laps {
+		lap := &activity.Laps[i]
+		if lap.StartTs == nil || lap.EndTs == nil {
+			continue
+		}
+
+		distanceM := 0.0
+		sampled := false
+		for _, sampling := range activity.Samplings {
+			if sampling.SamplingType != samplingTypeDistance {
+				continue
+			}
+			if sampling.Ts.Before(*lap.StartTs) || !sampling.Ts.Before(*lap.EndTs) {
+				continue
+			}
+			distanceM += distanceToMeters(sampling.Value, sampling.Unit)
+			sampled = true
+		}
+		if !sampled || distanceM <= 0 {
+			continue
+		}
+
+		lap.DistanceM = &distanceM
+		if lap.DurationS != nil {
+			pace := float64(*lap.DurationS) / (distanceM / 1000.0)
+			lap.AvgPaceSPerKM = &pace
+		}
+	}
 }

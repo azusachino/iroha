@@ -66,9 +66,9 @@ type DailyMetricObservation = observations.DailyMetric
 
 type RoutePoint = observations.RoutePoint
 
-// ActivityLap is a timing-only lap span derived from lap-boundary events.
-// Distance/HR/pace per lap require per-sample data (task-7) and are
-// deliberately left out here.
+// ActivityLap is a lap span derived from lap/split events, with the distance
+// and pace its own window covers once the workout's distance samples are
+// attached.
 type ActivityLap = observations.Lap
 
 // Kind* are the parser kinds this package actually implements. They are the

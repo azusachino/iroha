@@ -301,10 +301,10 @@ func replaceLaps(tx *gorm.DB, activityID uuid.UUID, laps []observations.Lap) err
 			LapNo:         lap.LapNo,
 			StartTs:       lap.StartTs,
 			EndTs:         lap.EndTs,
-			DistanceM:     nil,
+			DistanceM:     lap.DistanceM,
 			DurationS:     lap.DurationS,
 			AvgHR:         nil,
-			AvgPaceSPerKM: nil,
+			AvgPaceSPerKM: lap.AvgPaceSPerKM,
 			CaloriesKcal:  lap.CaloriesKcal,
 		})
 	}
