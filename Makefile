@@ -64,7 +64,7 @@ test-integration-ci: ## Migrate and test the disposable CI PostGIS service
 	$(TOOL_ENV) bun scripts/go_tasks.ts test-integration
 
 scripts-test: ## Run script unit tests (Bun; the Python suite is removed script by script)
-	$(TOOL_ENV) bun test scripts
+	$(TOOL_ENV) bun scripts/scripts_coverage_check.ts
 	$(TOOL_ENV) uv run coverage run --branch --source=scripts --omit='*_test.py' -m unittest discover -s scripts -p '*_test.py'
 	$(TOOL_ENV) uv run coverage report -m
 

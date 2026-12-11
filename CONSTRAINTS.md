@@ -13,12 +13,13 @@ This is Iroha's quality contract. It covers the Go workspace, `scripts/`, the pr
 
 ## Blocking checks
 
-`make check` remains the blocking local and CI gate. It runs Go formatting, vet, lint and tests; API contract and Python script tests; theme, responsive and motion checks; web formatting, type checking and Vitest tests. Go, Python and web coverage are collected during those test runs, not by a second test pass.
+`make check` remains the blocking local and CI gate. It runs Go formatting, vet, lint and tests; API contract and Bun script tests; theme, responsive and motion checks; web formatting, type checking and Vitest tests. Go, Bun script and web coverage are collected during those test runs, not by a second test pass.
 
 | Dimension | Floor | Checked by |
 | --- | --- | --- |
 | Go statement coverage | >= 30.84% | `make test` (`go test -coverprofile` across `go.work`) |
-| Python combined statement/branch coverage | >= 36.66% | `make scripts-test` (`coverage run --branch`, excluding test files) |
+| Bun scripts line coverage | >= 66.77% | `make scripts-test` (`bun test scripts --coverage`, enforced by `scripts/scripts_coverage_check.ts`) |
+| Bun scripts function coverage | >= 70.39% | Same run; bun 1.4.5 does not enforce `coverageThreshold`, so the checker compares the reported totals |
 | Web statements | >= 10.34% | `make web-test` (`vitest run --coverage`, app and shared UI) |
 | Web branches | >= 12.21% | `make web-test` (`vitest run --coverage`, app and shared UI) |
 | Web functions | >= 8.60% | `make web-test` (`vitest run --coverage`, app and shared UI) |
@@ -94,3 +95,4 @@ Record an exception here only with a named owner, reason, and expiry. The floor 
 | E43 | test-deleted | scripts/local_checks_test.py | replaced by scripts/local_checks.test.ts, issue #278 cutover | haru | 2027-01-31 |
 | E44 | test-deleted | scripts/mobile_route_check_test.py | replaced by scripts/mobile_route_check.test.ts, issue #278 cutover | haru | 2027-01-31 |
 | E45 | test-made-easier | scripts/mobile_route_check.ts | The audited DOM selector names the accessible skip link (an anchor carrying the skip-link class), not a skipped test; the guard matches that class name | haru | 2027-01-31 |
+| E46 | rule-removed | CONSTRAINTS.md | Retired the Python combined statement/branch coverage floor with the Python scripts; replaced by the measured Bun scripts line and function floors above | haru | 2027-01-31 |
