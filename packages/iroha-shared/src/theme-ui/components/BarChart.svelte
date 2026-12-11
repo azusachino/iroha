@@ -54,8 +54,11 @@
     onBarClick,
     height = 260,
     showDataTable = true,
+    categoryLabel = "Category",
   }: {
     categories: string[];
+    /** The first column's name, when "Category" is not what the rows hold. */
+    categoryLabel?: string;
     primary: BarSeries;
     secondary?: BarSeries;
     orientation?: "vertical" | "horizontal";
@@ -301,10 +304,10 @@
     <summary>View chart data</summary>
     <div class="table-wrap">
       <table>
-        <caption>{primary.name} by category</caption>
+        <caption>{primary.name} by {categoryLabel.toLowerCase()}</caption>
         <thead>
           <tr>
-            <th scope="col">Category</th>
+            <th scope="col">{categoryLabel}</th>
             <th scope="col">{primary.name}</th>
             {#if secondary}<th scope="col">{secondary.name}</th>{/if}
           </tr>
@@ -340,9 +343,14 @@
     cursor: pointer;
   }
 
+  /* A size container, so the table can trade its comfortable minimum width
+     for wrapping exactly when the wrap is too narrow to hold it. Without
+     this, a phone-width card clips the value column behind a scroll the
+     reader has no reason to suspect exists. */
   .table-wrap {
     margin-top: 0.5rem;
     overflow-x: auto;
+    container-type: inline-size;
   }
 
   table {
@@ -368,5 +376,11 @@
   thead th {
     color: var(--text-muted);
     font-weight: 650;
+  }
+
+  @container (max-width: 24rem) {
+    table {
+      min-width: 0;
+    }
   }
 </style>

@@ -80,6 +80,7 @@
           colors: uniformColors(monthly.points.length),
           axis: { unit: "titles", minimumInterval: 1 },
         }}
+        categoryLabel="Month"
         height={200}
       />
       {#if monthly.yearOnly > 0}
@@ -126,6 +127,7 @@
           colors: uniformColors(scoreBars.length),
           axis: { unit: "titles", minimumInterval: 1 },
         }}
+        categoryLabel="Score"
         height={200}
       />
       {#if scoreUnratedCount}
@@ -150,6 +152,7 @@
           color: "var(--accent)",
           axis: { unit: "titles", minimumInterval: 1 },
         }}
+        categoryLabel="Format"
         orientation="horizontal"
         height={Math.max(160, 40 + formats.length * 34)}
       />
@@ -172,6 +175,7 @@
           colors: uniformColors(yearly.length),
           axis: { unit: "titles", minimumInterval: 1 },
         }}
+        categoryLabel="Year"
         height={200}
       />
       <p class="chart-note">

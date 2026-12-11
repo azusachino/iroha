@@ -276,6 +276,44 @@ function tableRow(table: ReturnType<Page["getByRole"]>, name: string) {
   return table.getByRole("row", { name }).getByRole("cell");
 }
 
+/** At phone width no chart-data table may clip its value column: every cell
+ * sits inside its own scroll container, and that container inside the
+ * viewport. A clipped cell is one a reader cannot see without discovering a
+ * scrollbar the design never hints at. */
+async function expectChartTablesContained(page: Page) {
+  const problems = await page.evaluate(() => {
+    const problems: string[] = [];
+    const viewport = document.documentElement.clientWidth;
+    for (const table of document.querySelectorAll<HTMLTableElement>(
+      "details[open].chart-data table",
+    )) {
+      const wrap = table.closest<HTMLElement>(".table-wrap");
+      if (!wrap) {
+        problems.push(
+          `table without a scroll container: ${table.caption?.textContent ?? "?"}`,
+        );
+        continue;
+      }
+      const wrapBox = wrap.getBoundingClientRect();
+      if (wrapBox.left < -1 || wrapBox.right > viewport + 1) {
+        problems.push(
+          `scroll container outside the viewport: ${table.caption?.textContent ?? "?"}`,
+        );
+      }
+      for (const cell of table.querySelectorAll<HTMLElement>("th, td")) {
+        const box = cell.getBoundingClientRect();
+        if (box.left < wrapBox.left - 1 || box.right > wrapBox.right + 1) {
+          problems.push(
+            `cell outside its scroll container: ${cell.textContent?.trim()}`,
+          );
+        }
+      }
+    }
+    return problems;
+  });
+  expect(problems).toEqual([]);
+}
+
 /** The four charts drew a canvas and carry their data tables. */
 async function expectChartsRendered(page: Page, label: string) {
   for (const { name } of chartRegions(label)) {
@@ -361,9 +399,11 @@ for (const [tab, label] of [
         fullPage: true,
       });
 
-      // At phone width everything still fits: no horizontal overflow.
+      // At phone width everything still fits: no horizontal overflow, and
+      // no chart-data table clipping its value column.
       await page.setViewportSize({ width: 390, height: 844 });
       await expectChartsRendered(page, label);
+      await expectChartTablesContained(page);
       const overflow = await page.evaluate(
         () =>
           document.documentElement.scrollWidth -

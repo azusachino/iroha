@@ -7,24 +7,24 @@ import { MONTH_NUMBER_LABELS } from "../../format/month";
 // and precision allow it, never inferred from a progress or update field.
 
 /**
- * The month (1–12) a completion is filed under for the given year, or null
- * when the bars cannot place it. Counts only a completion date the source
- * stated itself: `date_basis` of "completed" at day or month precision, or a
- * day-precision `finished_at` from a payload that predates the basis field.
- * A year-precision completion is real but has no month, so the caller counts
- * it separately in the chart's note.
+ * Where a completion is filed under for the given year: the month (1–12) the
+ * bars place it in, "yearOnly" when it is real but has no month, or null when
+ * it is not a completion the source dated itself. Counts only a completion
+ * date the source stated: `date_basis` of "completed" at day or month
+ * precision, or a day-precision `finished_at` from a payload that predates
+ * the basis field. This is the one copy of that selection rule.
  */
 function completionMonthInYear(
   entry: PublicMediaEntry,
   year: string,
-): number | null {
+): number | "yearOnly" | null {
   if (entry.status !== "completed") return null;
   const basis = entry.date_basis ?? (entry.finished_at ? "completed" : null);
   if (basis !== "completed") return null;
   const date = entry.date ?? entry.finished_at ?? null;
   if (!date?.startsWith(`${year}-`)) return null;
   const precision = entry.date_precision ?? "day";
-  if (precision === "year") return null;
+  if (precision === "year") return "yearOnly";
   const month = Number(date.slice(5, 7));
   return month >= 1 && month <= 12 ? month : null;
 }
@@ -46,17 +46,9 @@ export function monthlyMediaCompletions(
   const points = MONTH_NUMBER_LABELS.map((label) => ({ label, count: 0 }));
   let yearOnly = 0;
   for (const entry of entries) {
-    if (entry.status !== "completed") continue;
-    const basis = entry.date_basis ?? (entry.finished_at ? "completed" : null);
-    if (basis !== "completed") continue;
-    const date = entry.date ?? entry.finished_at ?? null;
-    if (!date?.startsWith(`${year}-`)) continue;
-    if ((entry.date_precision ?? "day") === "year") {
-      yearOnly += 1;
-      continue;
-    }
-    const month = Number(date.slice(5, 7));
-    if (month >= 1 && month <= 12) points[month - 1].count += 1;
+    const placed = completionMonthInYear(entry, year);
+    if (placed === "yearOnly") yearOnly += 1;
+    else if (placed !== null) points[placed - 1].count += 1;
   }
   return { points, yearOnly };
 }
