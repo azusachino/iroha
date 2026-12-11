@@ -618,4 +618,43 @@ for (const mode of ["light", "dark"] as const) {
     ).toBeVisible();
     expect(fixture.unknown).toEqual([]);
   });
+
+  test(`To-go ${mode} action buttons keep the bordered flex row the route owned`, async ({
+    page,
+  }) => {
+    const fixture = await installTogoFixtures(page);
+    await page.emulateMedia({ colorScheme: mode });
+    await page.goto("/to-go");
+    const action = page.getByRole("button", {
+      name: "AniList Refresh anime and manga",
+      exact: true,
+    });
+    await expect(action).toBeVisible();
+    // The pre-split route gave every action button a bordered card row: flex,
+    // centred, bordered, icon beside the label. Svelte scopes styles per
+    // component, so a rule the split left behind no longer reaches them.
+    await expect(action).toHaveCSS("display", "flex");
+    await expect(action).toHaveCSS("align-items", "center");
+    await expect(action).toHaveCSS("justify-content", "space-between");
+    const measured = await action.evaluate((node) => {
+      const label = node.querySelector("strong");
+      const icon = node.querySelector("svg");
+      if (!label || !icon) {
+        throw new Error("action button lost its label or play icon");
+      }
+      const style = getComputedStyle(node);
+      const labelBox = label.getBoundingClientRect();
+      const iconBox = icon.getBoundingClientRect();
+      return {
+        borderTopWidth: Number.parseFloat(style.borderTopWidth),
+        labelCentre: labelBox.top + labelBox.height / 2,
+        iconCentre: iconBox.top + iconBox.height / 2,
+      };
+    });
+    expect(measured.borderTopWidth).toBeGreaterThan(0);
+    expect(Math.abs(measured.iconCentre - measured.labelCentre)).toBeLessThan(
+      2,
+    );
+    expect(fixture.unknown).toEqual([]);
+  });
 }
