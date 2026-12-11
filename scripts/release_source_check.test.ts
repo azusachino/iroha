@@ -133,7 +133,8 @@ describe("release_source_check.main", () => {
     }
   });
 
-  test("prints the sorted identity for a clean candidate", () => {    const lines: string[] = [];
+  test("prints the sorted identity for a clean candidate", () => {
+    const lines: string[] = [];
     const original = console.log;
     console.log = (message: string) => lines.push(String(message));
     try {
