@@ -1,5 +1,6 @@
 <script lang="ts">
   import PublicMediaList from "@iroha/shared/theme-ui/components/PublicMediaList.svelte";
+  import PublicMediaCharts from "@iroha/shared/theme-ui/grapher/PublicMediaCharts.svelte";
   import { toMediaRows } from "$lib/public/media";
   import type { ShowcaseState } from "$lib/public/showcase-state.svelte";
   import type { MediaSection } from "$lib/public/showcase-parts.svelte";
@@ -26,17 +27,29 @@
     <p class="muted">Loading {section.label.toLowerCase()} list…</p>
   {:else if section.part.unavailable}
     <p class="muted">{section.unavailable}</p>
-  {:else if section.part.items.length === 0}
-    <p class="muted">
-      {state.undatedCount(section.id) > 0
-        ? `No ${section.label.toLowerCase()} records in ${state.scope}.`
-        : section.empty}
-    </p>
   {:else}
-    <PublicMediaList
-      label={`${section.label} list`}
-      rows={toMediaRows(section.part.items)}
+    <!-- Charts above the list; an empty year shows notes, never blanks. -->
+    <PublicMediaCharts
+      family={section.id}
+      familyLabel={section.label}
+      entries={section.part.items}
+      years={state.meta.years ?? []}
+      scoreBuckets={state.meta.score_buckets}
+      scoreUnrated={state.meta.score_unrated}
+      selectedYear={state.scope}
     />
+    {#if section.part.items.length === 0}
+      <p class="muted">
+        {state.undatedCount(section.id) > 0
+          ? `No ${section.label.toLowerCase()} records in ${state.scope}.`
+          : section.empty}
+      </p>
+    {:else}
+      <PublicMediaList
+        label={`${section.label} list`}
+        rows={toMediaRows(section.part.items)}
+      />
+    {/if}
   {/if}
 
   <!-- Undated records are not a year, so they are not an option in the
