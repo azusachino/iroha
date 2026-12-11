@@ -7,6 +7,8 @@ contract between minor versions.
 
 ## [Unreleased]
 
+## [0.7.0-rc2] - 2026-12-11
+
 ### Fixed
 
 - **Today's record tables line up, its sport mark is a rule, and its day chevrons are centred.** Three defects the owner saw on the v0.7.0-rc1 deployment looked like the `(cockpit)` layout move had dropped styles, but all three reproduce identically at the v0.6.2 base `75d5cbbb`, so none is a regression of that move: they are older and were fixed here.
