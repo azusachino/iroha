@@ -18,6 +18,7 @@
   import type { ECharts } from "echarts/core";
   import type { ActivitySummaryBucket } from "../domain/activity";
   import { formatDistance } from "../format/format";
+  import { MONTHS, yearDelta, yearSeries } from "./year-progress-series";
 
   use([
     LineChart,
@@ -27,21 +28,6 @@
     CanvasRenderer,
   ]);
 
-  const MONTHS = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
-
   let {
     byMonth,
     year,
@@ -50,60 +36,12 @@
   }: { byMonth: ActivitySummaryBucket[]; year: string; sportName?: string; embedded?: boolean } =
     $props();
 
-  interface YearSeries {
-    year: string;
-    cumulative: (number | null)[];
-    lastIdx: number;
-    unknownFrom?: number;
-  }
-
   let chartContainer = $state<HTMLDivElement>();
   let chart: ECharts | undefined;
 
-  function seriesFor(y: string): YearSeries | null {
-    const monthly = new Array(12).fill(0);
-    let seen = false;
-    let lastIdx = -1;
-    let unknownFrom: number | undefined;
-    for (const bucket of byMonth) {
-      if (!bucket.key.startsWith(`${y}-`)) continue;
-      const idx = Number(bucket.key.slice(5, 7)) - 1;
-      if (idx < 0 || idx > 11) continue;
-      monthly[idx] = bucket.distance_m;
-      if (bucket.distance_unknown_count > 0)
-        unknownFrom = Math.min(unknownFrom ?? idx, idx);
-      seen = true;
-      if (idx > lastIdx) lastIdx = idx;
-    }
-    if (!seen) return null;
-    let running = 0;
-    return {
-      year: y,
-      cumulative: monthly.map((value, index) => {
-        if (
-          index > lastIdx ||
-          (unknownFrom !== undefined && index >= unknownFrom)
-        )
-          return null;
-        running += value;
-        return running;
-      }),
-      lastIdx,
-      unknownFrom,
-    };
-  }
-
-  const current = $derived(seriesFor(year));
-  const prior = $derived(seriesFor(String(Number(year) - 1)));
-  const delta = $derived.by(() => {
-    if (!current || !prior) return null;
-    const idx = current.lastIdx;
-    const cur = current.cumulative[idx];
-    const previous = prior.cumulative[Math.min(idx, prior.lastIdx)];
-    if (cur == null || previous == null) return null;
-    const diff = cur - previous;
-    return { diff, ahead: diff >= 0, month: MONTHS[idx] };
-  });
+  const current = $derived(yearSeries(byMonth, year));
+  const prior = $derived(yearSeries(byMonth, String(Number(year) - 1)));
+  const delta = $derived(yearDelta(current, prior));
 
   function render() {
     if (!chart || !chartContainer) return;
