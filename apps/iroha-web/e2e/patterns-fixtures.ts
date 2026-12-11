@@ -13,10 +13,13 @@ const rows: DailyRow[] = [
   ring: {
     move_kcal: 100,
     move_goal_kcal: 500,
+    move_goal_source: "recorded" as const,
     exercise_min: 10,
     exercise_goal_min: 30,
+    exercise_goal_source: "recorded" as const,
     stand_hours: 4,
     stand_goal_hours: 12,
+    stand_goal_source: "recorded" as const,
   },
   distance_km: 1.5,
   source: "manual",

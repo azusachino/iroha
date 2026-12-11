@@ -9,6 +9,7 @@ import {
   type DailyAggregateBucket,
 } from "$lib/api";
 import type { Ring } from "@iroha/shared/theme-ui/components/RingGauge.svelte";
+import { activityRings } from "@iroha/shared/theme-ui/components/RingGauge";
 import type { SmallMultiple } from "@iroha/shared/theme-ui/components/DailySmallMultiples.svelte";
 import {
   formatDateOnly,
@@ -68,17 +69,11 @@ export function createPatternsState() {
     rows: DailyRow[];
   }>();
   const boundsResource = createAsyncResource<DateBounds>();
-  const latestDayResource = createAsyncResource<{
-    day: DailyRow | null;
-    goalDay: DailyRow | null;
-  }>();
+  const latestDayResource = createAsyncResource<DailyRow | null>();
   const monthly = $derived(monthlyResource.data?.buckets ?? []);
   const yearly = $derived(yearlyResource.data?.buckets ?? []);
   const dayRows = $derived(daysResource.data?.rows ?? []);
-  const latestDay = $derived(latestDayResource.data?.day ?? null);
-  const goalDay = $derived(latestDayResource.data?.goalDay ?? null);
-  const fallbackGoals = $derived(goalDay?.ring ?? null);
-  const ringGoalSourceDate = $derived(goalDay?.day ?? null);
+  const latestDay = $derived(latestDayResource.data ?? null);
   const error = $derived(
     monthlyResource.error ??
       latestDayResource.error ??
@@ -202,41 +197,11 @@ export function createPatternsState() {
   // Hero uses the latest real ring day, independent of the chosen granularity.
   const latestRingDay = $derived(latestDay);
   const latestRing = $derived(latestRingDay?.ring);
+  // The rings carry their own provenance from the read model -- recorded,
+  // carried with the day it was recorded, or a trailing median -- so this page
+  // no longer infers a goal by scanning older rows.
   const ringData = $derived<Ring[]>(
-    latestRing
-      ? [
-          {
-            label: "Move",
-            value: latestRing.move_kcal,
-            goal:
-              latestRing.move_goal_kcal > 0
-                ? latestRing.move_goal_kcal
-                : (fallbackGoals?.move_goal_kcal ?? 0),
-            unit: "kcal",
-            color: "var(--ring-move)",
-          },
-          {
-            label: "Exercise",
-            value: latestRing.exercise_min,
-            goal:
-              latestRing.exercise_goal_min > 0
-                ? latestRing.exercise_goal_min
-                : (fallbackGoals?.exercise_goal_min ?? 0),
-            unit: "min",
-            color: "var(--ring-exercise)",
-          },
-          {
-            label: "Stand",
-            value: latestRing.stand_hours,
-            goal:
-              latestRing.stand_goal_hours > 0
-                ? latestRing.stand_goal_hours
-                : (fallbackGoals?.stand_goal_hours ?? 0),
-            unit: "h",
-            color: "var(--ring-stand)",
-          },
-        ]
-      : [],
+    latestRing ? activityRings(latestRing) : [],
   );
 
   function fmtPeriod(iso: string): string {
@@ -245,7 +210,10 @@ export function createPatternsState() {
   }
   function dayToDisp(r: DailyRow): Disp {
     const ring = r.ring;
-    const hasRing = ring != null && ring.move_goal_kcal > 0;
+    // A ring's values are evidence even when no goal exists; only closure
+    // needs a goal, and a baseline is not one.
+    const hasRing = ring != null;
+    const hasGoal = ring != null && ring.move_goal_kcal > 0;
     return {
       label: formatDateOnly(r.day),
       period: r.day.slice(0, 10),
@@ -253,7 +221,7 @@ export function createPatternsState() {
       move: hasRing ? ring.move_kcal : null,
       exercise: hasRing ? ring.exercise_min : null,
       stand: hasRing ? ring.stand_hours : null,
-      moveClosedPct: hasRing
+      moveClosedPct: hasGoal
         ? ring.move_kcal >= ring.move_goal_kcal
           ? 100
           : 0
@@ -389,31 +357,7 @@ export function createPatternsState() {
   async function loadLatestDay(forceRefresh = false) {
     await latestDayResource.run(async () => {
       const result = await listDaily({ limit: 1 }, { forceRefresh });
-      const day = result.items[0] ?? null;
-      const ring = day?.ring;
-      if (
-        !ring ||
-        (ring.move_goal_kcal > 0 &&
-          ring.exercise_goal_min > 0 &&
-          ring.stand_goal_hours > 0)
-      ) {
-        return { day, goalDay: null };
-      }
-      // Keep the current reading if looking up older goals fails.
-      try {
-        const recent = await listDaily({ limit: 100 }, { forceRefresh });
-        const goalDay = recent.items.find(
-          (candidate) =>
-            candidate.day < day!.day &&
-            candidate.ring &&
-            candidate.ring.move_goal_kcal > 0 &&
-            candidate.ring.exercise_goal_min > 0 &&
-            candidate.ring.stand_goal_hours > 0,
-        );
-        return { day, goalDay: goalDay ?? null };
-      } catch {
-        return { day, goalDay: null };
-      }
+      return result.items[0] ?? null;
     });
   }
 
@@ -642,9 +586,6 @@ export function createPatternsState() {
     },
     get ringData() {
       return ringData;
-    },
-    get ringGoalSourceDate() {
-      return ringGoalSourceDate;
     },
     get latestRingDay() {
       return latestRingDay;
