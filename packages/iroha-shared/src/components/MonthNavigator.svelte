@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { currentMonth, formatMonth, shiftMonth } from "../format/month";
   import type { DesignLanguage } from "../theme/themes";
 
@@ -130,7 +131,7 @@
     {disabled}
     onclick={() => choose(shiftMonth(month, -1))}
   >
-    ‹
+    <ChevronLeft size={18} />
   </button>
   <button
     class="month-trigger"
@@ -155,7 +156,7 @@
     {disabled}
     onclick={() => choose(shiftMonth(month, 1))}
   >
-    ›
+    <ChevronRight size={18} />
   </button>
 
   {#if open}
@@ -173,7 +174,7 @@
           aria-label="Previous year"
           onclick={() => (pickerYear -= 1)}
         >
-          ‹
+          <ChevronLeft size={16} />
         </button>
         <strong>{pickerYear}</strong>
         <button
@@ -182,7 +183,7 @@
           aria-label="Next year"
           onclick={() => (pickerYear += 1)}
         >
-          ›
+          <ChevronRight size={16} />
         </button>
       </header>
       <div
@@ -251,13 +252,13 @@
     border-radius: calc(var(--radius) - 5px);
     background: transparent;
     color: var(--text-muted);
+    padding: 0;
     cursor: pointer;
   }
 
   .step {
     width: 2rem;
     height: 2.25rem;
-    font-size: 1.45rem;
     line-height: 1;
   }
 
@@ -349,7 +350,6 @@
   .year-step {
     width: 1.8rem;
     height: 1.8rem;
-    font-size: 1.2rem;
   }
 
   .month-grid {

@@ -361,6 +361,11 @@
   .session-link {
     padding-left: var(--space-2);
     border-left: 4px solid var(--sport);
+    /* The sport mark is a 4px rule. A --radius-sm (8px) corner rounds its two
+       ends past each other, so the rule degenerated into a crescent the owner
+       read as a stray "(". Cap the radius at half the rule's width and the
+       mark stays a whole rule. */
+    border-radius: 2px;
   }
 
   .session-link:hover,

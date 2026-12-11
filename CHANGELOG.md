@@ -9,6 +9,13 @@ contract between minor versions.
 
 ### Fixed
 
+- **Today's record tables line up, its sport mark is a rule, and its day chevrons are centred.** Three defects the owner saw on the v0.7.0-rc1 deployment looked like the `(cockpit)` layout move had dropped styles, but all three reproduce identically at the v0.6.2 base `75d5cbbb`, so none is a regression of that move: they are older and were fixed here.
+  - `MetricTable`'s cell rules were scoped to the component, but route compositions render their own `<thead>`/`<tbody>` markup into it, so those cells never carried its scope class. Headers therefore kept the UA's centred `<th>` default while their cells were left-aligned, on Sessions and Media record alike. The cell rules now hang off the table element, which the component does own.
+  - The Sessions sport mark is a 4px left rule; an 8px corner radius (`--radius-sm`) rounded its two ends past each other and the rule read as a lone `(`. The radius is capped at half the rule's width.
+  - Today's `‹`/`›` day controls were text guillemets, whose ink rides the font's quote height and sits high in the round button. They are now chevron icons in a centring grid.
+  - The same text glyph drove `DayPicker`'s month prev/next buttons, so the day picker's round controls are chevron icons too; `MonthNavigator`'s four step buttons got the same swap, though that component is unmounted legacy debt with no route importing it, so no browser test reaches it.
+  - `apps/iroha-web/e2e/today-visual-regressions.spec.ts` measures each one: header text over its own column's cell text, the sport rule's corner radius against its width, and each chevron's box against its button.
+
 - **The public archive keeps a page inset.** `PublicShell` now gives `/` and `/showcase` a centred content column: the cockpit shell's own 1440px measure, centred, with an inline gutter that is fluid between 1rem and 2rem. The brand, year select, tab list, panels and footer no longer run flush to the viewport edge, which they did once the `(public)` route group stopped inheriting the cockpit shell's padding. `apps/iroha-web/e2e/public-shell.spec.ts` measures the `h1`, the tab list and the first panel at 1280px and 390px and fails on a page that touches either edge.
 
 ## [0.7.0-rc1] - 2026-12-11
