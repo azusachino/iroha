@@ -126,6 +126,37 @@ describe("FocalBand", () => {
     );
   });
 
+  it("renders no secondary card when the secondary list is empty", () => {
+    const { body } = render(FocalBand, {
+      props: {
+        heading: "Control room summary",
+        primary: { label: "Open tasks", value: "1", unit: "task" },
+        secondary: [],
+      },
+    });
+
+    expect(body).toContain("focal-primary");
+    expect(body).not.toContain("focal-secondary");
+    expect(body).toMatch(/class="focal-grid[^"]*\bsolo\b/);
+  });
+
+  it("keeps the secondary card for an empty snippet, which decides its own content", () => {
+    const secondary = createRawSnippet(() => ({
+      render: () => `<p>Nothing secondary yet</p>`,
+    }));
+    const { body } = render(FocalBand, {
+      props: {
+        heading: "Control room summary",
+        primary: { label: "Open tasks", value: "1", unit: "task" },
+        secondary,
+      },
+    });
+
+    expect(body).toContain("focal-secondary");
+    expect(body).toContain("Nothing secondary yet");
+    expect(body).not.toMatch(/class="focal-grid[^"]*\bsolo\b/);
+  });
+
   it("renders only the heading and EmptyNote when primary is omitted", () => {
     const { body } = render(FocalBand, {
       props: {
