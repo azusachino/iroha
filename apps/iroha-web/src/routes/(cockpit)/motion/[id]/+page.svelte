@@ -11,16 +11,28 @@
     type SamplingPoint,
     type Lap,
   } from "$lib/api";
-  import {
-    deriveRouteDistanceM,
-    populateRouteDistances,
-  } from "$lib/activity-metrics";
   import RouteMap from "$lib/components/RouteMap.svelte";
   import ActivityDetailChart from "@iroha/shared/theme-ui/components/ActivityDetailChart.svelte";
   import LoadingBoundary from "$lib/components/LoadingBoundary.svelte";
   import { isSwimming, sportLabel } from "$lib/sport";
   import GrapherActivityDetail from "@iroha/shared/theme-ui/grapher/ActivityDetail.svelte";
   import { createAsyncResource } from "$lib/asyncResource.svelte";
+
+  import {
+    columnFor,
+    derivedDistanceM as distanceFallbackM,
+    detailChartFor,
+    displayLapsFor,
+    hasData,
+    hasRouteLineFor,
+    hrSamplingChartFor,
+    paceSeriesFor,
+    processRoute,
+    xAxisFor,
+    type DetailChart,
+    type SamplingChart,
+    type XAxis,
+  } from "./motion-detail-series";
 
   function displayTitle(title?: string, sport?: string): string {
     if (!title) return sportLabel(sport);
@@ -92,288 +104,30 @@
     });
   });
 
-  function populateSpeed(points: RoutePoint[]): RoutePoint[] {
-    for (let i = 1; i < points.length; i++) {
-      const p1 = points[i - 1];
-      const p2 = points[i];
-      if (
-        p2.speed_mps == null &&
-        p1.ts &&
-        p2.ts &&
-        p1.distance_m != null &&
-        p2.distance_m != null
-      ) {
-        const timeDiff =
-          (new Date(p2.ts).getTime() - new Date(p1.ts).getTime()) / 1000;
-        if (timeDiff > 0) {
-          const distDiff = p2.distance_m - p1.distance_m;
-          p2.speed_mps = distDiff / timeDiff;
-        }
-      }
-    }
-    return points;
-  }
-
-  function associateHeartRates(
-    points: RoutePoint[],
-    samplings: SamplingPoint[],
-  ): RoutePoint[] {
-    const hrs = samplings.filter((s) =>
-      /heart|(^|_)hr($|_)/i.test(s.sampling_type),
-    );
-    if (hrs.length === 0) return points;
-
-    const sortedHrs = hrs.toSorted(
-      (a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime(),
-    );
-
-    return points.map((p) => {
-      if (p.heart_rate != null || !p.ts) return p;
-      const pTime = new Date(p.ts).getTime();
-
-      let closestHr = sortedHrs[0];
-      let minDist = Math.abs(new Date(closestHr.ts).getTime() - pTime);
-
-      for (const hr of sortedHrs) {
-        const dist = Math.abs(new Date(hr.ts).getTime() - pTime);
-        if (dist < minDist) {
-          minDist = dist;
-          closestHr = hr;
-        } else if (dist > minDist) {
-          break;
-        }
-      }
-
-      if (minDist <= 15000) {
-        return { ...p, heart_rate: closestHr.value };
-      }
-      return p;
-    });
-  }
-
-  const processedRoute = $derived.by<RoutePoint[]>(() => {
-    if (!route || route.length === 0) return [];
-    let pts = populateRouteDistances(route);
-    pts = populateSpeed(pts);
-    pts = associateHeartRates(pts, samplings);
-    return pts;
-  });
-
-  const derivedDistanceM = $derived(
-    activity?.distance_m == null ? deriveRouteDistanceM(route) : undefined,
+  const processedRoute = $derived(processRoute(route, samplings));
+  const derivedDistanceM = $derived(distanceFallbackM(activity, route));
+  const xAxis = $derived<XAxis>(xAxisFor(processedRoute));
+  const paceSeries = $derived<(number | null)[]>(
+    paceSeriesFor(processedRoute, activity?.sport_type),
   );
-
-  // Choose an x-axis shared by all route-derived charts: distance if every
-  // point has it, else elapsed time, else the raw sequence number.
-  interface XAxis {
-    values: number[];
-    label: string;
-  }
-  const xAxis = $derived.by<XAxis>(() => {
-    if (processedRoute.length === 0) return { values: [], label: "Point" };
-    if (processedRoute.every((p) => p.distance_m != null)) {
-      return {
-        values: processedRoute.map((p) => (p.distance_m as number) / 1000),
-        label: "Distance (km)",
-      };
-    }
-    if (processedRoute.every((p) => p.ts != null)) {
-      const t0 = new Date(processedRoute[0].ts as string).getTime();
-      return {
-        values: processedRoute.map(
-          (p) => (new Date(p.ts as string).getTime() - t0) / 60000,
-        ),
-        label: "Time (min)",
-      };
-    }
-    return { values: processedRoute.map((p) => p.seq), label: "Point" };
-  });
-
-  function column(
-    get: (p: RoutePoint) => number | null | undefined,
-  ): (number | null)[] {
-    return processedRoute.map((p) => {
-      const v = get(p);
-      return v == null || !Number.isFinite(v) ? null : v;
-    });
-  }
-
-  function hasData(values: (number | null)[]): boolean {
-    return values.some((v) => v != null);
-  }
-
-  // Pace derived from speed (s/km = 1000 / m/s); guard against zero/idle speed.
-  const paceSeries = $derived.by<(number | null)[]>(() =>
-    processedRoute.map((p) => {
-      if (
-        p.speed_mps == null ||
-        !Number.isFinite(p.speed_mps) ||
-        p.speed_mps <= 0
-      )
-        return null;
-      return (isSwimming(activity?.sport_type) ? 100 : 1000) / p.speed_mps;
+  const hrSeries = $derived(columnFor(processedRoute, (p) => p.heart_rate));
+  const elevationSeries = $derived(
+    columnFor(processedRoute, (p) => p.elevation_m),
+  );
+  const hrSamplingChart = $derived<SamplingChart | null>(
+    hrSamplingChartFor(samplings, hasData(hrSeries)),
+  );
+  const detailChart = $derived<DetailChart | null>(
+    detailChartFor({
+      xAxis,
+      pace: paceSeries,
+      heartRate: hrSeries,
+      elevation: elevationSeries,
+      hrSamplingChart,
     }),
   );
-  const hrSeries = $derived.by(() => column((p) => p.heart_rate));
-  const elevationSeries = $derived.by(() => column((p) => p.elevation_m));
-
-  // Apple exports carry no activity-level elevation gain, but route points do
-  // have elevation — estimate cumulative climb from them (3 m hysteresis to
-  // damp GPS noise) when the stored value is absent.
-
-  // Fallback heart-rate series from samplings when route points carry no HR.
-  interface SamplingChart {
-    x: number[];
-    values: (number | null)[];
-  }
-  const hrSamplingChart = $derived.by<SamplingChart | null>(() => {
-    if (hasData(hrSeries)) return null;
-    const hr = samplings.filter((s) =>
-      /heart|(^|_)hr($|_)/i.test(s.sampling_type),
-    );
-    if (hr.length === 0) return null;
-    const t0 = new Date(hr[0].ts).getTime();
-    return {
-      x: hr.map((s) => (new Date(s.ts).getTime() - t0) / 60000),
-      values: hr.map((s) => (Number.isFinite(s.value) ? s.value : null)),
-    };
-  });
-
-  // Theme detail pages receive the same canonical series as the fallback
-  // page. Prefer route-enriched measurements so pace, elevation, and heart
-  // rate share one axis; fall back to the sampled heart-rate stream when a
-  // source has no route geometry.
-  interface DetailChart {
-    xValues: number[];
-    xLabel: string;
-    pace: (number | null)[];
-    heartRate: (number | null)[];
-    elevation: (number | null)[];
-  }
-  const detailChart = $derived.by<DetailChart | null>(() => {
-    if (hasData(paceSeries) || hasData(hrSeries) || hasData(elevationSeries)) {
-      return {
-        xValues: xAxis.values,
-        xLabel: xAxis.label,
-        pace: paceSeries,
-        heartRate: hrSeries,
-        elevation: elevationSeries,
-      };
-    }
-    if (hrSamplingChart) {
-      return {
-        xValues: hrSamplingChart.x,
-        xLabel: "Time (min)",
-        pace: Array.from({ length: hrSamplingChart.values.length }, () => null),
-        heartRate: hrSamplingChart.values,
-        elevation: Array.from(
-          { length: hrSamplingChart.values.length },
-          () => null,
-        ),
-      };
-    }
-    return null;
-  });
-
-  const hasRouteLine = $derived(
-    processedRoute.filter(
-      (p) => Number.isFinite(p.lat) && Number.isFinite(p.lon),
-    ).length >= 2,
-  );
-
-  interface CalculatedLap {
-    id: string;
-    lap_no: number;
-    distance_m: number;
-    duration_s: number;
-    avg_hr?: number;
-    avg_pace_s_per_km?: number;
-  }
-
-  function calculateLapsFromRoute(
-    routePoints: RoutePoint[],
-    sportType: string,
-  ): CalculatedLap[] {
-    if (!/run|walk|hike|ride|cycl|swim/.test(sportType.toLowerCase()))
-      return [];
-    if (routePoints.length < 2) return [];
-
-    // Filter and sort points that have distance and timestamp
-    const points = routePoints
-      .filter((p) => p.distance_m != null && p.ts != null)
-      .sort((a, b) => (a.distance_m as number) - (b.distance_m as number));
-
-    if (points.length < 2) return [];
-
-    const calculatedLaps: CalculatedLap[] = [];
-    let startIdx = 0;
-    let lapNo = 1;
-
-    for (let i = 1; i < points.length; i++) {
-      const startPoint = points[startIdx];
-      const currentPoint = points[i];
-      const segmentDist =
-        (currentPoint.distance_m as number) - (startPoint.distance_m as number);
-
-      const splitMeters = /swim/.test(sportType.toLowerCase()) ? 100 : 1000;
-      // When we cross a split boundary, or if it's the very last point
-      const isLastPoint = i === points.length - 1;
-      if (
-        segmentDist >= splitMeters ||
-        (isLastPoint && segmentDist > splitMeters * 0.1)
-      ) {
-        const startTs = new Date(startPoint.ts as string).getTime();
-        const endTs = new Date(currentPoint.ts as string).getTime();
-        const durationS = (endTs - startTs) / 1000;
-
-        // Average HR in this segment
-        const hrs = points
-          .slice(startIdx, i + 1)
-          .map((p) => p.heart_rate)
-          .filter((hr): hr is number => hr != null && hr > 0);
-        const avgHr =
-          hrs.length > 0
-            ? hrs.reduce((sum, h) => sum + h, 0) / hrs.length
-            : undefined;
-
-        const avgPace =
-          segmentDist > 0 ? durationS / (segmentDist / splitMeters) : undefined;
-
-        calculatedLaps.push({
-          id: `derived-lap-${lapNo}`,
-          lap_no: lapNo,
-          distance_m: segmentDist,
-          duration_s: durationS,
-          avg_hr: avgHr,
-          avg_pace_s_per_km: avgPace,
-        });
-
-        lapNo++;
-        startIdx = i;
-      }
-    }
-
-    return calculatedLaps;
-  }
-
-  const displayLaps = $derived.by<Lap[]>(() => {
-    const hasMeasuredLap = laps.some(
-      (lap) =>
-        (lap.distance_m ?? 0) > 0 ||
-        (lap.duration_s ?? 0) > 0 ||
-        lap.avg_hr != null ||
-        lap.avg_pace_s_per_km != null,
-    );
-    if (!activity) return [];
-    if (processedRoute && processedRoute.length >= 2) {
-      const calculated = calculateLapsFromRoute(
-        processedRoute,
-        activity.sport_type,
-      );
-      if (calculated.length > 0) return calculated;
-    }
-    return hasMeasuredLap ? laps : [];
-  });
+  const hasRouteLine = $derived(hasRouteLineFor(processedRoute));
+  const displayLaps = $derived(displayLapsFor(laps, activity, processedRoute));
 
   function goBack(e: MouseEvent) {
     if (browser && window.history.length > 1) {

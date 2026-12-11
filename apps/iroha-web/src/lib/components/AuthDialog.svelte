@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Eye, EyeOff, KeyRound, Lock, X } from "@lucide/svelte";
+  import { KeyRound, Lock, X } from "@lucide/svelte";
   import { ApiError } from "$lib/api";
   import {
     auth,
@@ -11,6 +11,8 @@
   import { PasskeyCancelled, passkeysSupported } from "$lib/passkey";
   import { dialogLightDismiss } from "$lib/dialog";
 
+  import AuthPasswordForm from "./AuthPasswordForm.svelte";
+
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
   let dialog = $state<HTMLDialogElement>();
@@ -18,7 +20,6 @@
   let username = $state("");
   let password = $state("");
   let confirmPassword = $state("");
-  let showPassword = $state(false);
   let showPasswordForm = $state(false);
   let busy = $state(false);
   let error = $state<string | null>(null);
@@ -170,78 +171,14 @@
           </div>
         {/if}
 
-        <form class="password-form" onsubmit={submit}>
-          <label>
-            <span>Username</span>
-            <input
-              name="username"
-              type="text"
-              autocomplete="username"
-              autocapitalize="none"
-              spellcheck="false"
-              placeholder="Username"
-              required
-              bind:value={username}
-            />
-          </label>
-          {#if isSetup}
-            <small class="muted">
-              Lowercase letters, digits, dots, dashes, or underscores.
-            </small>
-          {/if}
-
-          <label>
-            <span>Password</span>
-            <span class="password-input-wrap">
-              <input
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autocomplete={isSetup ? "new-password" : "current-password"}
-                placeholder="Password"
-                minlength={isSetup ? 12 : undefined}
-                required
-                bind:value={password}
-              />
-              <button
-                type="button"
-                class="reveal-btn"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                onclick={() => (showPassword = !showPassword)}
-              >
-                {#if showPassword}<EyeOff size={16} />{:else}<Eye
-                    size={16}
-                  />{/if}
-              </button>
-            </span>
-          </label>
-
-          {#if isSetup}
-            <label>
-              <span>Confirm password</span>
-              <input
-                name="confirm-password"
-                type={showPassword ? "text" : "password"}
-                autocomplete="new-password"
-                minlength="12"
-                required
-                bind:value={confirmPassword}
-              />
-            </label>
-            <small class="muted">
-              At least 12 characters. You can register passkeys once signed in.
-            </small>
-          {/if}
-
-          <button type="submit" class="submit-btn" disabled={busy}>
-            {busy
-              ? isSetup
-                ? "Creating account…"
-                : "Signing in…"
-              : isSetup
-                ? "Create account"
-                : "Sign in"}
-          </button>
-        </form>
+        <AuthPasswordForm
+          {isSetup}
+          {busy}
+          onSubmit={submit}
+          bind:username
+          bind:password
+          bind:confirmPassword
+        />
       {/if}
     {/if}
   </div>
@@ -345,8 +282,7 @@
     box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 45%, transparent);
   }
 
-  .passkey-primary-btn:disabled,
-  .submit-btn:disabled {
+  .passkey-primary-btn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
   }
@@ -393,58 +329,6 @@
 
   .secondary-toggle-btn:hover {
     border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-  }
-
-  .password-form {
-    display: grid;
-    gap: 0.85rem;
-  }
-
-  label {
-    display: grid;
-    gap: 0.35rem;
-    font-size: 0.84rem;
-    font-weight: 600;
-  }
-
-  input {
-    width: 100%;
-    min-height: 2.5rem;
-    padding: 0 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: calc(var(--radius) - 4px);
-    background: var(--surface-2);
-    color: var(--text);
-    font: inherit;
-    font-size: 0.92rem;
-  }
-
-  .password-input-wrap {
-    position: relative;
-    display: flex;
-    align-items: center;
-  }
-
-  .password-input-wrap input {
-    padding-right: 2.5rem;
-  }
-
-  .reveal-btn {
-    position: absolute;
-    right: 0.4rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border: 0;
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-  }
-
-  .reveal-btn:hover {
-    color: var(--text);
   }
 
   .submit-btn {

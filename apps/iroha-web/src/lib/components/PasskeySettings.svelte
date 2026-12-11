@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { KeyRound, Plus, Trash2 } from "@lucide/svelte";
+  import { KeyRound, Plus } from "@lucide/svelte";
   import {
     ApiError,
     deletePasskey,
@@ -10,12 +10,13 @@
     type Passkey,
   } from "$lib/api";
   import { auth } from "$lib/auth.svelte";
-  import { formatDate } from "$lib/format";
   import {
     PasskeyCancelled,
     passkeysSupported,
     registerPasskey,
   } from "$lib/passkey";
+
+  import PasskeyList from "./PasskeyList.svelte";
 
   // The server accepts a password confirmation for 5 minutes; mirror a
   // slightly shorter window so the UI asks again before it would fail.
@@ -34,8 +35,6 @@
   let password = $state("");
   let busy = $state(false);
   let newName = $state(defaultName());
-  let editing = $state<string | null>(null);
-  let editName = $state("");
 
   const supported = passkeysSupported();
 
@@ -134,18 +133,12 @@
     });
   }
 
-  async function saveName(passkey: Passkey) {
-    const name = editName.trim();
-    if (!name || name === passkey.name) {
-      editing = null;
-      return;
-    }
+  async function renameTo(passkey: Passkey, name: string) {
     await execute(async () => {
       await renamePasskey(passkey.id, name);
       passkeys = passkeys.map((item) =>
         item.id === passkey.id ? { ...item, name } : item,
       );
-      editing = null;
     });
   }
 
@@ -176,60 +169,7 @@
     {:else if passkeys.length === 0}
       <p class="muted">No passkeys yet.</p>
     {:else}
-      <ul>
-        {#each passkeys as passkey (passkey.id)}
-          <li>
-            {#if editing === passkey.id}
-              <form
-                class="rename"
-                onsubmit={(event) => {
-                  event.preventDefault();
-                  void saveName(passkey);
-                }}
-              >
-                <input
-                  aria-label="Passkey name"
-                  maxlength="64"
-                  bind:value={editName}
-                />
-                <button type="submit" disabled={busy}>Save</button>
-                <button type="button" onclick={() => (editing = null)}>
-                  Cancel
-                </button>
-              </form>
-            {:else}
-              <div>
-                <strong>{passkey.name}</strong>
-                <small>
-                  Added {formatDate(passkey.created_at)} · {passkey.last_used_at
-                    ? `last used ${formatDate(passkey.last_used_at)}`
-                    : "never used"}
-                </small>
-              </div>
-              <div class="row-actions">
-                <button
-                  type="button"
-                  onclick={() => {
-                    editing = passkey.id;
-                    editName = passkey.name;
-                  }}
-                >
-                  Rename
-                </button>
-                <button
-                  type="button"
-                  class="danger"
-                  aria-label={`Remove ${passkey.name}`}
-                  disabled={busy}
-                  onclick={() => remove(passkey)}
-                >
-                  <Trash2 size={15} />
-                </button>
-              </div>
-            {/if}
-          </li>
-        {/each}
-      </ul>
+      <PasskeyList {passkeys} {busy} onRemove={remove} onRename={renameTo} />
     {/if}
 
     {#if pending}
@@ -293,30 +233,6 @@
     line-height: 1.45;
   }
 
-  ul {
-    display: grid;
-    gap: 0;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.65rem 0;
-    border-top: 1px solid var(--border);
-  }
-
-  li > div:first-child {
-    display: grid;
-    gap: 0.15rem;
-    min-width: 0;
-  }
-
-  small,
   .muted {
     color: var(--text-muted);
     font-size: 0.78rem;
@@ -335,12 +251,6 @@
     border-top: 1px solid var(--border);
   }
 
-  form.rename {
-    display: flex;
-    width: 100%;
-    gap: 0.4rem;
-  }
-
   label {
     display: grid;
     gap: 0.3rem;
@@ -356,10 +266,6 @@
     color: var(--text);
     font: inherit;
     font-size: 1rem;
-  }
-
-  form.rename input {
-    flex: 1;
   }
 
   button {
@@ -384,10 +290,6 @@
     background: var(--text);
     color: var(--surface);
     font-weight: 650;
-  }
-
-  button.danger {
-    color: var(--danger);
   }
 
   button:disabled {

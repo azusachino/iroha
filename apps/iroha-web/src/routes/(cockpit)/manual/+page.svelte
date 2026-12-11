@@ -1,126 +1,9 @@
 <script lang="ts">
   import { ArrowRight, BookOpen } from "@lucide/svelte";
-  import { PAGE_PERIOD_DEFAULTS } from "@iroha/shared/format/period";
   import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
 
-  type PageGuide = {
-    name: string;
-    href: string;
-    question: string;
-    chart: string;
-    detail: string;
-    period: string;
-  };
-
-  const pageGuides: PageGuide[] = [
-    {
-      name: "Today",
-      href: "/",
-      question: "What did today contain?",
-      chart: "Daily signal, rings, and a chronological cross-domain read.",
-      detail:
-        "A date-level cockpit linking movement, night, health, and media.",
-      period: "Current day",
-    },
-    {
-      name: "Overview",
-      href: "/overview",
-      question: "What is the latest shape of my data?",
-      chart: "Cross-domain headline cards and the latest meaningful records.",
-      detail: "A doorway into domains, not a second data store or a scorecard.",
-      period: "Latest available day",
-    },
-    {
-      name: "Motion",
-      href: "/motion",
-      question: "How did I move, and how is it changing?",
-      chart: "Activity totals, trend comparison, and an ECharts metric view.",
-      detail:
-        "Rows open on click to route, laps, source, and exact activity facts.",
-      period: PAGE_PERIOD_DEFAULTS.motion,
-    },
-    {
-      name: "Night",
-      href: "/night",
-      question: "How did the night unfold?",
-      chart: "Sleep architecture, monthly comparison, and stage composition.",
-      detail:
-        "Click any row or date to inspect every canonical sleep-stage interval.",
-      period: PAGE_PERIOD_DEFAULTS.night,
-    },
-    {
-      name: "Library",
-      href: "/library",
-      question: "What have I collected and returned to?",
-      chart: "Collection coverage, progress, and history across media types.",
-      detail: "A lifetime catalogue with item-level history and provenance.",
-      period: PAGE_PERIOD_DEFAULTS.library,
-    },
-    {
-      name: "Expenses",
-      href: "/expenses",
-      question: "Where did the month go?",
-      chart:
-        "Category color, daily flow, currency totals, and monthly comparison.",
-      detail:
-        "The canonical expense ledger is read-only here; mutations use the API.",
-      period: PAGE_PERIOD_DEFAULTS.expenses,
-    },
-    {
-      name: "Patterns",
-      href: "/patterns",
-      question: "What repeats across my days?",
-      chart: "Small multiples, rings, and daily/monthly/yearly aggregation.",
-      detail:
-        "Missing observations stay missing; a gap is not silently turned into zero.",
-      period: PAGE_PERIOD_DEFAULTS.patterns,
-    },
-    {
-      name: "Reports",
-      href: "/reports",
-      question: "What changed this month?",
-      chart: "Comparison first: trend, incline/decline, and domain charts.",
-      detail: "The exact rows and provenance sit below the visual summary.",
-      period: PAGE_PERIOD_DEFAULTS.reports,
-    },
-    {
-      name: "To-go",
-      href: "/to-go",
-      question: "What needs attention next?",
-      chart: "Tasks and background work, separate from domain evidence.",
-      detail:
-        "Operational convenience; it does not own personal domain records.",
-      period: "No period",
-    },
-    {
-      name: "Admin",
-      href: "/admin",
-      question: "Is the cockpit healthy and what is it doing?",
-      chart: "Health, metric catalog, and grouped execution kinds.",
-      detail:
-        "Read-only operations view; repeated executions are summarized by kind.",
-      period: "No period",
-    },
-  ];
-
-  const principles = [
-    [
-      "Canonical first",
-      "Every source is normalized into Iroha records with canonical dates, units, and provenance.",
-    ],
-    [
-      "Chart first",
-      "A visual answers the page question before the exact ledger and export details.",
-    ],
-    [
-      "Evidence below",
-      "Rows, intervals, source brands, and raw references remain available for verification.",
-    ],
-    [
-      "Gaps are data",
-      "Unknown, unavailable, and zero are different states and are rendered differently.",
-    ],
-  ];
+  import { principles } from "./manual-content";
+  import ManualPageMap from "./ManualPageMap.svelte";
 
   const theme = useTheme();
 </script>
@@ -193,31 +76,7 @@
     </div>
   </section>
 
-  <section class="manual-section" aria-labelledby="pages-title">
-    <header class="section-heading">
-      <div>
-        <p class="eyebrow">Page map</p>
-        <h2 id="pages-title">Every page has one job.</h2>
-      </div>
-      <p>
-        Use the chart to orient yourself, then open the record when you need to
-        verify it.
-      </p>
-    </header>
-    <div class="page-grid">
-      {#each pageGuides as pageGuide}
-        <a class="page-card" href={pageGuide.href}>
-          <div class="page-card-head">
-            <span>{pageGuide.name}</span><ArrowRight size={15} />
-          </div>
-          <h3>{pageGuide.question}</h3>
-          <p class="page-chart">{pageGuide.chart}</p>
-          <p>{pageGuide.detail}</p>
-          <small><b>Default scope</b> {pageGuide.period}</small>
-        </a>
-      {/each}
-    </div>
-  </section>
+  <ManualPageMap />
 
   <section class="manual-section" aria-labelledby="interaction-title">
     <header class="section-heading">
@@ -351,7 +210,6 @@
   }
 
   .principle-grid,
-  .page-grid,
   .contract-grid {
     display: grid;
     gap: 0.8rem;
@@ -362,7 +220,6 @@
   }
 
   .principle-card,
-  .page-card,
   .contract-grid article,
   .reading-flow article {
     border: 1px solid var(--border);
@@ -382,7 +239,6 @@
     font-size: 1rem;
   }
   .principle-card p,
-  .page-card p,
   .contract-grid p,
   .reading-flow p {
     margin: 0;
@@ -430,52 +286,6 @@
     color: var(--accent);
   }
 
-  .page-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .page-card {
-    display: grid;
-    gap: 0.65rem;
-    padding: 1rem;
-    color: inherit;
-    text-decoration: none;
-    transition:
-      transform 160ms ease,
-      border-color 160ms ease;
-  }
-  .page-card:hover,
-  .page-card:focus-visible {
-    border-color: var(--accent);
-    transform: translateY(-2px);
-  }
-  .page-card-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    color: var(--accent);
-    font-size: 0.78rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  .page-card h3 {
-    margin: 0.35rem 0 0;
-    font-size: 1.1rem;
-    letter-spacing: -0.02em;
-  }
-  .page-card .page-chart {
-    color: var(--text);
-  }
-  .page-card small {
-    margin-top: 0.55rem;
-    color: var(--text-muted);
-    font-size: 0.72rem;
-  }
-  .page-card small b {
-    color: var(--accent);
-    font-weight: 750;
-  }
-
   .contract-grid {
     grid-template-columns: repeat(4, 1fr);
   }
@@ -508,9 +318,6 @@
     .contract-grid {
       grid-template-columns: repeat(2, 1fr);
     }
-    .page-grid {
-      grid-template-columns: repeat(2, 1fr);
-    }
     .reading-flow {
       grid-template-columns: repeat(2, 1fr);
     }
@@ -530,7 +337,6 @@
       text-align: left;
     }
     .principle-grid,
-    .page-grid,
     .contract-grid,
     .reading-flow {
       grid-template-columns: 1fr;
