@@ -1022,6 +1022,150 @@ func TestDeriveWorkoutLapsReadsSingleUnitSegmentSeries(t *testing.T) {
 	}
 }
 
+// lapDurations formats a derived lap series for failure messages.
+func lapDurations(laps []ActivityLap) []int {
+	durations := make([]int, 0, len(laps))
+	for _, lap := range laps {
+		if lap.DurationS == nil {
+			durations = append(durations, -1)
+			continue
+		}
+		durations = append(durations, *lap.DurationS)
+	}
+	return durations
+}
+
+// Older exports write Lap events with no duration at all. When none of the
+// selected boundary events carries a usable duration, the end-marker reading
+// still applies: lap K spans [previous boundary, event K's date], the first
+// boundary being the workout's start. A repeated boundary is a zero-length
+// lap and is dropped rather than surviving as a 0:00 lap.
+func TestDeriveWorkoutLapsFallsBackToEndMarkersWithoutDurations(t *testing.T) {
+	workout := appleWorkout{
+		WorkoutActivityType: "HKWorkoutActivityTypeRunning",
+		StartDate:           "2024-01-01 08:00:00 -0700",
+		EndDate:             "2024-01-01 08:22:00 -0700",
+		Duration:            "22",
+		DurationUnit:        "min",
+		SourceName:          "Watch",
+		Events: []appleWorkoutEvent{
+			{Type: "HKWorkoutEventTypeLap", Date: "2024-01-01 08:10:00 -0700"},
+			{Type: "HKWorkoutEventTypeLap", Date: "2024-01-01 08:10:00 -0700"},
+			{Type: "HKWorkoutEventTypeLap", Date: "2024-01-01 08:22:00 -0700"},
+		},
+	}
+
+	activity, ok := workoutToActivity(workout)
+	if !ok {
+		t.Fatalf("workoutToActivity returned ok=false")
+	}
+
+	if len(activity.Laps) != 2 {
+		t.Fatalf("expected the end-marker reading to give 2 laps (the repeated 08:10 boundary is zero-length), got %d laps with durations %v", len(activity.Laps), lapDurations(activity.Laps))
+	}
+
+	wantStart := []string{"08:00:00", "08:10:00"}
+	wantEnd := []string{"08:10:00", "08:22:00"}
+	wantDur := []int{600, 720}
+	for i, lap := range activity.Laps {
+		if lap.StartTs == nil || lap.StartTs.Format("15:04:05") != wantStart[i] {
+			t.Errorf("lap %d StartTs = %v, want %s", i+1, lap.StartTs, wantStart[i])
+		}
+		if lap.EndTs == nil || lap.EndTs.Format("15:04:05") != wantEnd[i] {
+			t.Errorf("lap %d EndTs = %v, want %s", i+1, lap.EndTs, wantEnd[i])
+		}
+		if lap.DurationS == nil || *lap.DurationS != wantDur[i] {
+			t.Errorf("lap %d DurationS = %v, want %d", i+1, lap.DurationS, wantDur[i])
+		}
+	}
+}
+
+// When only some of the selected events carry a usable duration, the interval
+// reading wins for those and the events without a duration are dropped: a
+// mixed list must not fall back to reading every event date as a lap end.
+func TestDeriveWorkoutLapsUsesIntervalsWhenOnlySomeEventsCarryDurations(t *testing.T) {
+	workout := appleWorkout{
+		WorkoutActivityType: "HKWorkoutActivityTypeRunning",
+		StartDate:           "2024-01-01 08:00:00 -0700",
+		EndDate:             "2024-01-01 08:30:00 -0700",
+		Duration:            "30",
+		DurationUnit:        "min",
+		SourceName:          "Watch",
+		Events: []appleWorkoutEvent{
+			{Type: "HKWorkoutEventTypeLap", Date: "2024-01-01 08:00:00 -0700", Duration: "10", DurationUnit: "min"},
+			{Type: "HKWorkoutEventTypeLap", Date: "2024-01-01 08:10:00 -0700"},
+			{Type: "HKWorkoutEventTypeLap", Date: "2024-01-01 08:22:00 -0700", Duration: "8", DurationUnit: "min"},
+		},
+	}
+
+	activity, ok := workoutToActivity(workout)
+	if !ok {
+		t.Fatalf("workoutToActivity returned ok=false")
+	}
+
+	wantDur := []int{600, 480}
+	wantStart := []string{"08:00:00", "08:22:00"}
+	wantEnd := []string{"08:10:00", "08:30:00"}
+	if got := lapDurations(activity.Laps); len(got) != len(wantDur) {
+		t.Fatalf("expected only the events carrying a duration as laps %v, got %v", wantDur, got)
+	}
+	for i, lap := range activity.Laps {
+		if lap.StartTs == nil || lap.StartTs.Format("15:04:05") != wantStart[i] {
+			t.Errorf("lap %d StartTs = %v, want %s", i+1, lap.StartTs, wantStart[i])
+		}
+		if lap.EndTs == nil || lap.EndTs.Format("15:04:05") != wantEnd[i] {
+			t.Errorf("lap %d EndTs = %v, want %s", i+1, lap.EndTs, wantEnd[i])
+		}
+		if lap.DurationS == nil || *lap.DurationS != wantDur[i] {
+			t.Errorf("lap %d DurationS = %v, want %d", i+1, lap.DurationS, wantDur[i])
+		}
+	}
+}
+
+// A pause leaves a gap in the middle of one split series. The series is still
+// one series: each interval joins the chain whose end is the latest at or
+// before its own start (within the tolerance), so the kilometer splits keep
+// growing across the gap and still outweigh the interleaved mile splits. The
+// trailing kilometer split is partial, ending with the workout.
+func TestDeriveWorkoutLapsKeepsOneSeriesAcrossAPause(t *testing.T) {
+	workout := appleWorkout{
+		WorkoutActivityType: "HKWorkoutActivityTypeRunning",
+		StartDate:           "2024-01-01 08:00:00 -0700",
+		EndDate:             "2024-01-01 08:23:10 -0700",
+		Duration:            "23.166666666666667",
+		DurationUnit:        "min",
+		TotalDistance:       "2.4",
+		TotalDistanceUnit:   "km",
+		SourceName:          "Watch",
+		Events: []appleWorkoutEvent{
+			{Type: "HKWorkoutEventTypeSegment", Date: "2024-01-01 08:00:00 -0700", Duration: "8.2666666666666667", DurationUnit: "min"},
+			{Type: "HKWorkoutEventTypeSegment", Date: "2024-01-01 08:00:00 -0700", Duration: "12.8333333333333333", DurationUnit: "min"},
+			{Type: "HKWorkoutEventTypeSegment", Date: "2024-01-01 08:09:01 -0700", Duration: "7.4833333333333333", DurationUnit: "min"},
+			{Type: "HKWorkoutEventTypeSegment", Date: "2024-01-01 08:12:50 -0700", Duration: "2.9166666666666667", DurationUnit: "min"},
+			{Type: "HKWorkoutEventTypeSegment", Date: "2024-01-01 08:16:30 -0700", Duration: "6.6666666666666667", DurationUnit: "min"},
+		},
+	}
+
+	activity, ok := workoutToActivity(workout)
+	if !ok {
+		t.Fatalf("workoutToActivity returned ok=false")
+	}
+
+	wantDur := []int{496, 449, 400}
+	wantStart := []string{"08:00:00", "08:09:01", "08:16:30"}
+	if got := lapDurations(activity.Laps); len(got) != len(wantDur) {
+		t.Fatalf("a 45 s pause before the second kilometer split must not split the kilometer series, which still outnumbers the mile splits; got %d laps with durations %v, want %v", len(activity.Laps), got, wantDur)
+	}
+	for i, lap := range activity.Laps {
+		if lap.StartTs == nil || lap.StartTs.Format("15:04:05") != wantStart[i] {
+			t.Errorf("lap %d StartTs = %v, want %s", i+1, lap.StartTs, wantStart[i])
+		}
+		if lap.DurationS == nil || absDiff(*lap.DurationS, wantDur[i]) > 1 {
+			t.Errorf("lap %d DurationS = %v, want about %d", i+1, lap.DurationS, wantDur[i])
+		}
+	}
+}
+
 // Lap distance and pace come from the workout's distance samplings once pass 2
 // has attached them: each lap sums the samples starting inside its own
 // [start, end) window, a sample on the lap boundary belongs to the next lap,

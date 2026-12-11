@@ -1,4 +1,4 @@
-// Workout parsing, statistics, laps and route attachment.
+// Workout parsing, statistics and route attachment.
 package parsers
 
 import (
@@ -6,7 +6,6 @@ import (
 	"encoding/xml"
 	"io"
 	"math"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -207,143 +206,3 @@ func applyWorkoutStatistics(activity *ActivityObservation, stats []appleWorkoutS
 		activity.AvgPaceSPerKM = &pace
 	}
 }
-
-// deriveWorkoutLaps derives laps from the workout's lap-delimiting
-// WorkoutEvents, each read as the interval it covers.
-//
-// Interpretation: a HealthKit HKWorkoutEventTypeLap/Segment event's `date` is
-// the interval's START, and its `duration` its length, so the event covers
-// [date, date+duration). Events with a zero, negative or unparseable duration
-// are dropped: the watch also writes a terminal event at the workout's end
-// whose duration is zero, and reading that as a lap was what produced the
-// zero-length laps in the v0.7.0-rc5 report. Marker/Pause/Resume events never
-// contribute laps. Workouts with no qualifying events produce no laps (nil).
-//
-// A watch frequently writes more than one split series into the same event
-// list (kilometers and miles, interleaved), so the intervals are sorted by
-// start and partitioned into chains where each interval begins where the
-// previous one ended (within lapChainTolerance). One chain is then chosen as
-// the lap series: the longest chain, which is the finer unit, so kilometers
-// win over miles; on a tie the chain whose first interval starts earliest,
-// which for the two series starting together is the one the export lists
-// first. Event MetadataEntry is deliberately not decoded: no real sample in
-// the repository shows the key that would name the unit outright.
-func deriveWorkoutLaps(workout appleWorkout) []ActivityLap {
-	series := selectSplitSeries(lapIntervals(workout.Events))
-	if len(series) == 0 {
-		return nil
-	}
-
-	laps := make([]ActivityLap, 0, len(series))
-	for i, interval := range series {
-		start := interval.start
-		end := interval.end
-		durationS := int(end.Sub(start).Seconds())
-		laps = append(laps, ActivityLap{
-			LapNo:     i + 1,
-			StartTs:   &start,
-			EndTs:     &end,
-			DurationS: &durationS,
-		})
-	}
-	return laps
-}
-
-// lapChainTolerance is how far a split interval's start may sit from the
-// previous interval's end and still count as the next split of the same
-// series. HealthKit writes split lengths as fractional minutes that convert
-// to whole seconds with a sub-second loss, so one series drifts slightly
-// against itself.
-const lapChainTolerance = 2 * time.Second
-
-// lapInterval is one lap or split event read as the half-open time span it
-// covers.
-type lapInterval struct {
-	start time.Time
-	end   time.Time
-}
-
-// lapIntervals converts the workout's Lap events into intervals, falling back
-// to its Segment events when none of the Lap events yields a usable interval.
-func lapIntervals(events []appleWorkoutEvent) []lapInterval {
-	if intervals := eventIntervals(events, "HKWorkoutEventTypeLap"); len(intervals) > 0 {
-		return intervals
-	}
-	return eventIntervals(events, "HKWorkoutEventTypeSegment")
-}
-
-// eventIntervals reads every event of one type as [date, date+duration),
-// dropping the ones whose date or duration cannot be used.
-func eventIntervals(events []appleWorkoutEvent, eventType string) []lapInterval {
-	intervals := make([]lapInterval, 0, len(events))
-	for _, event := range events {
-		if event.Type != eventType {
-			continue
-		}
-		start, err := parseAppleTime(event.Date)
-		if err != nil {
-			continue
-		}
-		durationS := parseDurationSeconds(event.Duration, event.DurationUnit)
-		if durationS == nil || *durationS <= 0 {
-			continue
-		}
-		intervals = append(intervals, lapInterval{
-			start: start,
-			end:   start.Add(time.Duration(*durationS) * time.Second),
-		})
-	}
-	return intervals
-}
-
-// selectSplitSeries partitions the intervals into chains of consecutive
-// splits by start time and returns the chain that represents the split
-// series: the longest, and on a tie the one that starts first (see
-// deriveWorkoutLaps).
-func selectSplitSeries(intervals []lapInterval) []lapInterval {
-	if len(intervals) == 0 {
-		return nil
-	}
-
-	sorted := make([]lapInterval, len(intervals))
-	copy(sorted, intervals)
-	// Stable, so two series that start on the same timestamp keep the order
-	// the export listed them in and the tie-break below is deterministic.
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].start.Before(sorted[j].start) })
-
-	var chains [][]lapInterval
-	for _, interval := range sorted {
-		joined := false
-		for i := range chains {
-			last := chains[i][len(chains[i])-1]
-			if !interval.start.Before(last.end) && interval.start.Sub(last.end) <= lapChainTolerance {
-				chains[i] = append(chains[i], interval)
-				joined = true
-				break
-			}
-		}
-		if !joined {
-			chains = append(chains, []lapInterval{interval})
-		}
-	}
-
-	best := chains[0]
-	for _, chain := range chains[1:] {
-		switch {
-		case len(chain) > len(best):
-			best = chain
-		case len(chain) == len(best) && chain[0].start.Before(best[0].start):
-			best = chain
-		}
-	}
-	return best
-}
-
-// stableWorkoutSourceKey builds an identity for an Apple Health workout that
-// is stable ACROSS full-export re-exports of the same underlying workout.
-// It deliberately does NOT include the export zip's sha256 (that changes on
-// every export even when the workout itself hasn't). It combines the
-// workout's source name, a normalized device fingerprint (see
-// stableDeviceKey), activity type, start/end timestamps and duration -
-// fields that together uniquely and durably identify a single workout
-// recorded by a single device.
