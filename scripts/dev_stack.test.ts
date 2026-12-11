@@ -234,6 +234,8 @@ describe("dev_stack.main", () => {
     const { deps, envs } = recorder([0, 0]);
     expect(main(["deps"], deps)).toBe(0);
     expect(envs[0]?.DATABASE_URL).toBeDefined();
+    // The db script resolves sqlx from PATH, so the parent environment must survive.
+    expect(envs[0]?.PATH).toBe(process.env.PATH as string);
   });
 });
 
@@ -254,6 +256,7 @@ describe("dev_stack.recreateTestDb", () => {
     }
     expect(runs[2].slice(1)).toEqual([path.join(ROOT, "scripts", "db.ts"), "apply"]);
     expect(envs[2]?.DATABASE_URL).toBe(TEST_DATABASE_URL);
+    expect(envs[2]?.PATH).toBe(process.env.PATH as string);
     expect(TEST_DATABASE_URL).toContain(`/${TEST_DB_NAME}?`);
   });
 

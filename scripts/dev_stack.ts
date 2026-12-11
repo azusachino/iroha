@@ -216,7 +216,10 @@ export function waitForDb(timeoutS = 60, deps: Deps = realDeps): number {
 }
 
 function migrate(deps: Deps): number {
-  return deps.run([process.execPath, DB_FILE, "apply"], { DATABASE_URL } as Record<string, string>);
+  return deps.run([process.execPath, DB_FILE, "apply"], {
+    ...process.env,
+    DATABASE_URL,
+  } as Record<string, string>);
 }
 
 /** Drop and recreate the disposable integration database, then migrate it. */
@@ -243,6 +246,7 @@ export function recreateTestDb(deps: Deps = realDeps): number {
     }
   }
   return deps.run([process.execPath, DB_FILE, "apply"], {
+    ...process.env,
     DATABASE_URL: TEST_DATABASE_URL,
   } as Record<string, string>);
 }
