@@ -7,6 +7,10 @@ contract between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- **The public archive states counted progress instead of a bare number.** `progress_total` was always `null` for every media entry: it shipped the progress record's own total, which no provider fills, while `tb_media_items.episode_count` held the real count for 558 of 572 anime seasons, 47 of 47 movies, 28 of 29 ONAs and 14 of 14 OVAs. The server's one counted-total expression (`media.progressTotalSQL`) now resolves the record's total first and falls back to the item's stored count for that same unit, so the public export and the cockpit list agree; a count is never borrowed across units, so a manga tracked in volumes still has no total. In the archive list an in-progress row with a known total reads "3/12 episodes" and draws a native, labelled `<progress>` bar, a row without one states what was consumed in words ("5 volumes read", "12 episodes watched"), and a finished row keeps its bare done/all count and no bar. `MediaAssetCard` and `MediaUpdateList` share the same `mediaProgressSummary` formatting, so the cockpit and the archive cannot drift.
+
 ## [0.7.0-rc4] - 2026-12-11
 
 ### Fixed

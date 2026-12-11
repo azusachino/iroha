@@ -386,6 +386,88 @@ export function formatProgressCount(
   return `${position}${suffix}`;
 }
 
+/** The verb a counted unit is consumed with, when the medium has one. */
+export function mediaProgressVerb(mediaType?: string | null): string | null {
+  const family = mediaTypeFamily(mediaType ?? "");
+  if (family === "Anime") return "watched";
+  if (family === "Manga & light novels" || family === "Books") return "read";
+  return null;
+}
+
+/**
+ * The unit a count is expressed in: the unit the progress record carries, else
+ * the count the item's own format keeps (an anime season stores episodes, a
+ * manga stores volumes). Null when neither names one, so nothing is invented.
+ */
+export function mediaProgressUnit(
+  mediaType?: string | null,
+  unit?: string | null,
+): string | null {
+  const recorded = unit?.trim();
+  if (recorded) return recorded;
+  const family = mediaTypeFamily(mediaType ?? "");
+  if (family === "Anime") return "episodes";
+  if (family === "Manga & light novels") return "volumes";
+  return null;
+}
+
+/** A counted progress ready to render: its text and, when it has one, its bar. */
+export interface MediaProgressSummary {
+  /** "3/12 episodes" in progress with a total, "5 volumes read" without one, "28/28" completed. */
+  label: string;
+  /** The determinate bar to draw; null draws none (completed, or no known total). */
+  bar: { value: number; max: number } | null;
+}
+
+export interface MediaProgressInput {
+  position?: number | null;
+  total?: number | null;
+  unit?: string | null;
+  status?: string | null;
+  mediaType?: string | null;
+  workTotal?: number | null;
+}
+
+/**
+ * The counted progress of one row, so every surface states it the same way: an
+ * in-progress count with a known total reads "3/12 episodes" and earns a bar, a
+ * count without a total says what was consumed in words ("5 volumes read") and
+ * earns none, and a finished row keeps its bare done/all count.
+ */
+export function mediaProgressSummary(
+  input: MediaProgressInput,
+): MediaProgressSummary | null {
+  const { position, status, mediaType } = input;
+  if (position == null || !Number.isFinite(position) || position <= 0)
+    return null;
+  const recordedUnit = input.unit?.trim() || null;
+  const unit = mediaProgressUnit(mediaType, recordedUnit);
+  const knownTotal = effectiveTotal(
+    status,
+    position,
+    input.total,
+    input.workTotal,
+  );
+  if (knownTotal == null) {
+    const label = formatProgressCount(position, null, unit);
+    const verb = mediaProgressVerb(mediaType);
+    return { label: verb ? `${label} ${verb}` : label, bar: null };
+  }
+  if (status === "completed") {
+    // A finished row keeps the bare done/all count it has always shown; only a
+    // count still in progress earns the unit and the bar.
+    return {
+      label: formatProgressCount(position, knownTotal, recordedUnit),
+      bar: null,
+    };
+  }
+  const suffix = unit ? ` ${unit}` : "";
+  return {
+    label: `${position}/${knownTotal}${suffix}`,
+    bar: { value: position, max: knownTotal },
+  };
+}
+
 export function progressPercent(
   status?: string | null,
   position?: number | null,

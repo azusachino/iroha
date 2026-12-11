@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { MediaRow } from "../../domain/media";
   import {
-    formatProgressCount,
+    mediaProgressSummary,
     mediaTypeColor,
     mediaTypeLabel,
     progressPercent,
@@ -28,6 +28,16 @@
       item.total,
       item.progress_percent,
     ),
+  );
+  // The same count text the public archive renders, so the two surfaces agree.
+  const progressLabel = $derived(
+    mediaProgressSummary({
+      position: item.position,
+      total: item.total,
+      unit: item.unit,
+      status: item.status,
+      mediaType: item.media_type,
+    })?.label ?? "—",
   );
 </script>
 
@@ -66,14 +76,7 @@
     ></i>
     {mediaTypeLabel(item.media_type)}
   </span>
-  <small class="asset-meta"
-    >{formatProgressCount(
-      item.position,
-      item.total,
-      item.unit,
-      item.status,
-    )}</small
-  >
+  <small class="asset-meta">{progressLabel}</small>
 
   <span class="asset-progress" aria-label={`${percent}% progress`}>
     <i style={`width: ${percent}%`}></i>

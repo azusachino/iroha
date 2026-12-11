@@ -69,9 +69,20 @@ export interface PublicMediaRow {
   coverUrl: string | null;
   format: string;
   status: string;
-  /** "12/24", "12" or null when the title has no unit. Never "0/0". */
-  progress: string | null;
+  /**
+   * The counted progress as text plus the bar it draws; null when the title has
+   * no counted unit. Never "0/0".
+   */
+  progress: PublicMediaProgress | null;
   /** Calendar date (YYYY-MM-DD) of the finish, else the start, else null. */
   date: string | null;
   dateLabel: "Finished" | "Started" | null;
+}
+
+/** A row's counted progress: what it says, and the bar it draws when it has one. */
+export interface PublicMediaProgress {
+  /** "3/12 episodes" in progress, "5 volumes read" without a total. */
+  label: string;
+  /** The determinate bar; null when the row draws none. */
+  bar: { value: number; max: number } | null;
 }

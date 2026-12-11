@@ -1,7 +1,10 @@
 <script lang="ts">
   import type { MediaChange } from "../../domain/media";
   import { formatDateOnly } from "../../format/format";
-  import { secondaryOriginalTitle } from "../../domain/media";
+  import {
+    mediaProgressSummary,
+    secondaryOriginalTitle,
+  } from "../../domain/media";
 
   let {
     updates,
@@ -27,9 +30,12 @@
             ? `Status · ${update.status.replaceAll("_", " ")}`
             : "Library updated";
     const position =
-      update.position != null
-        ? `${update.position}${update.total != null ? ` / ${update.total}` : ""}${update.unit ? ` ${update.unit}` : ""}`
-        : "";
+      mediaProgressSummary({
+        position: update.position,
+        total: update.total,
+        unit: update.unit,
+        status: update.status,
+      })?.label ?? "";
     return [kind, position, update.note].filter(Boolean).join(" · ");
   }
 

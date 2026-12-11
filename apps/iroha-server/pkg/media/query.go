@@ -7,6 +7,15 @@ import (
 	"github.com/google/uuid"
 )
 
+// progressTotalSQL is the one definition of a counted total: the progress
+// record's own total when a source recorded one, else the item's stored count
+// for that same unit. It never borrows a count across units -- a manga tracked
+// in volumes has no volume total, and its chapter_count is not one.
+const progressTotalSQL = `coalesce(progress.total, case
+				when progress.unit = 'episodes' then item.episode_count
+				when progress.unit = 'chapters' then item.chapter_count
+			end)`
+
 func (s *Service) List(filters ListFilters) (Page, error) {
 	limit := filters.Limit
 	if limit <= 0 || limit > 100 {
@@ -23,10 +32,7 @@ func (s *Service) List(filters ListFilters) (Page, error) {
 			item.publisher,
 			progress.status,
 			progress.position,
-			coalesce(progress.total, case
-				when progress.unit = 'episodes' then item.episode_count
-				when progress.unit = 'chapters' then item.chapter_count
-			end) AS total,
+			` + progressTotalSQL + ` AS total,
 			progress.unit,
 			progress.progress_percent,
 			progress.reading_time_seconds,
@@ -150,7 +156,7 @@ func (s *Service) ExportFamily(family string, scope ExportScope) ([]MediaExport,
 			item.media_type,
 			coalesce(item.cover_image_url, '') AS cover_image_url,
 			progress.status AS status,
-			progress.unit AS unit, progress.position AS position, progress.total AS total,
+			progress.unit AS unit, progress.position AS position, `+progressTotalSQL+` AS total,
 			CASE WHEN progress.started_on_precision = 'day' THEN progress.started_on_value END AS started_on,
 			CASE WHEN progress.completed_on_precision = 'day' THEN progress.completed_on_value END AS completed_on`).
 		Joins("JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
