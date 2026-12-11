@@ -185,6 +185,12 @@ func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *
 	if snap.Meta.Years, err = s.publicYearIndex(loc); err != nil {
 		return nil, err
 	}
+	if snap.Meta.Undated, err = s.publicUndatedCounts(); err != nil {
+		return nil, err
+	}
+	if err = publicexport.ValidateMeta(snap.Meta); err != nil {
+		return nil, err
+	}
 	encoded, err := encodePublicSnapshot(snap)
 	if err != nil {
 		return nil, err
@@ -201,6 +207,34 @@ func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *
 // answers with the same index, so the archive never has to fetch a year to find
 // out whether it exists. The current year is always present, because that is
 // what a bare request serves.
+// publicUndatedCounts lists how many public records each media family holds
+// with no usable date. It is the index of the archive's "date unavailable"
+// group: a family absent from the result holds none, so the archive never has
+// to fetch an undated part to find out whether it holds one.
+func (s *Server) publicUndatedCounts() (publicexport.MetaUndated, error) {
+	var undated publicexport.MetaUndated
+	if s.deps.MediaService == nil {
+		return undated, nil
+	}
+	counts, err := s.deps.MediaService.PublicUndatedCounts()
+	if err != nil {
+		return undated, fmt.Errorf("count undated media: %w", err)
+	}
+	for _, count := range counts {
+		switch count.Family {
+		case "books":
+			undated.Books = count.Count
+		case "anime":
+			undated.Anime = count.Count
+		case "games":
+			undated.Games = count.Count
+		case "manga":
+			undated.Manga = count.Count
+		}
+	}
+	return undated, nil
+}
+
 func (s *Server) publicYearIndex(loc *time.Location) ([]publicexport.MetaYear, error) {
 	index := map[int]*publicexport.MetaYear{}
 	row := func(year int) *publicexport.MetaYear {

@@ -34,20 +34,36 @@ const activity = (fields: Partial<Activity>): Activity => ({
 
 describe("familiesWithRecords", () => {
   it("reports a family that has a record in any year", () => {
-    const families = familiesWithRecords([
-      year(2026, { activities: 104, books: 3, games: 0 }),
-      year(2025, { anime: 2 }),
-    ]);
+    const families = familiesWithRecords({
+      years: [
+        year(2026, { activities: 104, books: 3, games: 0 }),
+        year(2025, { anime: 2 }),
+      ],
+    });
     expect(families.has("anime")).toBe(true);
     expect(families.has("books")).toBe(true);
     expect(families.has("manga")).toBe(false);
   });
 
+  it("counts an undated record as a record for its family", () => {
+    // The live archive's games are all undated: no year reports one, so only
+    // meta.undated can keep the Games tab.
+    const families = familiesWithRecords({
+      years: [year(2026, { activities: 104 })],
+      undated: { books: 0, anime: 40, games: 13, manga: 366 },
+    });
+    expect(families.has("games")).toBe(true);
+    expect(families.has("manga")).toBe(true);
+    expect(families.has("books")).toBe(false);
+  });
+
   it("reports no family when the index reports no record at all", () => {
     // The Games tab of the live archive: 0 in every year 2020-2026.
-    const families = familiesWithRecords([year(2026, { activities: 104 })]);
+    const families = familiesWithRecords({
+      years: [year(2026, { activities: 104 })],
+    });
     expect(families.has("games")).toBe(false);
-    expect(familiesWithRecords([]).size).toBe(0);
+    expect(familiesWithRecords({ years: [] }).size).toBe(0);
     expect(familiesWithRecords(undefined).size).toBe(0);
   });
 });

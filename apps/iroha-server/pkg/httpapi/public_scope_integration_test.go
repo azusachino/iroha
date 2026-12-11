@@ -258,3 +258,71 @@ func TestIntegrationPublicActivityPartsScopeByYear(t *testing.T) {
 		t.Fatalf("an empty year returned %d route features", got)
 	}
 }
+
+// TestIntegrationPublicMetaCountsUndatedRecords proves meta.undated counts only
+// public, undated records, per family, with the same status rules each media
+// part publishes by: a hidden in-progress record and a planned one are not
+// public, a dated one is not undated, and a family with none reads zero.
+func TestIntegrationPublicMetaCountsUndatedRecords(t *testing.T) {
+	db := openIntegrationDB(t)
+	resetIntegrationDB(t, db)
+	resetMediaTables(t, db)
+	t.Cleanup(func() { resetIntegrationDB(t, db) })
+	server := newIntegrationServer(t, db)
+
+	thisYear := serverYear(t, server)
+	dated := time.Date(thisYear, time.May, 1, 12, 0, 0, 0, time.UTC)
+	book := func(title, status string, completedOn *time.Time) {
+		seedBookProgress(t, db, seedItem(t, db, seedWork(t, db, "book"), "book", title), status, completedOn, nil)
+	}
+	entry := func(kind, mediaType, title, status string, hidden bool) {
+		item := seedItem(t, db, seedWork(t, db, kind), mediaType, title)
+		seedMediaProgress(t, db, item, status, "episode", nil, nil, hidden, time.Date(thisYear, time.June, 1, 0, 0, 0, 0, time.UTC))
+	}
+
+	// Books: one undated completion is public; a dated one belongs to a year and
+	// a planned one is not public at all.
+	book("Undated Book", "completed", nil)
+	book("Dated Book", "completed", &dated)
+	book("Planned Book", "planned", nil)
+	// Anime: an in-progress record is public, a hidden one is not.
+	entry("anime", "anime_season", "Undated Anime", "in_progress", false)
+	entry("anime", "anime_season", "Hidden Anime", "in_progress", true)
+	// Manga: light novels share the manga family, as they do in the year index.
+	entry("manga", "light_novel", "Undated Novel", "completed", false)
+	// Games: no record at all, so the family must read zero, not be missing.
+
+	rec := publicGet(t, server, "/public/v1/meta")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET meta = %d %s", rec.Code, rec.Body.String())
+	}
+	var meta struct {
+		Undated *struct {
+			Books int `json:"books"`
+			Anime int `json:"anime"`
+			Games int `json:"games"`
+			Manga int `json:"manga"`
+		} `json:"undated"`
+		Years []struct {
+			Year int `json:"year"`
+		} `json:"years"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
+		t.Fatalf("decode meta: %v", err)
+	}
+	if meta.Undated == nil {
+		t.Fatal("meta.undated must be published, even when every count is zero")
+	}
+	want := struct{ Books, Anime, Games, Manga int }{Books: 1, Anime: 1, Games: 0, Manga: 1}
+	got := struct{ Books, Anime, Games, Manga int }{
+		meta.Undated.Books, meta.Undated.Anime, meta.Undated.Games, meta.Undated.Manga,
+	}
+	if got != want {
+		t.Fatalf("meta.undated = %+v, want %+v", got, want)
+	}
+	for _, year := range meta.Years {
+		if year.Year < 1 {
+			t.Fatalf("meta.years holds a non-year row %d: undated records belong in meta.undated", year.Year)
+		}
+	}
+}

@@ -29,11 +29,8 @@
     type PublicSortKey,
   } from "$lib/public/showcase-helpers";
   import { createLazyPart } from "$lib/public/lazy-part.svelte";
-  import {
-    UNDATED_SCOPE,
-    isYearScope,
-    publicPartPath,
-  } from "$lib/public/scope";
+  import { publicPartPath } from "$lib/public/scope";
+  import { createUndatedPart } from "$lib/public/undated-part.svelte";
   import { toMediaRows } from "$lib/public/media";
   import { site } from "$lib/public/site";
   import { nextTabId } from "$lib/tab-keys";
@@ -109,6 +106,10 @@
 
   // Each part below is fetched once, when its tab is first shown.
   const books = createLazyPart<Book>(() => publicPartPath("books", scope));
+  // The books panel's undated group is a second, scope-independent part: the
+  // Year control offers calendar years only, so an undated book is reachable
+  // from the panel that holds reading, never as a year.
+  const booksUndated = createUndatedPart<Book>("books");
   let booksSectionEl = $state<HTMLElement>();
 
   // Media tabs: adding one entry here adds a whole tab, panel and fetch.
@@ -122,6 +123,7 @@
       part: createLazyPart<PublicMediaEntry>(() =>
         publicPartPath("anime", scope),
       ),
+      undated: createUndatedPart<PublicMediaEntry>("anime"),
     },
     {
       id: "games",
@@ -132,6 +134,7 @@
       part: createLazyPart<PublicMediaEntry>(() =>
         publicPartPath("games", scope),
       ),
+      undated: createUndatedPart<PublicMediaEntry>("games"),
     },
     {
       id: "manga",
@@ -143,6 +146,7 @@
       part: createLazyPart<PublicMediaEntry>(() =>
         publicPartPath("manga", scope),
       ),
+      undated: createUndatedPart<PublicMediaEntry>("manga"),
     },
   ] as const;
   const archiveSectionsAll = [
@@ -152,11 +156,11 @@
   ] as const;
   type ArchiveTab = (typeof archiveSectionsAll)[number]["id"];
   const mediaTabIds: string[] = mediaSections.map((section) => section.id);
-  // A media family with no record in any year the index reports has no tab:
-  // its panel could only ever be empty and its part never read. A family with
-  // records in some year keeps its tab and shows its own empty state in a year
-  // without any.
-  const mediaFamilies = $derived(familiesWithRecords(meta.years));
+  // A media family with no record anywhere the index reports has no tab: its
+  // panel could only ever be empty and its part never read. An undated record
+  // counts: a family whose whole archive is undated (every game, on the live
+  // site) still has records and still keeps its tab.
+  const mediaFamilies = $derived(familiesWithRecords(meta));
   const archiveSections = $derived(
     archiveSectionsAll.filter(
       (section) =>
@@ -272,6 +276,43 @@
   function toggleCity(city: string) {
     cityFilter = cityFilter === city ? null : city;
   }
+
+  // How many public records each family holds with no usable date. A family
+  // the index does not report holds none, so absence reads as zero rather than
+  // as an unknown that must be requested to find out.
+  function undatedCount(family: string): number {
+    const counts = meta.undated as Record<string, number> | undefined;
+    const count = counts?.[family];
+    return typeof count === "number" && count > 0 ? count : 0;
+  }
+
+  // The index's public record count for one media family in the selected year,
+  // known before that year's part is fetched.
+  function mediaYearCount(family: string): number {
+    const entry = meta.years?.find((year) => String(year.year) === scope);
+    const count = (entry as Record<string, unknown> | undefined)?.[family];
+    return typeof count === "number" ? count : 0;
+  }
+
+  // A year with no record in a family would leave its panel empty above a
+  // closed group, so the group starts open in exactly that case.
+  function undatedStartsOpen(family: string): boolean {
+    return undatedCount(family) > 0 && mediaYearCount(family) === 0;
+  }
+
+  function openUndated(event: Event, part: { ensure: () => void }) {
+    if ((event.currentTarget as HTMLDetailsElement).open) part.ensure();
+  }
+
+  $effect(() => {
+    const section = activeMedia;
+    if (!section || !undatedStartsOpen(section.id)) return;
+    section.undated.ensure();
+  });
+
+  $effect(() => {
+    if (undatedStartsOpen("books")) booksUndated.ensure();
+  });
 
   // --- Summary ---
   const selectedYearTotals = $derived(
@@ -416,10 +457,6 @@
   function ensureRoutesLoaded() {
     if (routesRequested) return;
     routesRequested = true;
-    if (!isYearScope(scope)) {
-      routesLoading = false;
-      return;
-    }
     if (!_routesPromise) {
       _routesPromise = fetch(publicPartPath("routes", scope)).then(
         (r) => r.json() as Promise<RouteFeatureCollection>,
@@ -481,23 +518,17 @@
     return () => observer.disconnect();
   });
 
-  // The selector offers every year the archive holds, plus the undated bucket
-  // the media parts keep for records with no usable date.
-  const scopeOptions = $derived.by(() => {
-    const options = years.map((year) => ({
-      value: year,
-      label: String(year),
-    }));
-    options.push({ value: UNDATED_SCOPE, label: "Date unavailable" });
-    return options;
-  });
+  // The selector offers the calendar years the archive holds. The undated
+  // bucket is not one: undated records have no year to be listed under, so each
+  // media panel reaches its own from a group inside that panel.
+  const scopeOptions = $derived(
+    years.map((year) => ({ value: year, label: String(year) })),
+  );
 
-  // The undated bucket is a media concern: no activity part has one, so the
-  // run, routes and summary parts are empty rather than fetched.
   function selectScope(next: string) {
     if (next === scope) return;
     scope = next;
-    selectedYear = isYearScope(next) ? next : "";
+    selectedYear = next;
     sportFilter = null;
     cityFilter = null;
     visibleCount = batchSize;
@@ -508,7 +539,7 @@
     routesRequested = false;
     _routesPromise = null;
     routes = { type: "FeatureCollection", features: [] };
-    routesLoading = isYearScope(next);
+    routesLoading = true;
     void loadData();
   }
 
@@ -520,13 +551,6 @@
     loadError = null;
     const scoped = scope;
     try {
-      if (!isYearScope(scoped)) {
-        summary = null;
-        activities = [];
-        loading = false;
-        loadError = null;
-        return;
-      }
       const get = async (part: string) => {
         const response = await fetch(publicPartPath(part, scoped));
         if (!response.ok)
@@ -907,8 +931,14 @@
           <PublicReading
             books={books.items}
             years={meta.years ?? []}
-            selected={isYearScope(scope) ? scope : UNDATED_SCOPE}
+            selected={scope}
             onSelect={selectScope}
+            undatedCount={undatedCount("books")}
+            undatedStartsOpen={undatedStartsOpen("books")}
+            undatedBooks={booksUndated.rows}
+            undatedLoading={booksUndated.loading}
+            undatedFailed={booksUndated.failed}
+            onRequestUndated={() => booksUndated.ensure()}
           />
         {/if}
       </div>
@@ -932,12 +962,46 @@
         {:else if activeMedia.part.unavailable}
           <p class="muted">{activeMedia.unavailable}</p>
         {:else if activeMedia.part.items.length === 0}
-          <p class="muted">{activeMedia.empty}</p>
+          <p class="muted">
+            {undatedCount(activeMedia.id) > 0
+              ? `No ${activeMedia.label.toLowerCase()} records in ${scope}.`
+              : activeMedia.empty}
+          </p>
         {:else}
           <PublicMediaList
             label={`${activeMedia.label} list`}
             rows={toMediaRows(activeMedia.part.items)}
           />
+        {/if}
+
+        <!-- Undated records are not a year, so they are not an option in the
+             Year control: each panel reaches its own from here. -->
+        {#if undatedCount(activeMedia.id) > 0}
+          <details
+            class="undated-group"
+            open={undatedStartsOpen(activeMedia.id)}
+            ontoggle={(event) => openUndated(event, activeMedia.undated)}
+          >
+            <summary>
+              Date unavailable ({undatedCount(activeMedia.id)})
+            </summary>
+            {#if activeMedia.undated.loading}
+              <p class="muted">
+                Loading {activeMedia.label.toLowerCase()} records with no date…
+              </p>
+            {:else if activeMedia.undated.failed}
+              <p class="muted">{activeMedia.unavailable}</p>
+            {:else if activeMedia.undated.rows.length === 0}
+              <p class="muted">
+                No {activeMedia.label.toLowerCase()} records with no date.
+              </p>
+            {:else}
+              <PublicMediaList
+                label={`${activeMedia.label} list, date unavailable`}
+                rows={toMediaRows(activeMedia.undated.rows)}
+              />
+            {/if}
+          </details>
         {/if}
       </div>
     {/if}
@@ -1226,6 +1290,21 @@
     margin: 0;
     font-size: var(--type-title);
     letter-spacing: -0.02em;
+  }
+  .undated-group {
+    border-top: 1px solid var(--border);
+    padding-top: 0.75rem;
+    margin-top: 0.75rem;
+  }
+  .undated-group > summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: var(--type-label);
+  }
+  .undated-group > summary:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
   }
   @media (max-width: 768px) {
     .stat-grid {

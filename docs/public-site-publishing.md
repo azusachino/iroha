@@ -44,7 +44,7 @@ Each part serves only the rows below. Every other row, in any media type, stays 
 | `anime` | `anime_season`, `movie`, `ona`, `ova`, `special`. | `completed`, and `in_progress` not hidden from the continue shelf. |
 | `games` | `game`. | `completed`, and `in_progress` not hidden from the continue shelf. |
 | `manga` | `manga`, `one_shot`, `light_novel`. | `completed`, and `in_progress` not hidden from the continue shelf. |
-| `meta` | Snapshot generation time, route flag, and activity count. | Not applicable. |
+| `meta` | Snapshot generation time, route flag, activity count, the year index and the undated counts. | Not applicable. |
 
 Planning, abandoned, and paused rows are not public. A paused row is an `in_progress` item hidden from the continue shelf.
 
@@ -68,6 +68,8 @@ Every part takes `?year=`, so a visitor downloads one year instead of the whole 
 | anything else | `400 invalid_year`. There is no "every year" request: the archive browses one year at a time, so no single request can pull the whole catalog. |
 
 `meta` carries `years`, newest first, each with the public record count of every part (`activities`, `books`, `anime`, `games`, `manga`). That index is how the archive offers a year without fetching it first, and it replaces what an "every year" request used to be for.
+
+`meta` also carries `undated`, a separate object counting the public records per family that hold no usable date (`books`, `anime`, `games`, `manga`). It is never a row in `years`: an undated record belongs to no calendar year, so it cannot name one or be offered as one. The archive's Year control therefore lists calendar years only; each media panel ends with its own "Date unavailable (n)" group, which fetches `?year=undated` for that part when it is first opened (or immediately, when the selected year holds none of that family). Every count is present, and a family with no undated record reads `0`.
 
 Each `(part, year)` representation has its own ETag, so a year change is never served another year's cached body, and a changed row only re-downloads the year it belongs to.
 

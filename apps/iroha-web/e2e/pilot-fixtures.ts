@@ -310,7 +310,19 @@ export async function installPilotFixtures(
   page: Page,
   pilot: Pilot,
   scenario: Scenario = "populated",
+  // How many public records each media family holds with no usable date. The
+  // default mirrors the live archive's shape (and its zero books): every count
+  // present, so a family tab and a panel group are a test's deliberate choice.
+  options: {
+    undated?: Partial<Record<"books" | "anime" | "games" | "manga", number>>;
+  } = {},
 ) {
+  const undated = {
+    books: options.undated?.books ?? 0,
+    anime: options.undated?.anime ?? 0,
+    games: options.undated?.games ?? 0,
+    manga: options.undated?.manga ?? 0,
+  };
   const requests: string[] = [];
   const unknown: string[] = [];
   const distanceMissing =
@@ -398,6 +410,9 @@ export async function installPilotFixtures(
         // Mirrors the server: one entry per year that holds a record, newest
         // first. The archive offers exactly these years.
         years: fixtureYears(records.length),
+        // Mirrors the server: undated counts are a separate object, never a row
+        // in years, and a family with none reads zero rather than being absent.
+        undated,
       },
     };
     const key = path.split("/").pop()!;

@@ -288,3 +288,95 @@ test("an original title carries its language and an unknown one carries none", a
   ).toBeNull();
   await expect(list.getByText("Frieren: Beyond Journey's End")).toBeVisible();
 });
+
+// The archive's Year control lists calendar years only: an undated record has
+// no year to be offered as, so each media panel reaches its own undated rows
+// from a group inside that panel.
+const undatedMeta = (undated: Record<string, number>) => ({
+  generated_at: "2026-01-01T00:00:00Z",
+  activity_count: 0,
+  years: [
+    { year: 2026, activities: 0, books: 0, anime: 0, games: 0, manga: 0 },
+  ],
+  undated,
+});
+
+test("a family that is entirely undated keeps its tab, with no undated year option", async ({
+  page,
+}) => {
+  await installPilotFixtures(page, "public");
+  const requested: string[] = [];
+  await page.route("**/public/v1/meta*", (route) =>
+    route.fulfill({
+      json: undatedMeta({ books: 0, anime: 0, games: 1, manga: 0 }),
+    }),
+  );
+  await page.route("**/public/v1/games*", (route) => {
+    const year = new URL(route.request().url()).searchParams.get("year");
+    requested.push(String(year));
+    // The live archive: every game is undated, so no year holds one.
+    return route.fulfill({ json: year === "undated" ? games : [] });
+  });
+  await page.goto(PUBLIC_BASE_URL);
+
+  await expect(page.getByLabel("Archive year").locator("option")).toHaveText([
+    "2026",
+  ]);
+
+  // Games exist only outside a year, and the tab must still be offered.
+  const gamesTab = page.getByRole("tab", { name: "Games" });
+  await expect(gamesTab).toBeVisible();
+  await gamesTab.click();
+
+  const group = page.locator("details.undated-group");
+  await expect(group.locator("summary")).toHaveText("Date unavailable (1)");
+  // The selected year holds no game, so the group starts open: the panel is
+  // never empty above a closed toggle.
+  await expect(group).toHaveAttribute("open", "");
+  await expect(
+    group
+      .getByRole("region", { name: "Games list, date unavailable" })
+      .getByText("Hades"),
+  ).toBeVisible();
+  expect(requested).toContain("undated");
+});
+
+test("an undated group lists its own rows when the year has records", async ({
+  page,
+}) => {
+  await installPilotFixtures(page, "public", "populated", {
+    undated: { anime: 1 },
+  });
+  const requested: string[] = [];
+  const undatedAnime = [
+    {
+      id: "mdi_undated",
+      title: "A Show With No Date",
+      format: "anime_season",
+      status: "completed",
+      progress_units: 12,
+      progress_total: 12,
+    },
+  ];
+  await page.route("**/public/v1/anime*", (route) => {
+    const year = new URL(route.request().url()).searchParams.get("year");
+    requested.push(String(year));
+    return route.fulfill({ json: year === "undated" ? undatedAnime : anime });
+  });
+  await page.goto(PUBLIC_BASE_URL);
+  await page.getByRole("tab", { name: "Anime" }).click();
+
+  const group = page.locator("details.undated-group");
+  await expect(group.locator("summary")).toHaveText("Date unavailable (1)");
+  // The year holds anime, so the group stays closed until it is opened.
+  await expect(group).not.toHaveAttribute("open", "");
+  expect(requested).not.toContain("undated");
+
+  await group.locator("summary").click();
+  await expect(
+    group
+      .getByRole("region", { name: "Anime list, date unavailable" })
+      .getByText("A Show With No Date"),
+  ).toBeVisible();
+  expect(requested).toContain("undated");
+});

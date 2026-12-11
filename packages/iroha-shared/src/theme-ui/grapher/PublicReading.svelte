@@ -8,16 +8,30 @@
 
   // The archive owns the calendar scope: the reading panel renders the year it
   // was given and asks for another one instead of filtering a multi-year list.
+  // Undated books are not a year either, so they arrive as their own group: the
+  // archive counts them from the index and fetches them when the group opens.
   let {
     books,
     years = [],
     selected,
     onSelect,
+    undatedCount = 0,
+    undatedStartsOpen = false,
+    undatedBooks = [],
+    undatedLoading = false,
+    undatedFailed = false,
+    onRequestUndated,
   }: {
     books: PublicBook[];
     years?: { year: number; books: number }[];
     selected?: string;
     onSelect?: (scope: string) => void;
+    undatedCount?: number;
+    undatedStartsOpen?: boolean;
+    undatedBooks?: PublicBook[];
+    undatedLoading?: boolean;
+    undatedFailed?: boolean;
+    onRequestUndated?: () => void;
   } = $props();
 
   // Completion dates are calendar dates supplied by the public projection.
@@ -34,7 +48,6 @@
   }
 
   let selection = $state("");
-  const undatedScope = "undated";
   let trendRange = $state("recent");
   let trendScroller: HTMLDivElement | undefined = $state();
   // The trend needs every year's completion count. When the archive supplies
@@ -54,10 +67,9 @@
     for (const [year, count] of seen) counts.set(year, count);
     return [...counts].sort(([a], [b]) => b.localeCompare(a));
   });
-  const undated = $derived(books.filter((book) => !completionDate(book)));
-  const selectedYear = $derived(
-    selected || selection || yearly[0]?.[0] || "undated",
-  );
+  // The books the archive handed this panel for the selected year; undated
+  // ones arrive separately, so they are never guessed into a year here.
+  const selectedYear = $derived(selected || selection || yearly[0]?.[0] || "");
   // Picking a year here asks the archive for that year; the panel never filters
   // a list it does not own when a scope was supplied.
   $effect(() => {
@@ -67,12 +79,7 @@
   });
   const visible = $derived(
     books
-      .filter((book) => {
-        const date = completionDate(book);
-        return selectedYear === "undated"
-          ? !date
-          : date?.startsWith(`${selectedYear}-`);
-      })
+      .filter((book) => completionDate(book)?.startsWith(`${selectedYear}-`))
       .toSorted(
         (a, b) =>
           (completionDate(b) ?? "").localeCompare(completionDate(a) ?? "") ||
@@ -118,7 +125,7 @@
   // the window it chose.
   $effect(() => {
     const scoped = selected;
-    if (!scoped || scoped === undatedScope || scoped === "undated") return;
+    if (!scoped) return;
     if (!yearly.length) return;
     const year = Number(scoped);
     if (!Number.isFinite(year)) return;
@@ -126,12 +133,14 @@
       trendRange = String(Math.floor(year / 10) * 10);
     }
   });
+  // A group that opens on arrival must fetch too: the reader's first look at
+  // the panel is already the open state.
+  $effect(() => {
+    if (undatedStartsOpen) onRequestUndated?.();
+  });
   function chooseYear(year: string) {
     selection = year;
-    if (
-      year !== "undated" &&
-      (Number(year) < trendStart || Number(year) > trendEnd)
-    ) {
+    if (Number(year) < trendStart || Number(year) > trendEnd) {
       trendRange = String(Math.floor(Number(year) / 10) * 10);
     }
   }
@@ -143,7 +152,7 @@
         : Math.max(0, Number(range));
     const end = range === "recent" ? latestYear : Number(range) + 9;
     if (
-      selectedYear === "undated" ||
+      !selectedYear ||
       Number(selectedYear) < start ||
       Number(selectedYear) > end
     ) {
@@ -175,6 +184,39 @@
   const maxMonth = $derived(Math.max(1, ...monthly.map(({ count }) => count)));
 </script>
 
+{#snippet bookRow(book: PublicBook)}
+  {@const cover = publicCoverImage(book.cover_url)}
+  <li class="book-row">
+    <span class="book-cover">
+      {#if cover}
+        <img
+          src={cover.src}
+          width={cover.width}
+          height={cover.height}
+          loading={cover.loading}
+          decoding={cover.decoding}
+          alt={cover.alt}
+          referrerpolicy="no-referrer"
+        />
+      {:else}
+        <span class="book-cover-empty"></span>
+      {/if}
+    </span>
+    <div>
+      <span class="book-title">{originalTitle(book) ?? book.title}</span
+      >{#if originalTitle(book)}<span class="book-resolved"
+          >{book.title}</span
+        >{/if}{#if book.authors.length}<span class="book-authors"
+          >{book.authors.join(", ")}</span
+        >{/if}
+    </div>
+    {#if completionDate(book)}<time
+        class="book-date"
+        datetime={completionDate(book) ?? undefined}
+        >{completionDate(book)}</time
+      >{/if}
+  </li>
+{/snippet}
 <PanelFrame label="Reading list">
   <header class="reading-header">
     <div>
@@ -186,11 +228,7 @@
     </div>
     <div class="total">
       <strong>{books.length}</strong><span
-        >books finished<br />{onSelect
-          ? selectedYear === undatedScope
-            ? "date unavailable"
-            : selectedYear
-          : "all time"}</span
+        >books finished<br />{onSelect ? selectedYear : "all time"}</span
       >
     </div>
   </header>
@@ -212,9 +250,6 @@
             >{year} · {count} {count === 1 ? "book" : "books"}</option
           >
         {/each}
-        {#if undated.length || onSelect}<option value="undated"
-            >Date unavailable{undated.length ? ` · ${undated.length}` : ""}</option
-          >{/if}
       </select>
     </label>
   </div>
@@ -272,9 +307,7 @@
           }}
           primaryType="line"
           showDataTable={false}
-          activeIndex={selectedYear === "undated"
-            ? undefined
-            : trend.findIndex(({ year }) => year === selectedYear)}
+          activeIndex={trend.findIndex(({ year }) => year === selectedYear)}
           height={230}
         />
       </div>
@@ -300,81 +333,68 @@
   <div class="reading-content">
     <div class="section-title">
       <div>
-        <p class="eyebrow">
-          {selectedYear === "undated" ? "DATE UNAVAILABLE" : selectedYear}
-        </p>
-        <h4>
-          {selectedYear === "undated" ? "Undated books" : "The year in books"}
-        </h4>
+        <p class="eyebrow">{selectedYear}</p>
+        <h4>The year in books</h4>
       </div>
       <p>
         <strong>{visible.length}</strong>
         {visible.length === 1 ? "book" : "books"} finished
       </p>
     </div>
-    {#if selectedYear !== "undated"}
-      <div
-        class="month-chart"
-        role="img"
-        aria-label={`Books finished each month in ${selectedYear}: ${monthly.map(({ month, count }) => `${month} ${count}`).join(", ")}`}
-      >
-        {#each monthly as { month, label, count } (month)}
-          <div class="month-column" aria-hidden="true">
-            <span class="month-count">{count || "·"}</span>
-            <span class="month-track"
-              ><span
-                class="month-bar"
-                style={`--fill:${(count / maxMonth) * 100}%`}
-              ></span></span
-            >
-            <span class="month-label">{label}</span>
-          </div>
-        {/each}
-      </div>
-    {/if}
+    <div
+      class="month-chart"
+      role="img"
+      aria-label={`Books finished each month in ${selectedYear}: ${monthly.map(({ month, count }) => `${month} ${count}`).join(", ")}`}
+    >
+      {#each monthly as { month, label, count } (month)}
+        <div class="month-column" aria-hidden="true">
+          <span class="month-count">{count || "·"}</span>
+          <span class="month-track"
+            ><span
+              class="month-bar"
+              style={`--fill:${(count / maxMonth) * 100}%`}
+            ></span></span
+          >
+          <span class="month-label">{label}</span>
+        </div>
+      {/each}
+    </div>
     <div class="list-heading">
       <h4>Finished books</h4>
-      <span
-        >{selectedYear === "undated"
-          ? "Date unavailable"
-          : selectedYear}</span
-      >
+      <span>{selectedYear}</span>
     </div>
     <ul class="book-list">
       {#each visible as book (book.id)}
-        {@const cover = publicCoverImage(book.cover_url)}
-        <li class="book-row">
-          <span class="book-cover">
-            {#if cover}
-              <img
-                src={cover.src}
-                width={cover.width}
-                height={cover.height}
-                loading={cover.loading}
-                decoding={cover.decoding}
-                alt={cover.alt}
-                referrerpolicy="no-referrer"
-              />
-            {:else}
-              <span class="book-cover-empty"></span>
-            {/if}
-          </span>
-          <div>
-            <span class="book-title">{originalTitle(book) ?? book.title}</span
-            >{#if originalTitle(book)}<span class="book-resolved"
-                >{book.title}</span
-              >{/if}{#if book.authors.length}<span class="book-authors"
-                >{book.authors.join(", ")}</span
-              >{/if}
-          </div>
-          {#if completionDate(book)}<time
-              class="book-date"
-              datetime={completionDate(book) ?? undefined}
-              >{completionDate(book)}</time
-            >{:else}<span class="book-date">Date unavailable</span>{/if}
-        </li>
+        {@render bookRow(book)}
       {/each}
     </ul>
+
+    {#if undatedCount > 0}
+      <details
+        class="undated-group"
+        open={undatedStartsOpen}
+        ontoggle={(event) => {
+          if (event.currentTarget.open) onRequestUndated?.();
+        }}
+      >
+        <summary>Date unavailable ({undatedCount})</summary>
+        {#if undatedLoading}
+          <p class="undated-note">Loading books with no date…</p>
+        {:else if undatedFailed}
+          <p class="undated-note">
+            The reading list with no date is temporarily unavailable.
+          </p>
+        {:else if undatedBooks.length === 0}
+          <p class="undated-note">No books with no date.</p>
+        {:else}
+          <ul class="book-list">
+            {#each undatedBooks as book (book.id)}
+              {@render bookRow(book)}
+            {/each}
+          </ul>
+        {/if}
+      </details>
+    {/if}
   </div>
 </PanelFrame>
 
@@ -569,6 +589,26 @@
   }
   .list-heading {
     margin: 1rem 0 0.35rem;
+  }
+  .undated-group {
+    margin-top: 1.1rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+  .undated-group > summary {
+    width: fit-content;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+  }
+  .undated-group > summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .undated-note {
+    margin: 0.6rem 0 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
   }
   .book-list {
     list-style: none;

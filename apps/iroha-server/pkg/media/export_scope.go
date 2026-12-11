@@ -67,6 +67,14 @@ type MediaYearCount struct {
 	Count  int    `gorm:"column:count"`
 }
 
+// MediaUndatedCount is the number of public records one family holds with no
+// usable date. It feeds the archive's "date unavailable" group, so a visitor
+// can open that group without the page having fetched the undated part first.
+type MediaUndatedCount struct {
+	Family string `gorm:"column:family"`
+	Count  int    `gorm:"column:count"`
+}
+
 // PublicYearCounts counts public records per family and calendar year, using
 // the same date and status rules as the exports themselves. Undated records are
 // not counted here: they belong to the undated bucket, not to a year.
@@ -86,6 +94,32 @@ func (s *Service) PublicYearCounts() ([]MediaYearCount, error) {
 				or (progress.status = 'in_progress' and not coalesce(progress.hidden_from_continue, false)))))
 	group by 1, 2
 	order by 1 desc`).Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// PublicUndatedCounts counts public records per family with no usable date:
+// the same family and status rules as PublicYearCounts, with the dated
+// expression null instead of not null. A family with no undated record is
+// absent from the result rather than a zero row; the caller reads absence as
+// zero.
+func (s *Service) PublicUndatedCounts() ([]MediaUndatedCount, error) {
+	var rows []MediaUndatedCount
+	err := s.db.Raw(`select case when item.media_type = 'book' then 'books'
+		when item.media_type = 'game' then 'games'
+		when item.media_type in ('manga', 'one_shot', 'light_novel') then 'manga'
+		else 'anime' end as family,
+		count(*)::int as count
+	from tb_media_items AS item
+	join tb_media_progress AS progress ON progress.media_item_id = item.id
+	where ` + datedMediaExpr + ` is null
+		and ((item.media_type = 'book' and progress.status = 'completed')
+			or (item.media_type <> 'book' and (progress.status = 'completed'
+				or (progress.status = 'in_progress' and not coalesce(progress.hidden_from_continue, false)))))
+	group by 1
+	order by 1`).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
