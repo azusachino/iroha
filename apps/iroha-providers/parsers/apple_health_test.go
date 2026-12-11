@@ -1221,6 +1221,71 @@ func TestParseAppleHealthExportAttachesLapDistanceAndPace(t *testing.T) {
 	}
 }
 
+// TestParseAppleHealthExportLapDistanceIgnoresOtherSources reproduces the
+// v0.7.0-rc6 symptom: an indoor 2 km run whose laps report about twice their
+// real distance (2.06 km, 2.03 km instead of 1 km each). The Watch wrote the
+// workout and its kilometer splits; an iPhone carried during the same run
+// wrote its own DistanceWalkingRunning records for the same minutes. Pass 2
+// (decodeAppleSamplings) attaches every distance record inside the workout
+// window regardless of sourceName, and applyActivityLapDistance sums them
+// all, so the same kilometers are counted once per source and each 1 km lap
+// reads about 2 km. Each lap's distance must come from the workout's own
+// source only: expected about 1000 m per lap, with pace matching the lap's
+// duration over that kilometer.
+func TestParseAppleHealthExportLapDistanceIgnoresOtherSources(t *testing.T) {
+	exportXML := `<?xml version="1.0" encoding="UTF-8"?>
+<HealthData locale="en_US">
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="Watch" unit="km" startDate="2024-01-01 08:00:02 -0700" endDate="2024-01-01 08:00:02 -0700" value="0.5"/>
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="iPhone" unit="km" startDate="2024-01-01 08:01:00 -0700" endDate="2024-01-01 08:01:00 -0700" value="0.5"/>
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="Watch" unit="km" startDate="2024-01-01 08:05:00 -0700" endDate="2024-01-01 08:05:00 -0700" value="0.5"/>
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="iPhone" unit="km" startDate="2024-01-01 08:06:00 -0700" endDate="2024-01-01 08:06:00 -0700" value="0.5"/>
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="Watch" unit="km" startDate="2024-01-01 08:10:00 -0700" endDate="2024-01-01 08:10:00 -0700" value="0.5"/>
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="iPhone" unit="km" startDate="2024-01-01 08:11:00 -0700" endDate="2024-01-01 08:11:00 -0700" value="0.5"/>
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="Watch" unit="km" startDate="2024-01-01 08:15:00 -0700" endDate="2024-01-01 08:15:00 -0700" value="0.5"/>
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="iPhone" unit="km" startDate="2024-01-01 08:14:00 -0700" endDate="2024-01-01 08:14:00 -0700" value="0.5"/>
+  <Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="15.75" durationUnit="min" totalDistance="2" totalDistanceUnit="km" sourceName="Watch" startDate="2024-01-01 08:00:00 -0700" endDate="2024-01-01 08:15:45 -0700">
+    <WorkoutEvent type="HKWorkoutEventTypeSegment" date="2024-01-01 08:00:00 -0700" duration="8.2666666666666667" durationUnit="min"/>
+    <WorkoutEvent type="HKWorkoutEventTypeSegment" date="2024-01-01 08:08:16 -0700" duration="7.4833333333333333" durationUnit="min"/>
+  </Workout>
+</HealthData>
+`
+	zipPath := buildAppleHealthZip(t, exportXML, nil)
+
+	activities, err := ParseAppleHealthExport(zipPath, "rawhash123")
+	if err != nil {
+		t.Fatalf("ParseAppleHealthExport returned error: %v", err)
+	}
+	if len(activities) != 1 {
+		t.Fatalf("expected 1 activity, got %d", len(activities))
+	}
+	laps := activities[0].Laps
+	if len(laps) != 2 {
+		t.Fatalf("expected the two kilometer splits as laps, got %d: %+v", len(laps), laps)
+	}
+
+	// The run is 2 km with two 1 km splits. Watch and iPhone each logged the
+	// same kilometers, so each lap's real distance is about 1000 m - not the
+	// sum of both sources' records.
+	wantDistanceM := []float64{1000, 1000}
+	wantPace := []float64{496, 449}
+	for i, lap := range laps {
+		if lap.DistanceM == nil {
+			t.Errorf("lap %d DistanceM = nil, want about %v m", i+1, wantDistanceM[i])
+			continue
+		}
+		if diff := *lap.DistanceM - wantDistanceM[i]; diff > 1 || diff < -1 {
+			t.Errorf("lap %d DistanceM = %.0f, want about %.0f m (the Watch and the iPhone both logged the same kilometer; a lap must not sum every source's distance records)", i+1, *lap.DistanceM, wantDistanceM[i])
+		}
+		if lap.AvgPaceSPerKM == nil {
+			t.Errorf("lap %d AvgPaceSPerKM = nil, want about %v s/km", i+1, wantPace[i])
+			continue
+		}
+		if diff := *lap.AvgPaceSPerKM - wantPace[i]; diff > 5 || diff < -5 {
+			t.Errorf("lap %d AvgPaceSPerKM = %.0f, want about %.0f s/km", i+1, *lap.AvgPaceSPerKM, wantPace[i])
+		}
+	}
+}
+
 // A workout with lap events but no distance samplings keeps both lap distance
 // and lap pace unset rather than reporting a computed zero.
 func TestParseAppleHealthExportLeavesLapDistanceUnsetWithoutSamples(t *testing.T) {
