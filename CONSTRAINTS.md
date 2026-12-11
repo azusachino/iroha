@@ -92,3 +92,5 @@ Record an exception here only with a named owner, reason, and expiry. The floor 
 | E41 | test-deleted | scripts/iroha_cli_test.py | replaced by scripts/iroha_cli.test.ts, issue #278 cutover | haru | 2027-01-31 |
 | E42 | test-deleted | scripts/paypay_import_test.py | replaced by scripts/paypay_import.test.ts, issue #278 cutover | haru | 2027-01-31 |
 | E43 | test-deleted | scripts/local_checks_test.py | replaced by scripts/local_checks.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E44 | test-deleted | scripts/mobile_route_check_test.py | replaced by scripts/mobile_route_check.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E45 | test-made-easier | scripts/mobile_route_check.ts | The audited DOM selector names the accessible skip link (an anchor carrying the skip-link class), not a skipped test; the guard matches that class name | haru | 2027-01-31 |
