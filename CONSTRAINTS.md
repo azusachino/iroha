@@ -89,3 +89,6 @@ Record an exception here only with a named owner, reason, and expiry. The floor 
 | E38 | test-deleted | scripts/iroha_auth_test.py | replaced by scripts/iroha_auth.test.ts, issue #278 cutover | haru | 2027-01-31 |
 | E39 | test-deleted | scripts/k3s_cache_smoke_test.py | replaced by scripts/k3s_cache_smoke.test.ts, issue #278 cutover | haru | 2027-01-31 |
 | E40 | test-deleted | scripts/build_media_bridge_test.py | replaced by scripts/build_media_bridge.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E41 | test-deleted | scripts/iroha_cli_test.py | replaced by scripts/iroha_cli.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E42 | test-deleted | scripts/paypay_import_test.py | replaced by scripts/paypay_import.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E43 | test-deleted | scripts/local_checks_test.py | replaced by scripts/local_checks.test.ts, issue #278 cutover | haru | 2027-01-31 |

@@ -164,7 +164,7 @@ fmt-docs-check: ## Check all Markdown with rumdl and docs/config YAML and JSON w
 ## --- Aggregate gates ---
 .PHONY: local-check
 local-check: ## Reuse unchanged local module checks (ARGS='--force' for a fresh run)
-	$(TOOL_ENV) uv run python scripts/local_checks.py $(ARGS)
+	$(TOOL_ENV) bun scripts/local_checks.ts $(ARGS)
 
 check: quality-floor-check fmt-check vet lint test contract-check scripts-test tools-test theme-boundary-check responsive-check motion-tokens-check web-fmt-check web-check web-test ## Pre-commit gate: quality floor + fmt-check + vet + lint + test + contract route check + script/tool tests + theme/responsive/motion boundaries + web checks
 validate: check build web-bundle-report ## Pre-PR gate: check + full server, and web builds
