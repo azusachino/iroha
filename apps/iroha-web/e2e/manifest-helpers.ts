@@ -3,6 +3,7 @@
 // actually emits -- the chunk whose name or source path is the map module, the
 // node the generated app entry assigns to a route -- instead of remembering keys.
 import { existsSync, readFileSync } from "node:fs";
+import type { Page, Route } from "@playwright/test";
 
 type ManifestEntry = {
   file?: string;
@@ -66,6 +67,59 @@ export function isDetailLibrary(url: string): boolean {
     /\/src\/lib\/components\/ActivityDetailView\.svelte$/.test(path) ||
     detailLibraryFiles.some((file) => path.endsWith(`/${file}`))
   );
+}
+
+// Svelte writes scoped-CSS tokens (`svelte-1gf9179`) into every template it
+// styles. They are derived from the component source, so they name the same
+// module in a dev server, in this checkout's build, and in a deployed bundle
+// whose own build gave that chunk a different hash.
+const detailMarkers = (() => {
+  const markers = new Set<string>();
+  for (const file of detailLibraryFiles) {
+    const path = new URL(`.svelte-kit/output/client/${file}`, appRoot);
+    if (!existsSync(path)) continue;
+    const source = readFileSync(path, "utf8");
+    for (const marker of source.match(/svelte-[0-9a-z]+/g) ?? []) {
+      markers.add(marker);
+    }
+  }
+  return [...markers];
+})();
+
+export type DetailModuleAction = "pass" | "refuse";
+
+// Compiled JS chunks a page fetches; the detail module is always one of them.
+const compiledChunk = /\/_app\/immutable\/(?:chunks|nodes|entry)\/[^/]+\.js$/;
+
+// Route the deferred detail module itself, whether the page under test is a dev
+// server (which serves it at its source path), this checkout's build (whose
+// manifest names its file), or a deployed bundle whose chunk hashes belong to
+// that build: there the served body's scoped-CSS tokens identify the module.
+// `decide` answers every time the module request is seen, so a spec can hold it
+// open and then let it through, or refuse it and later allow it.
+export async function installDetailModuleRoute(
+  page: Page,
+  decide: () => DetailModuleAction | Promise<DetailModuleAction>,
+): Promise<void> {
+  const refuse = (route: Route) =>
+    route.fulfill({ status: 503, contentType: "text/javascript", body: "" });
+  await page.route("**/*", async (route) => {
+    const url = route.request().url();
+    if (isDetailLibrary(url)) {
+      return (await decide()) === "pass" ? route.fallback() : refuse(route);
+    }
+    if (
+      detailMarkers.length === 0 ||
+      !compiledChunk.test(new URL(url).pathname)
+    )
+      return route.fallback();
+    const response = await route.fetch();
+    const body = await response.text();
+    const isDetail = detailMarkers.some((marker) => body.includes(marker));
+    return isDetail && (await decide()) === "refuse"
+      ? refuse(route)
+      : route.fulfill({ response, body });
+  });
 }
 
 // The generated app entry holds SvelteKit's route table: route id -> node

@@ -3,6 +3,7 @@ import { PUBLIC_BASE_URL } from "../playwright.config";
 import {
   deferredFiles,
   detailLibraryFiles,
+  installDetailModuleRoute,
   isDetailLibrary,
   isMapLibrary,
   mapLibraryFiles,
@@ -258,10 +259,9 @@ for (const leavePending of [false, true]) {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route("**/*", async (route) => {
-      if (!isDetailLibrary(route.request().url())) return route.fallback();
+    await installDetailModuleRoute(page, async () => {
       await gate;
-      await route.continue();
+      return "pass";
     });
     try {
       await page.goto(`${PUBLIC_BASE_URL}/?activity=map-record`);
@@ -315,15 +315,7 @@ test("public detail module failure retains the record and recovers by keyboard r
   const exceptions: string[] = [];
   page.on("pageerror", (error) => exceptions.push(error.message));
   let fail = true;
-  await page.route("**/*", (route) =>
-    !isDetailLibrary(route.request().url()) || !fail
-      ? route.fallback()
-      : route.fulfill({
-          status: 503,
-          contentType: "text/javascript",
-          body: "",
-        }),
-  );
+  await installDetailModuleRoute(page, () => (fail ? "refuse" : "pass"));
   await page.goto(`${PUBLIC_BASE_URL}/?activity=map-record`);
   await expect(page.getByRole("alert")).toContainText(
     "Activity detail view unavailable. Record summary remains.",
