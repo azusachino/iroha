@@ -3355,18 +3355,42 @@ components:
             [
               move_kcal,
               move_goal_kcal,
+              move_goal_source,
               exercise_min,
               exercise_goal_min,
+              exercise_goal_source,
               stand_hours,
               stand_goal_hours,
+              stand_goal_source,
             ]
+          description: >-
+            One day's activity rings. A goal field is the day's effective goal:
+            the goal recorded that day, or the most recent goal recorded before
+            it. Its `*_goal_source` says which: `recorded`, `carried` (with the
+            recording day in `*_goal_as_of`), `baseline` (no goal was ever
+            recorded before the day, so `*_baseline_*` holds the ring's trailing
+            28-day median instead), or `none` (neither a goal nor any recent
+            history). A baseline is a habit reference and never counts as a
+            closed ring.
           properties:
             move_kcal: { type: number }
             move_goal_kcal: { type: number }
+            move_goal_source:
+              { type: string, enum: [recorded, carried, baseline, none] }
+            move_goal_as_of: { type: string, format: date }
+            move_baseline_kcal: { type: number }
             exercise_min: { type: number }
             exercise_goal_min: { type: number }
+            exercise_goal_source:
+              { type: string, enum: [recorded, carried, baseline, none] }
+            exercise_goal_as_of: { type: string, format: date }
+            exercise_baseline_min: { type: number }
             stand_hours: { type: number }
             stand_goal_hours: { type: number }
+            stand_goal_source:
+              { type: string, enum: [recorded, carried, baseline, none] }
+            stand_goal_as_of: { type: string, format: date }
+            stand_baseline_hours: { type: number }
         steps: { type: number }
         distance_km: { type: number }
         flights: { type: number }

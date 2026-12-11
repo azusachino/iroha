@@ -1,5 +1,5 @@
 import type { Snippet } from "svelte";
-import type { DailyRow } from "../domain/daily";
+import type { DailyRow, RingGoalSource } from "../domain/daily";
 import type { DesignLanguage } from "../theme/themes";
 
 export interface ActivityRing {
@@ -8,6 +8,12 @@ export interface ActivityRing {
   goal: number;
   unit: string;
   color: string;
+  // Provenance of `goal`. Callers that only hold a plain goal may omit it.
+  source?: RingGoalSource;
+  // The day a carried goal was recorded, so the ring can say when.
+  goalAsOf?: string | null;
+  // The trailing 28-day median a goal-less day is drawn against.
+  baseline?: number | null;
 }
 
 export interface DailyPeriod {
@@ -38,7 +44,6 @@ export type DailyThemeProps = {
   onDrillPeriod: (period: string) => void;
   ringData: ActivityRing[];
   latestRingDay: DailyRow | null;
-  ringGoalSourceDate?: string | null;
   theme: DesignLanguage;
   children?: Snippet;
 };

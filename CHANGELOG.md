@@ -7,6 +7,10 @@ contract between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Every day's rings are drawn against the goal in force that day, and a goal-less day against its own four-week median.** Ring goals exist only in the full `apple_health_export` observations, whose last import covers 2026-11-07; every later day — every day the `health_auto_export` snapshot writes — carried goal 0, so Today and Patterns drew grey tracks and said "goal unavailable". Apple ring goals are a persistent setting until the owner changes them, so `daily.List` now resolves each ring's effective goal in the same query as the page (a lateral over the recorded goal days): the goal recorded that day (`recorded`), the most recent goal recorded before it (`carried`, with the recording day in `*_goal_as_of` so the label reads "set Nov 7"), or, when no goal was ever recorded, the ring's trailing 28-day median (`baseline`, in `*_baseline_*`) as a value-only arc — dashed and dimmer, so the distinction never rests on colour alone. Stored rows are untouched: carrying is a projection, never written back. A baseline is a habit reference, not a goal, so `daily.Aggregates` counts a closed ring against the same effective goal and never closes a baseline day, which keeps Patterns' closed-ring share and Today's arcs from disagreeing. A day with neither a goal nor any history says "no goal recorded · no recent history" instead of the old error-toned "goal unavailable". `TestListCarriesTheLastRecordedRingGoalForward`, `TestListFallsBackToTheTrailingMedianWhenNoGoalWasEverRecorded`, `RingGauge.test.ts` and the Today/Patterns browser specs measure it.
+
 ## [0.7.0-rc4] - 2026-12-11
 
 ### Fixed

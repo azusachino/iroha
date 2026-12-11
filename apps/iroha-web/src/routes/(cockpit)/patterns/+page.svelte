@@ -18,7 +18,6 @@
     onDrillPeriod: t.drillIntoPeriod,
     ringData: t.ringData,
     latestRingDay: t.latestRingDay,
-    ringGoalSourceDate: t.ringGoalSourceDate,
   });
   let seriesTarget = $state<HTMLElement>();
   let latestTarget = $state<HTMLElement>();

@@ -11,6 +11,7 @@ import {
   type BriefingResponse,
 } from "$lib/api";
 import type { Ring } from "@iroha/shared/theme-ui/components/RingGauge.svelte";
+import { activityRings } from "@iroha/shared/theme-ui/components/RingGauge";
 import { todayInTimezone } from "@iroha/shared/format/date";
 import { IROHA_TIMEZONE } from "$lib/config";
 import { formatDateOnly } from "$lib/format";
@@ -105,34 +106,9 @@ export function createTodayState() {
   const mediaEvents = $derived(media.sessions.items);
   const mediaUpdates = $derived(media.dated_updates.items);
   const dailyRing = $derived(dRow?.ring);
-  const hasRing = $derived(!!dailyRing && dailyRing.move_goal_kcal > 0);
-  const ringData = $derived<Ring[]>(
-    hasRing && dailyRing
-      ? [
-          {
-            label: "Move",
-            value: dailyRing.move_kcal,
-            goal: dailyRing.move_goal_kcal,
-            unit: "kcal",
-            color: "var(--ring-move)",
-          },
-          {
-            label: "Exercise",
-            value: dailyRing.exercise_min,
-            goal: dailyRing.exercise_goal_min,
-            unit: "min",
-            color: "var(--ring-exercise)",
-          },
-          {
-            label: "Stand",
-            value: dailyRing.stand_hours,
-            goal: dailyRing.stand_goal_hours,
-            unit: "h",
-            color: "var(--ring-stand)",
-          },
-        ]
-      : [],
-  );
+  // Rings carry their own goal provenance from the read model, so Today never
+  // has to guess whether a goal was recorded, carried or missing.
+  const ringData = $derived<Ring[]>(dailyRing ? activityRings(dailyRing) : []);
 
   const vitals = $derived(
     dRow
@@ -317,9 +293,6 @@ export function createTodayState() {
     },
     get dailyRing() {
       return dailyRing;
-    },
-    get hasRing() {
-      return hasRing;
     },
     get acts() {
       return acts;

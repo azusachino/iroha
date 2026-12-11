@@ -18,6 +18,7 @@
   import PanelFrame from "../../components/PanelFrame.svelte";
   import RouteHeader from "../../components/RouteHeader.svelte";
   import RingGauge from "../components/RingGauge.svelte";
+  import { activityRings } from "../components/RingGauge";
   import MediaUpdateList from "../components/MediaUpdateList.svelte";
 
   let {
@@ -33,32 +34,10 @@
     onOpenMedia,
   }: TodayThemeProps = $props();
 
+  // One canonical ring composition: the shared helper owns the trio, its
+  // colours and each goal's provenance.
   const rings = $derived<ActivityRing[]>(
-    dRow?.ring
-      ? [
-          {
-            label: "Move",
-            value: dRow.ring.move_kcal,
-            goal: dRow.ring.move_goal_kcal,
-            unit: "kcal",
-            color: "var(--ring-move)",
-          },
-          {
-            label: "Exercise",
-            value: dRow.ring.exercise_min,
-            goal: dRow.ring.exercise_goal_min,
-            unit: "min",
-            color: "var(--ring-exercise)",
-          },
-          {
-            label: "Stand",
-            value: dRow.ring.stand_hours,
-            goal: dRow.ring.stand_goal_hours,
-            unit: "h",
-            color: "var(--ring-stand)",
-          },
-        ]
-      : [],
+    dRow?.ring ? activityRings(dRow.ring) : [],
   );
 
   const hasMedia = $derived(mediaEvents.length > 0 || mediaUpdates.length > 0);
