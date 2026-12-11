@@ -14,7 +14,7 @@ func (s *Service) PublicCover(id uuid.UUID) (string, bool, error) {
 		Select("coalesce(item.cover_image_url, '')").
 		Joins("JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
 		Where("item.id = ?", id).
-		Where("(("+publicBookSQL+") OR (item.media_type IN ? AND "+publicFamilySQL+"))", publicCoverMediaTypes()).
+		Where(publicMediaSQL, publicMediaArgs()...).
 		Scan(&coverURL).Error
 	if err != nil {
 		return "", false, err

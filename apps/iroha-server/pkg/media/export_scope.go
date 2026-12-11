@@ -1,6 +1,7 @@
 package media
 
 import (
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -75,53 +76,75 @@ type MediaUndatedCount struct {
 	Count  int    `gorm:"column:count"`
 }
 
-// PublicYearCounts counts public records per family and calendar year, using
-// the same date and status rules as the exports themselves. Undated records are
-// not counted here: they belong to the undated bucket, not to a year.
-func (s *Service) PublicYearCounts() ([]MediaYearCount, error) {
+// publicFamilyCase names the published family each public row belongs to,
+// generated from publicFamilies — the same map ExportFamily filters by — so the
+// indexes cannot group a family by one type list while its part serves another.
+// Every row publicMediaSQL admits belongs to exactly one family, so there is no
+// catch-all bucket for a type no part publishes.
+func publicFamilyCase() (string, []any) {
+	var sql strings.Builder
+	sql.WriteString("case")
+	args := make([]any, 0, len(publicFamilies))
+	for _, family := range publicFamilies {
+		sql.WriteString(" when item.media_type in (?) then '" + family.name + "'")
+		args = append(args, family.types)
+	}
+	sql.WriteString(" end")
+	return sql.String(), args
+}
+
+// publicFamilyCounts counts public records per published family: by calendar
+// year when byYear is set, otherwise grouped by family alone, over the undated
+// records when undated is set. The year index and the undated index both run
+// this one query, over one family map and one visibility rule, so neither can
+// describe rows that its part does not serve.
+func (s *Service) publicFamilyCounts(byYear, undated bool) ([]MediaYearCount, error) {
+	familySQL, args := publicFamilyCase()
+	args = append(args, publicMediaArgs()...)
+	where, groupBy, orderBy := datedMediaExpr+" is not null", "1", "1"
+	selectYear := ""
+	if undated {
+		where = datedMediaExpr + " is null"
+	}
+	if byYear {
+		selectYear = "extract(year from " + datedMediaExpr + ")::int as year, "
+		groupBy, orderBy = "1, 2", "1 desc"
+	}
 	var rows []MediaYearCount
-	err := s.db.Raw(`select extract(year from ` + datedMediaExpr + `)::int as year,
-		case when item.media_type = 'book' then 'books'
-			when item.media_type = 'game' then 'games'
-			when item.media_type in ('manga', 'one_shot', 'light_novel') then 'manga'
-			else 'anime' end as family,
+	err := s.db.Raw(`select `+selectYear+familySQL+` as family,
 		count(*)::int as count
 	from tb_media_items AS item
 	join tb_media_progress AS progress ON progress.media_item_id = item.id
-	where ` + datedMediaExpr + ` is not null
-		and ((item.media_type = 'book' and progress.status = 'completed')
-			or (item.media_type <> 'book' and (progress.status = 'completed'
-				or (progress.status = 'in_progress' and not coalesce(progress.hidden_from_continue, false)))))
-	group by 1, 2
-	order by 1 desc`).Scan(&rows).Error
+	where `+where+`
+		and `+publicMediaSQL+`
+	group by `+groupBy+`
+	order by `+orderBy, args...).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}
 	return rows, nil
 }
 
-// PublicUndatedCounts counts public records per family with no usable date:
-// the same family and status rules as PublicYearCounts, with the dated
-// expression null instead of not null. A family with no undated record is
-// absent from the result rather than a zero row; the caller reads absence as
-// zero.
+// PublicYearCounts counts public records per family and calendar year, using
+// the same family map and visibility rule as the exports themselves. Undated
+// records are not counted here: they belong to the undated bucket, not to a
+// year.
+func (s *Service) PublicYearCounts() ([]MediaYearCount, error) {
+	return s.publicFamilyCounts(true, false)
+}
+
+// PublicUndatedCounts counts public records per family with no usable date,
+// from the same query as PublicYearCounts with the dated filter inverted. A
+// family with no undated record is absent from the result rather than a zero
+// row; the caller reads absence as zero.
 func (s *Service) PublicUndatedCounts() ([]MediaUndatedCount, error) {
-	var rows []MediaUndatedCount
-	err := s.db.Raw(`select case when item.media_type = 'book' then 'books'
-		when item.media_type = 'game' then 'games'
-		when item.media_type in ('manga', 'one_shot', 'light_novel') then 'manga'
-		else 'anime' end as family,
-		count(*)::int as count
-	from tb_media_items AS item
-	join tb_media_progress AS progress ON progress.media_item_id = item.id
-	where ` + datedMediaExpr + ` is null
-		and ((item.media_type = 'book' and progress.status = 'completed')
-			or (item.media_type <> 'book' and (progress.status = 'completed'
-				or (progress.status = 'in_progress' and not coalesce(progress.hidden_from_continue, false)))))
-	group by 1
-	order by 1`).Scan(&rows).Error
+	rows, err := s.publicFamilyCounts(false, true)
 	if err != nil {
 		return nil, err
 	}
-	return rows, nil
+	counts := make([]MediaUndatedCount, 0, len(rows))
+	for _, row := range rows {
+		counts = append(counts, MediaUndatedCount{Family: row.Family, Count: row.Count})
+	}
+	return counts, nil
 }

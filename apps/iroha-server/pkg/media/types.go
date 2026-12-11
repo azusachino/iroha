@@ -88,6 +88,31 @@ const (
 	publicFamilySQL = "(progress.status = 'completed' OR (progress.status = 'in_progress' AND NOT coalesce(progress.hidden_from_continue, false)))"
 )
 
+// publicMediaSQL is the one definition of "this row is a public media record":
+// a completed book, or a published non-book type that is completed or actively
+// in progress. The parts, the public cover route and the archive's year and
+// undated indexes all apply it, so a count cannot describe a different set of
+// rows than the part it indexes. publicMediaArgs binds its single placeholder.
+const publicMediaSQL = "((" + publicBookSQL + ") OR (item.media_type IN (?) AND " + publicFamilySQL + "))"
+
+// publicFamilies pairs every published archive family with the media_type list
+// the part of that name serves, so a family has one definition of which types
+// it holds: the parts filter by this list and the year/undated indexes group by
+// it, instead of each restating its own.
+var publicFamilies = []struct {
+	name  string
+	types []string
+}{
+	{name: "books", types: familyMediaTypes["book"]},
+	{name: "anime", types: familyMediaTypes["anime"]},
+	{name: "manga", types: familyMediaTypes["manga_book"]},
+	{name: "games", types: familyMediaTypes["game"]},
+}
+
+func publicMediaArgs() []any {
+	return []any{publicCoverMediaTypes()}
+}
+
 // publicCoverMediaTypes lists every non-book media_type the public media parts
 // publish; books have their own completed-only rule.
 func publicCoverMediaTypes() []string {
