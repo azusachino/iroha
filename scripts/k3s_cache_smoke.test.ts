@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { CACHE_HEADER, type Getter, reportUrl, verifyCache } from "./k3s_cache_smoke.ts";
+import { CACHE_HEADER, type Getter, main, reportUrl, verifyCache } from "./k3s_cache_smoke.ts";
 
 function response(cacheState: string, body = '{"schema":"monthly-report.v1"}'): Response {
   return new Response(body, { status: 200, headers: { [CACHE_HEADER]: cacheState } });
@@ -50,5 +50,23 @@ describe("k3s_cache_smoke", () => {
   test("rejects an unexpected schema", async () => {
     const get = fakeGetter([response("MISS", '{"schema":"other"}'), response("HIT")]);
     await expect(verifyCache(get, "https://iroha.test", "2099-01")).rejects.toThrow(/schema/);
+  });
+});
+
+describe("k3s_cache_smoke.main", () => {
+  test("usage errors exit 2 instead of silently ignoring the flag", async () => {
+    const err: string[] = [];
+    const original = console.error;
+    console.error = (message: string) => err.push(String(message));
+    let codes: number[] = [];
+    try {
+      codes = [await main(["--nope"]), await main(["--month"])];
+    } finally {
+      console.error = original;
+    }
+    expect(codes).toEqual([2, 2]);
+    expect(err.join("\n")).toContain("unrecognized argument: --nope");
+    expect(err.join("\n")).toContain("--month requires a value");
+    expect(err.join("\n")).toContain("usage: bun scripts/k3s_cache_smoke.ts");
   });
 });

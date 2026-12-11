@@ -78,7 +78,7 @@ integrity verification: after manually modifying ignored dependencies/build stat
 use `--force`. It does not cache browser, integration, builds or live checks and
 does not restore coverage/build outputs from earlier runs.
 
-The normal target enters mise once, verifies that Go/uv/Node/Bun/golangci-lint
+The normal target enters mise once, verifies that Go/Bun/golangci-lint
 are the executables selected by mise for this checkout, then invokes child Make
 targets directly with `TOOL_ENV=`. Keys include actual resolved paths and versions,
 not the `latest`/`lts` strings. If your shell already has those selected tools,

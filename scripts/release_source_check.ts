@@ -4,6 +4,7 @@
 import path from "node:path";
 
 export const REVISION_LABEL = "org.opencontainers.image.revision";
+export const USAGE = "usage: bun scripts/release_source_check.ts --tag TAG [--image IMAGE]";
 
 export interface ReleaseIdentity {
   tag: string;
@@ -108,17 +109,19 @@ function parseArgs(argv: string[]): Options {
       options.expectedTagObject = take();
     } else if (arg === "--image") {
       options.image = take();
-    } else if (arg === "-h" || arg === "--help") {
-      throw new Error("usage: bun scripts/release_source_check.ts --tag TAG [--image IMAGE]");
     }
   }
   if (!options.tag) {
-    throw new Error("usage: bun scripts/release_source_check.ts --tag TAG [--image IMAGE]");
+    throw new Error(USAGE);
   }
   return options;
 }
 
 export function main(argv: string[] = process.argv.slice(2), deps: CheckDeps = realDeps): number {
+  if (argv.includes("-h") || argv.includes("--help")) {
+    console.log(USAGE);
+    return 0;
+  }
   let options: Options;
   try {
     options = parseArgs(argv);

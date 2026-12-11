@@ -3,6 +3,9 @@
 
 import { type Getter, login, ownerGetter } from "./iroha_auth.ts";
 
+export const USAGE = `usage: bun scripts/local_stack_soak.ts [--api-base URL] [--duration-s N]
+       [--interval-s N] [--allow-owner-setup]`;
+
 interface Options {
   apiBase: string;
   durationS: number;
@@ -82,7 +85,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     options = parseArgs(argv);
   } catch (error) {
     console.error(`soak failed: ${(error as Error).message}`);
-    return 1;
+    console.error(USAGE);
+    return 2;
   }
   try {
     const session = await login(options.apiBase, { allowSetup: options.allowOwnerSetup });

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { type Getter, soak } from "./local_stack_soak.ts";
+import { type Getter, main, soak } from "./local_stack_soak.ts";
 
 function fakeGetter(statuses: number[]): Getter & { calls: string[] } {
   const calls: string[] = [];
@@ -37,5 +37,23 @@ describe("local_stack_soak.soak", () => {
     });
     expect(code).toBe(1);
     expect(get.calls).toHaveLength(2);
+  });
+});
+
+describe("local_stack_soak.main", () => {
+  test("usage errors exit 2 before any request", async () => {
+    const err: string[] = [];
+    const original = console.error;
+    console.error = (message: string) => err.push(String(message));
+    let codes: number[] = [];
+    try {
+      codes = [await main(["--nope"]), await main(["--duration-s"])];
+    } finally {
+      console.error = original;
+    }
+    expect(codes).toEqual([2, 2]);
+    expect(err.join("\n")).toContain("unknown argument: --nope");
+    expect(err.join("\n")).toContain("--duration-s requires a value");
+    expect(err.join("\n")).toContain("usage: bun scripts/local_stack_soak.ts");
   });
 });

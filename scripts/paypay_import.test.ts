@@ -8,6 +8,7 @@ import {
   parseCsv,
   readDrafts,
   rowToDraft,
+  run,
 } from "./paypay_import.ts";
 import { CliError } from "./iroha_cli/client.ts";
 
@@ -124,5 +125,39 @@ describe("paypay_import.importDrafts", () => {
 
   test("the request body carries the stable paypay source", () => {
     expect(JSON.parse(draftBody(draft)).source).toEqual({ kind: "paypay_csv", ref: "t1" });
+  });
+});
+
+describe("paypay_import.run", () => {
+  async function exits(argv: string[]): Promise<{ code: number; err: string }> {
+    const err: string[] = [];
+    const original = console.error;
+    console.error = (message: string) => err.push(String(message));
+    try {
+      return { code: await run(argv), err: err.join("\n") };
+    } finally {
+      console.error = original;
+    }
+  }
+
+  test("a missing CSV is a usage error and exits 2", async () => {
+    const { code, err } = await exits([]);
+    expect(code).toBe(2);
+    expect(err).toContain("at least one PayPay transaction CSV export is required");
+    expect(err).toContain("usage: bun scripts/paypay_import.ts");
+  });
+
+  test("an unknown or incomplete flag is a usage error and exits 2", async () => {
+    for (const argv of [["--nope"], ["--api-base"]]) {
+      expect((await exits(argv)).code).toBe(2);
+    }
+    expect((await exits(["--nope"])).err).toContain("unrecognized argument: --nope");
+    expect((await exits(["--api-base"])).err).toContain("--api-base requires a value");
+  });
+
+  test("an unreadable CSV stays a data error and exits 1", async () => {
+    const { code, err } = await exits(["scripts/fixtures/does-not-exist.csv"]);
+    expect(code).toBe(1);
+    expect(err).toContain("cannot read scripts/fixtures/does-not-exist.csv");
   });
 });

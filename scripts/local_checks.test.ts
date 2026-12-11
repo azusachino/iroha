@@ -10,12 +10,13 @@ import {
   environmentKey,
   fingerprint,
   groupsFor,
+  main,
   runCached,
   snapshot,
   verifyTools,
 } from "./local_checks.ts";
 
-const MISE = `[tools]\ngo = "1.27"\nuv = "0.13"\nnode = "26"\nbun = "1.4"\ngolangci-lint = "2.15"\n`;
+const MISE = `[tools]\ngo = "1.27"\nbun = "1.4"\ngolangci-lint = "2.15"\n`;
 
 let root = "";
 
@@ -119,7 +120,7 @@ describe("local_checks.verifyTools", () => {
   function toolCheck(versions: Record<string, string>): ToolCheck {
     const binaries = path.join(root, "bin");
     fs.mkdirSync(binaries, { recursive: true });
-    for (const name of ["go", "uv", "node", "bun", "golangci-lint", "make"]) {
+    for (const name of ["go", "bun", "golangci-lint", "make"]) {
       fs.writeFileSync(path.join(binaries, name), "#!/bin/sh\n");
     }
     return {
@@ -145,7 +146,7 @@ describe("local_checks.verifyTools", () => {
   test("matching tools allow execution", () => {
     const identities = verifyTools(
       root,
-      toolCheck({ go: "1", uv: "uv 0.13.0", node: "v26.13.1", bun: "1.4.5", "golangci-lint": "1", make: "1" }),
+      toolCheck({ go: "1", bun: "1.4.5", "golangci-lint": "1", make: "1" }),
     );
     expect(identities.go).toContain("1.27.1");
     expect(identities.make).toContain("GNU Make 4.4");
@@ -153,23 +154,42 @@ describe("local_checks.verifyTools", () => {
 
   test("version mismatch and missing tool fail closed", () => {
     expect(() =>
-      verifyTools(
-        root,
-        toolCheck({ go: "1", uv: "uv 0.9.0", node: "v26.13.1", bun: "1.4.5", "golangci-lint": "1" }),
-      ),
-    ).toThrow(/does not match pin 0.13/);
-    expect(() =>
-      verifyTools(root, toolCheck({ go: "1", node: "v26.13.1", bun: "1.4.5", "golangci-lint": "1" })),
-    ).toThrow(/uv missing/);
+      verifyTools(root, toolCheck({ go: "1", bun: "1.9.9", "golangci-lint": "1" })),
+    ).toThrow(/does not match pin 1.4/);
+    expect(() => verifyTools(root, toolCheck({ go: "1", "golangci-lint": "1" }))).toThrow(
+      /bun missing/,
+    );
   });
 
   test("an unmanaged executable and an unrecognizable version fail closed", () => {
-    const versions = { go: "1", uv: "uv 0.13.0", node: "v26.13.1", bun: "1.4.5", "golangci-lint": "1" };
+    const versions = { go: "1", bun: "1.4.5", "golangci-lint": "1" };
     fs.writeFileSync(path.join(root, ".mise.toml"), '[tools]\ngo = "1.27"\nbun = "1.4"\n');
     expect(() => verifyTools(root, toolCheck(versions))).toThrow(/not managed/);
     fs.writeFileSync(path.join(root, ".mise.toml"), MISE);
     expect(() => verifyTools(root, toolCheck({ ...versions, bun: "garbage" }))).toThrow(
       /unrecognizable/,
     );
+  });
+});
+
+describe("local_checks.main", () => {
+  test("--help prints usage and a bad selector fails closed", async () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const [log, error] = [console.log, console.error];
+    console.log = (message: string) => out.push(String(message));
+    console.error = (message: string) => err.push(String(message));
+    try {
+      expect(await main(["--help"])).toBe(0);
+      expect(await main(["-h"])).toBe(0);
+      expect(await main(["--nope"])).toBe(2);
+      expect(await main(["--groups", "web", "nope"])).toBe(2);
+    } finally {
+      console.log = log;
+      console.error = error;
+    }
+    expect(out.join("\n")).toContain("usage: bun scripts/local_checks.ts");
+    expect(err.join("\n")).toContain("unknown group nope");
+    expect(err.join("\n")).toContain("unknown argument --nope");
   });
 });

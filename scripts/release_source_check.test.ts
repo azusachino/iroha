@@ -133,8 +133,7 @@ describe("release_source_check.main", () => {
     }
   });
 
-  test("prints the sorted identity for a clean candidate", () => {
-    const lines: string[] = [];
+  test("prints the sorted identity for a clean candidate", () => {    const lines: string[] = [];
     const original = console.log;
     console.log = (message: string) => lines.push(String(message));
     try {
@@ -143,5 +142,19 @@ describe("release_source_check.main", () => {
       console.log = original;
     }
     expect(Object.keys(JSON.parse(lines[0]))).toEqual(["revision", "tag", "tag_object", "tree"]);
+  });
+
+  test("--help prints the usage and exits 0", () => {
+    const lines: string[] = [];
+    const original = console.log;
+    console.log = (message: string) => lines.push(String(message));
+    try {
+      expect(main(["--help"])).toBe(0);
+      expect(main(["-h"])).toBe(0);
+      expect(main(["--tag", "candidate", "--help", "--root", root])).toBe(0);
+    } finally {
+      console.log = original;
+    }
+    expect(lines[0]).toContain("usage: bun scripts/release_source_check.ts --tag TAG");
   });
 });

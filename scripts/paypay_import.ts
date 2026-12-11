@@ -17,6 +17,10 @@
 import { CliError, TransportError, loggedInClient } from "./iroha_cli/client.ts";
 
 export const SOURCE_KIND = "paypay_csv";
+export const USAGE = `usage: bun scripts/paypay_import.ts [--dry-run] [--api-base URL] <csv file> [...]`;
+
+/** A command-line misuse; mirrors argparse's exit code 2. */
+export class UsageError extends CliError {}
 
 // 取引内容 (transaction type) values that represent real spending -- money that
 // left PayPay and did not come back. Everything else in a PayPay export
@@ -248,19 +252,19 @@ function parseArgs(argv: string[]): Options {
     } else if (arg === "--api-base") {
       options.apiBase = argv[index + 1];
       if (options.apiBase === undefined) {
-        throw new CliError("--api-base requires a value");
+        throw new UsageError("--api-base requires a value");
       }
       index += 1;
     } else if (arg.startsWith("--api-base=")) {
       options.apiBase = arg.slice("--api-base=".length);
     } else if (arg.startsWith("--")) {
-      throw new CliError(`unrecognized argument: ${arg}`);
+      throw new UsageError(`unrecognized argument: ${arg}`);
     } else {
       options.csvFiles.push(arg);
     }
   }
   if (options.csvFiles.length === 0) {
-    throw new CliError("at least one PayPay transaction CSV export is required");
+    throw new UsageError("at least one PayPay transaction CSV export is required");
   }
   return options;
 }
@@ -309,14 +313,23 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   return failed ? 1 : 0;
 }
 
-if (import.meta.main) {
+export async function run(argv: string[] = process.argv.slice(2)): Promise<number> {
   try {
-    process.exit(await main());
+    return await main(argv);
   } catch (error) {
+    if (error instanceof UsageError) {
+      console.error(`iroha-paypay-import: ${error.message}`);
+      console.error(USAGE);
+      return 2;
+    }
     if (error instanceof CliError) {
       console.error(`iroha-paypay-import: ${error.message}`);
-      process.exit(1);
+      return 1;
     }
     throw error;
   }
+}
+
+if (import.meta.main) {
+  process.exit(await run());
 }

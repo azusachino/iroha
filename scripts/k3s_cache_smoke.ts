@@ -10,6 +10,8 @@ export const DEFAULT_MONTH = "2099-01";
 export const REPORT_PATH = "/api/v1/reports/monthly";
 export const CACHE_HEADER = "X-Iroha-Cache";
 export const REPORT_SCHEMA = "monthly-report.v1";
+export const USAGE = `usage: bun scripts/k3s_cache_smoke.ts [--api-base URL] [--month YYYY-MM]
+       [--timezone TZ] [--timeout-s N]`;
 
 export function reportUrl(apiBase: string, month: string, timezone?: string): string {
   const query = new URLSearchParams({ month });
@@ -102,6 +104,8 @@ function parseArgs(argv: string[]): Options {
       options.timezone = take();
     } else if (arg === "--timeout-s") {
       options.timeoutS = Number.parseFloat(take());
+    } else if (arg.startsWith("--")) {
+      throw new Error(`unrecognized argument: ${arg}`);
     }
   }
   return options;
@@ -113,7 +117,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
     options = parseArgs(argv);
   } catch (error) {
     console.error(`k3s cache smoke failed: ${(error as Error).message}`);
-    return 1;
+    console.error(USAGE);
+    return 2;
   }
   try {
     const session = await login(options.apiBase);

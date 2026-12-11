@@ -11,13 +11,15 @@ export const GROUPS: Record<string, string[]> = {
   contracts: ["theme-boundary-check", "responsive-check", "motion-tokens-check"],
   web: ["web-fmt-check", "web-check", "web-test"],
 };
+// Only tools this checkout's .mise.toml manages: verifyTools fails closed on
+// anything else, so a retired tool must be removed here as well as from mise.
 export const TOOLS: Record<string, [string[], RegExp]> = {
   go: [["go", "version"], /go version go(\d+\.\d+\.\d+)/],
-  uv: [["uv", "--version"], /uv (\d+\.\d+\.\d+)/],
-  node: [["node", "--version"], /^v(\d+\.\d+\.\d+)/],
   bun: [["bun", "--version"], /^(\d+\.\d+\.\d+)/],
   "golangci-lint": [["golangci-lint", "--version"], /version (\d+\.\d+\.\d+)/],
 };
+export const USAGE = `usage: bun scripts/local_checks.ts [--force] [--groups group ...]
+groups: ${Object.keys(GROUPS).join(", ")}`;
 
 // Terminal/session metadata cannot affect these commands; all other environment
 // values participate, including PATH, Go flags, timezone and frontend variables.
@@ -230,6 +232,10 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<numb
   let groups = Object.keys(GROUPS);
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+    if (arg === "-h" || arg === "--help") {
+      console.log(USAGE);
+      return 0;
+    }
     if (arg === "--force") {
       force = true;
     } else if (arg === "--groups") {
