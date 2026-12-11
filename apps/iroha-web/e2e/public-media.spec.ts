@@ -42,7 +42,9 @@ const manga = [
     format: "manga",
     status: "in_progress",
     progress_units: 12,
-    progress_total: 24,
+    // A manga counts volumes and no volume total is stored, so the archive
+    // states the count in words instead of inventing a denominator.
+    progress_total: null,
     started_at: "2026-02-01T00:00:00Z",
   },
   {
@@ -81,8 +83,15 @@ test("anime and games tabs load lazily and render honest progress", async ({
     animeList.getByText("Anime season · Completed · 28/28"),
   ).toBeVisible();
   await expect(
-    animeList.getByText("Movie · In progress · 12/24"),
+    animeList.getByText("Movie · In progress · 12/24 episodes"),
   ).toBeVisible();
+  // A known total earns a native, labelled bar; a finished row keeps none.
+  const animeBar = animeList.getByRole("progressbar", {
+    name: "12/24 episodes",
+  });
+  await expect(animeBar).toHaveJSProperty("value", 12);
+  await expect(animeBar).toHaveJSProperty("max", 24);
+  await expect(animeList.getByRole("progressbar")).toHaveCount(1);
   await expect(animeList.getByText("Finished 2026-03-04")).toBeVisible();
   expect(requested).toEqual(["anime"]);
 
@@ -100,8 +109,10 @@ test("anime and games tabs load lazily and render honest progress", async ({
   const mangaList = page.getByRole("region", { name: "Manga list" });
   await expect(mangaList.getByText("Frieren Manga")).toBeVisible();
   await expect(
-    mangaList.getByText("Manga · In progress · 12/24"),
+    mangaList.getByText("Manga · In progress · 12 volumes read"),
   ).toBeVisible();
+  // No volume total is stored, so the row states its count and draws no bar.
+  await expect(mangaList.getByRole("progressbar")).toHaveCount(0);
   await expect(
     mangaList.getByText("Light novel · Completed · 17/17"),
   ).toBeVisible();

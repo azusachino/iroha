@@ -5,19 +5,45 @@ import {
   publicCoverImage,
 } from "@iroha/shared/domain/public-media";
 import { secondaryOriginalTitle } from "@iroha/shared/domain/media";
-import { formatMediaProgress, languageTagOf, toMediaRows } from "./media";
+import { languageTagOf, toMediaRows } from "./media";
 
-describe("formatMediaProgress", () => {
-  it("shows units over total when both are present", () => {
-    expect(formatMediaProgress(12, 24)).toBe("12/24");
+const mediaRow = (fields: Record<string, unknown>) =>
+  toMediaRows([
+    {
+      id: "a",
+      title: "A Title",
+      format: "anime_season",
+      status: "in_progress",
+      progress_units: null,
+      progress_total: null,
+      ...fields,
+    },
+  ])[0];
+
+describe("a row's counted progress", () => {
+  it("states an in-progress count over its known total, with the bar to draw", () => {
+    expect(
+      mediaRow({ progress_units: 3, progress_total: 12 }).progress,
+    ).toEqual({ label: "3/12 episodes", bar: { value: 3, max: 12 } });
   });
-  it("shows bare units when the total is unknown", () => {
-    expect(formatMediaProgress(7, null)).toBe("7");
+  it("states a count with no total in words and draws no bar", () => {
+    expect(
+      mediaRow({ format: "manga", progress_units: 5, progress_total: null })
+        .progress,
+    ).toEqual({ label: "5 volumes read", bar: null });
   });
-  it("never invents 0/0 for a title with no unit", () => {
-    expect(formatMediaProgress(null, null)).toBeNull();
-    expect(formatMediaProgress(0, 0)).toBeNull();
-    expect(formatMediaProgress(0, null)).toBeNull();
+  it("keeps a finished row's bare done/all count and draws no bar", () => {
+    expect(
+      mediaRow({ status: "completed", progress_units: 28, progress_total: 28 })
+        .progress,
+    ).toEqual({ label: "28/28", bar: null });
+  });
+  it("never invents 0/0 for a title with no counted unit", () => {
+    expect(mediaRow({ format: "game" }).progress).toBeNull();
+    expect(
+      mediaRow({ progress_units: 0, progress_total: 0 }).progress,
+    ).toBeNull();
+    expect(mediaRow({ progress_units: 0 }).progress).toBeNull();
   });
 });
 
@@ -38,7 +64,7 @@ describe("toMediaRows", () => {
     expect(row).toMatchObject({
       format: "Anime season",
       status: "Completed",
-      progress: "28/28",
+      progress: { label: "28/28", bar: null },
       date: "2026-03-04",
       dateLabel: "Finished",
     });

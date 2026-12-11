@@ -2,6 +2,7 @@ import type {
   PublicMediaEntry,
   PublicMediaRow,
 } from "@iroha/shared/domain/public-media";
+import { mediaProgressSummary } from "@iroha/shared/domain/media";
 import { parseCalendarDate } from "@iroha/shared/format/date";
 
 const FORMAT_LABELS: Record<string, string> = {
@@ -20,17 +21,6 @@ const STATUS_LABELS: Record<string, string> = {
 function titleCase(value: string): string {
   const words = value.replaceAll("_", " ").trim();
   return words ? words[0].toUpperCase() + words.slice(1) : "Unknown";
-}
-
-/** `12/24` with both, `12` with only units, null when there is no unit. */
-export function formatMediaProgress(
-  units: number | null | undefined,
-  total: number | null | undefined,
-): string | null {
-  if (units == null || !Number.isFinite(units)) return null;
-  if (total != null && Number.isFinite(total) && total > 0)
-    return `${units}/${total}`;
-  return units > 0 ? String(units) : null;
 }
 
 /** A recorded BCP 47 language tag, or null when it is absent or malformed. */
@@ -70,7 +60,14 @@ export function toMediaRows(entries: PublicMediaEntry[]): PublicMediaRow[] {
       coverUrl: entry.cover_url?.trim() || null,
       format: FORMAT_LABELS[entry.format] ?? titleCase(entry.format),
       status: STATUS_LABELS[entry.status] ?? titleCase(entry.status),
-      progress: formatMediaProgress(entry.progress_units, entry.progress_total),
+      // The wire carries the count, not the unit: the item's own format names
+      // it (an anime counts episodes, a manga counts volumes).
+      progress: mediaProgressSummary({
+        position: entry.progress_units,
+        total: entry.progress_total,
+        status: entry.status,
+        mediaType: entry.format,
+      }),
       date: finished ?? started,
       dateLabel: finished ? "Finished" : started ? "Started" : null,
     };

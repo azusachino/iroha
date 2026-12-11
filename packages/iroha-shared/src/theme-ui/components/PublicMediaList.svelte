@@ -77,10 +77,18 @@
             <span class="media-title">{row.title}</span>
           {/if}
           <span class="media-meta"
-            >{[row.format, row.status, row.progress]
+            >{[row.format, row.status, row.progress?.label]
               .filter(Boolean)
               .join(" · ")}</span
           >
+          {#if row.progress?.bar}
+            <progress
+              class="media-progress"
+              value={row.progress.bar.value}
+              max={row.progress.bar.max}
+              aria-label={row.progress.label}
+            ></progress>
+          {/if}
         </div>
         {#if row.date}
           <span class="media-date"
@@ -170,6 +178,32 @@
   .media-meta {
     display: block;
     margin-top: 0.18rem;
+  }
+  /* Native progress keeps its role and value announcement; only the track and
+     the filled bar are painted here. The two vendor pseudo-elements cannot
+     share a rule: grouping them makes the whole rule invalid. */
+  .media-progress {
+    appearance: none;
+    border: 0 solid;
+    overflow: clip;
+    display: block;
+    inline-size: 100%;
+    block-size: 4px;
+    max-inline-size: 12rem;
+    margin-top: 0.4rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 14%, var(--border));
+  }
+  .media-progress::-webkit-progress-bar {
+    background: transparent;
+  }
+  .media-progress::-webkit-progress-value {
+    background: color-mix(in srgb, var(--accent) 80%, var(--text));
+    border-radius: 999px;
+  }
+  .media-progress::-moz-progress-bar {
+    background: color-mix(in srgb, var(--accent) 80%, var(--text));
+    border-radius: 999px;
   }
   .media-date {
     flex-shrink: 0;

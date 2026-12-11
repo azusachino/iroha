@@ -2148,7 +2148,7 @@ components:
         progress_total:
           {
             type: [number, "null"],
-            description: "Total units; null when unknown or uncounted.",
+            description: "Total units: the progress record's own total, else the item's stored count for the same unit (episode_count for episodes, chapter_count for chapters); null when no total is known for that unit.",
           }
         started_at: { type: string, format: date-time }
         finished_at: { type: string, format: date-time }
