@@ -1331,6 +1331,50 @@ func TestParseAppleHealthExportLapDistanceUsesMostSampledSourceWhenWorkoutSource
 	}
 }
 
+// Distance records written without a sourceName form a source of their own, not
+// a wildcard. When those unnamed records out-number every named source they win
+// the same way a named source would, and only they count: laps of 700 m and
+// 500 m from the three unnamed samples, not 1200 m from adding the named
+// source's 0.5 km to the first lap.
+func TestParseAppleHealthExportLapDistanceIsolatesTheUnnamedSourceWhenItWins(t *testing.T) {
+	exportXML := `<?xml version="1.0" encoding="UTF-8"?>
+<HealthData locale="en_US">
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" unit="km" startDate="2024-01-01 08:00:02 -0700" endDate="2024-01-01 08:00:02 -0700" value="0.3"/>
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" unit="km" startDate="2024-01-01 08:06:00 -0700" endDate="2024-01-01 08:06:00 -0700" value="0.4"/>
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" unit="km" startDate="2024-01-01 08:10:00 -0700" endDate="2024-01-01 08:10:00 -0700" value="0.5"/>
+  <Record type="HKQuantityTypeIdentifierDistanceWalkingRunning" sourceName="iPhone" unit="km" startDate="2024-01-01 08:05:00 -0700" endDate="2024-01-01 08:05:00 -0700" value="0.5"/>
+  <Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="15" durationUnit="min" totalDistance="1.2" totalDistanceUnit="km" sourceName="Gym" startDate="2024-01-01 08:00:00 -0700" endDate="2024-01-01 08:15:00 -0700">
+    <WorkoutEvent type="HKWorkoutEventTypeSegment" date="2024-01-01 08:00:00 -0700" duration="7.5" durationUnit="min"/>
+    <WorkoutEvent type="HKWorkoutEventTypeSegment" date="2024-01-01 08:07:30 -0700" duration="7.5" durationUnit="min"/>
+  </Workout>
+</HealthData>
+`
+	zipPath := buildAppleHealthZip(t, exportXML, nil)
+
+	activities, err := ParseAppleHealthExport(zipPath, "rawhash123")
+	if err != nil {
+		t.Fatalf("ParseAppleHealthExport returned error: %v", err)
+	}
+	if len(activities) != 1 {
+		t.Fatalf("expected 1 activity, got %d", len(activities))
+	}
+	laps := activities[0].Laps
+	if len(laps) != 2 {
+		t.Fatalf("expected the two splits as laps, got %d: %+v", len(laps), laps)
+	}
+
+	wantDistanceM := []float64{700, 500}
+	for i, lap := range laps {
+		if lap.DistanceM == nil {
+			t.Errorf("lap %d DistanceM = nil, want about %v m", i+1, wantDistanceM[i])
+			continue
+		}
+		if diff := *lap.DistanceM - wantDistanceM[i]; diff > 1 || diff < -1 {
+			t.Errorf("lap %d DistanceM = %.0f, want about %.0f m (three unnamed samples out-number the iPhone's one, so only the unnamed source counts)", i+1, *lap.DistanceM, wantDistanceM[i])
+		}
+	}
+}
+
 // A single-source workout keeps its lap distances exactly as before: with only
 // one source logging distance, every sample still counts.
 func TestParseAppleHealthExportLapDistanceKeepsSingleSourceUnchanged(t *testing.T) {

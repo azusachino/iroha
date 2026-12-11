@@ -176,6 +176,11 @@ func applyLapDistanceMetrics(activities []ActivityObservation) {
 // activity carries no source name - the source with the most distance samples
 // in the workout window wins, and a tie goes to the lexically first name so
 // the choice is the same on every import of the same export.
+//
+// Records written without a sourceName are a bucket of their own, named "",
+// not a wildcard over every source; the empty name sorts first, so it wins a
+// tie like any other name. The chosen bool keeps that empty winner distinct
+// from "nothing chosen yet" - without it a later source would overwrite it.
 func lapDistanceSource(activity *ActivityObservation) string {
 	counts := make(map[string]int)
 	for _, sampling := range activity.Samplings {
@@ -191,10 +196,10 @@ func lapDistanceSource(activity *ActivityObservation) string {
 	}
 
 	best := ""
+	chosen := false
 	for source, count := range counts {
-		switch {
-		case best == "", count > counts[best], count == counts[best] && source < best:
-			best = source
+		if !chosen || count > counts[best] || (count == counts[best] && source < best) {
+			best, chosen = source, true
 		}
 	}
 	return best
@@ -223,7 +228,9 @@ func applyActivityLapDistance(activity *ActivityObservation) {
 			if sampling.SamplingType != samplingTypeDistance {
 				continue
 			}
-			if source != "" && sampling.Source != source {
+			// The source is compared as-is, empty name included: when the
+			// unnamed bucket won lapDistanceSource, only it counts.
+			if sampling.Source != source {
 				continue
 			}
 			if sampling.Ts.Before(*lap.StartTs) || !sampling.Ts.Before(*lap.EndTs) {
