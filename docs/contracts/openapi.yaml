@@ -380,7 +380,7 @@ paths:
     get:
       tags: [public]
       summary: When the public projection was built.
-      description: "Exact-byte ETag also changes on metadata generation-time changes (ADR-0010); Cache-Control public, max-age=86400."
+      description: "When the public projection was built: one entry per browsable year with that year's public record count per part, and a separate undated object counting the public records per family that carry no usable date, so the archive can offer both without fetching a part to find out. Exact-byte ETag also changes on metadata generation-time changes (ADR-0010); Cache-Control public, max-age=86400."
       security: []
       parameters:
         - $ref: "#/components/parameters/PublicIfMatch"
@@ -392,6 +392,22 @@ paths:
             application/json:
               schema:
                 type: object
+                properties:
+                  generated_at: { type: string, format: date-time }
+                  activity_count: { type: integer, minimum: 0 }
+                  years:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  undated:
+                    type: object
+                    description: "Public records per family with no usable date. Never a row in years: an undated record belongs to no calendar year."
+                    properties:
+                      books: { type: integer, minimum: 0 }
+                      anime: { type: integer, minimum: 0 }
+                      games: { type: integer, minimum: 0 }
+                      manga: { type: integer, minimum: 0 }
                 additionalProperties: true
         "304":
           $ref: "#/components/responses/PublicNotModified"

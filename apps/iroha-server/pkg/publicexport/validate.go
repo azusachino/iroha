@@ -30,6 +30,26 @@ func Validate(summary activities.Summary, activityList []Activity, routes RouteF
 	return ValidateBooks(books)
 }
 
+// ValidateMeta checks the archive index the meta part publishes. A negative
+// count is a counting bug, not an archive that lost records, so it must fail
+// here rather than reach the site as a nonsense number.
+func ValidateMeta(meta Meta) error {
+	for _, count := range []struct {
+		family string
+		n      int
+	}{
+		{"books", meta.Undated.Books},
+		{"anime", meta.Undated.Anime},
+		{"games", meta.Undated.Games},
+		{"manga", meta.Undated.Manga},
+	} {
+		if count.n < 0 {
+			return fmt.Errorf("undated %s count %d must not be negative", count.family, count.n)
+		}
+	}
+	return nil
+}
+
 // ValidateBooks checks the independently served reading list.
 func ValidateBooks(books []Book) error {
 	for _, book := range books {

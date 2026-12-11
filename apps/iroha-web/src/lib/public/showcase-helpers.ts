@@ -87,17 +87,24 @@ export function displayActivityTitle(activity: Activity): string {
 }
 
 /**
- * Every family the year index reports a record for in at least one year. An
- * empty index reports none. A family missing here has no tab: its panel could
- * only ever be empty, and its part would be a request for nothing.
+ * Every family the index reports a public record for, in at least one year or
+ * with no usable date. An empty index reports none. A family missing here has
+ * no tab: its panel could only ever be empty, and its part would be a request
+ * for nothing. An undated record counts as a record here, or an archive whose
+ * whole family is undated (every game, on the live site) would lose its tab.
  */
-export function familiesWithRecords(years?: Meta["years"]): Set<string> {
+export function familiesWithRecords(
+  meta?: Pick<Meta, "years" | "undated">,
+): Set<string> {
   const families = new Set<string>();
-  for (const year of years ?? []) {
+  for (const year of meta?.years ?? []) {
     for (const [family, count] of Object.entries(year)) {
       if (family !== "year" && typeof count === "number" && count > 0)
         families.add(family);
     }
+  }
+  for (const [family, count] of Object.entries(meta?.undated ?? {})) {
+    if (typeof count === "number" && count > 0) families.add(family);
   }
   return families;
 }

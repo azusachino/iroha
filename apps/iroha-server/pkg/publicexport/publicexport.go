@@ -247,10 +247,22 @@ func SummaryInTimezone(svc *activities.Service, year, sport, timezone string) (a
 // Meta carries when a static snapshot was generated, so the public site can
 // show a freshness indicator instead of implying its data is live.
 type Meta struct {
-	GeneratedAt    time.Time  `json:"generated_at"`
-	RoutesIncluded bool       `json:"routes_included"`
-	ActivityCount  int        `json:"activity_count"`
-	Years          []MetaYear `json:"years"`
+	GeneratedAt    time.Time   `json:"generated_at"`
+	RoutesIncluded bool        `json:"routes_included"`
+	ActivityCount  int         `json:"activity_count"`
+	Years          []MetaYear  `json:"years"`
+	Undated        MetaUndated `json:"undated"`
+}
+
+// MetaUndated is the number of public records per family that carry no usable
+// date. It is a separate object, never a row in Years: an undated record
+// belongs to no calendar year, and offering it as one would put a non-year in
+// a list of years.
+type MetaUndated struct {
+	Books int `json:"books"`
+	Anime int `json:"anime"`
+	Games int `json:"games"`
+	Manga int `json:"manga"`
 }
 
 // MetaYear is one year the archive can browse, with the public record count of
