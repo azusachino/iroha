@@ -33,39 +33,38 @@ help: ## List available targets
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN{FS=":.*## "}{printf "  \033[36m%-13s\033[0m %s\n", $$1, $$2}'
 
-## --- Go (all workspace modules; discovered from go.work by scripts/go_tasks.py) ---
-# Each target enters the active tool environment once; go_tasks.py fans the
+## --- Go (all workspace modules; discovered from go.work by scripts/go_tasks.ts) ---
+# Each target enters the active tool environment once; go_tasks.ts fans the
 # task out over every module in go.work, so a new module needs no Makefile edit.
 fmt: ## Format Go code across all modules (gofumpt + goimports)
-	$(TOOL_ENV) uv run python scripts/go_tasks.py fmt
+	$(TOOL_ENV) bun scripts/go_tasks.ts fmt
 
 fmt-check: ## Fail if any Go file is unformatted (all modules)
-	$(TOOL_ENV) uv run python scripts/go_tasks.py fmt-check
+	$(TOOL_ENV) bun scripts/go_tasks.ts fmt-check
 
 vet: ## Run go vet across all modules
-	$(TOOL_ENV) uv run python scripts/go_tasks.py vet
+	$(TOOL_ENV) bun scripts/go_tasks.ts vet
 
 lint: ## Run golangci-lint across all modules (Uber Go Style Guide orientation)
-	$(TOOL_ENV) uv run python scripts/go_tasks.py lint
+	$(TOOL_ENV) bun scripts/go_tasks.ts lint
 
 test: ## Run Go tests across all modules
-	$(TOOL_ENV) uv run python scripts/go_tasks.py test
+	$(TOOL_ENV) bun scripts/go_tasks.ts test
 
 contract-check: ## Verify the registered HTTP route inventory and OpenAPI contract
 	$(TOOL_ENV) go -C $(SERVER_DIR) test ./pkg/httpapi -run '^Test(ActiveRouteInventory|OpenAPIExamples)$$'
 
 test-integration: ## Run DB-backed Go integration tests against a disposable iroha_test database
-	$(TOOL_ENV) uv run python scripts/dev_stack.py test-db
-	$(TOOL_ENV) env DATABASE_URL=postgres://iroha:iroha_dev@127.0.0.1:5432/iroha_test?sslmode=disable uv run python scripts/go_tasks.py test-integration
+	$(TOOL_ENV) bun scripts/dev_stack.ts test-db
+	$(TOOL_ENV) env DATABASE_URL=postgres://iroha:iroha_dev@127.0.0.1:5432/iroha_test?sslmode=disable bun scripts/go_tasks.ts test-integration
 
 # CI provides an already-created disposable PostGIS service; never start/reset dev DBs.
 test-integration-ci: ## Migrate and test the disposable CI PostGIS service
-	$(TOOL_ENV) uv run python scripts/db.py apply-test
-	$(TOOL_ENV) uv run python scripts/go_tasks.py test-integration
+	$(TOOL_ENV) bun scripts/db.ts apply-test
+	$(TOOL_ENV) bun scripts/go_tasks.ts test-integration
 
-scripts-test: ## Run Python script unit tests and report coverage
-	$(TOOL_ENV) uv run coverage run --branch --source=scripts --omit='*_test.py' -m unittest discover -s scripts -p '*_test.py'
-	$(TOOL_ENV) uv run coverage report -m
+scripts-test: ## Run the Bun script suite and enforce its coverage floor
+	$(TOOL_ENV) bun scripts/scripts_coverage_check.ts
 
 tools-test: ## Run Bun TypeScript checker unit tests
 	$(TOOL_ENV) bun test tools/tests
@@ -86,7 +85,7 @@ file-size-check: ## Fail if a tracked source file is longer than 400 lines
 	$(TOOL_ENV) bun tools/check-file-size.ts
 
 build: ## Build all Go modules
-	$(TOOL_ENV) uv run python scripts/go_tasks.py build
+	$(TOOL_ENV) bun scripts/go_tasks.ts build
 
 run: db-up ## Run the server against the local dev stack (http://127.0.0.1:8080)
 	$(TOOL_ENV) go -C $(SERVER_DIR) run ./cmd/iroha-server
@@ -98,7 +97,7 @@ export-public: db-up ## Export public data (PRIVACY=1 omits every route trace)
 	$(TOOL_ENV) go -C $(SERVER_DIR) run ./cmd/iroha-export-public --out $(abspath $(OUT)) $(if $(filter 1 true yes,$(PRIVACY)),--privacy,)
 
 media-bridge-build: db-up ## Refresh the Bangumi->MAL->AniList bridge in tb_media_ref_bridge
-	$(TOOL_ENV) env DATABASE_URL=postgres://iroha:iroha_dev@127.0.0.1:5432/iroha?sslmode=disable uv run python scripts/build_media_bridge.py
+	$(TOOL_ENV) env DATABASE_URL=postgres://iroha:iroha_dev@127.0.0.1:5432/iroha?sslmode=disable bun scripts/build_media_bridge.ts
 
 ## --- Frontend workspace (Bun, Node LTS for compatible tooling) ---
 .PHONY: frontend-install
@@ -151,7 +150,7 @@ web-visual-check: ## Screenshot a themed route with Playwright (THEME=field-jour
 
 web-mobile-check: ## Audit every private route at compact mobile widths (BASE=..., API_BASE=..., VIEWPORTS=...)
 	@command -v agent-browser >/dev/null || (echo "agent-browser is required; install it before running this target" >&2; exit 1)
-	BASE="$(or $(BASE),http://127.0.0.1:4173)" API_BASE="$(or $(API_BASE),$(or $(BASE),http://127.0.0.1:4173))" THEMES="$(or $(THEMES),$(MOBILE_DEFAULT_THEMES))" MODES="$(or $(MODES),$(MOBILE_DEFAULT_MODES))" MOTION="$(or $(MOTION),$(MOBILE_DEFAULT_MOTION))" VIEWPORTS="$(VIEWPORTS)" OUT="$(or $(OUT),dist/mobile-route-audit.json)" $(TOOL_ENV) uv run python scripts/mobile_route_check.py
+	BASE="$(or $(BASE),http://127.0.0.1:4173)" API_BASE="$(or $(API_BASE),$(or $(BASE),http://127.0.0.1:4173))" THEMES="$(or $(THEMES),$(MOBILE_DEFAULT_THEMES))" MODES="$(or $(MODES),$(MOBILE_DEFAULT_MODES))" MOTION="$(or $(MOTION),$(MOBILE_DEFAULT_MOTION))" VIEWPORTS="$(VIEWPORTS)" OUT="$(or $(OUT),dist/mobile-route-audit.json)" $(TOOL_ENV) bun scripts/mobile_route_check.ts
 
 ## --- Markdown (rumdl) and docs/config formatting (prettier) ---
 fmt-docs fmt-docs-check: frontend-install
@@ -166,50 +165,50 @@ fmt-docs-check: ## Check all Markdown with rumdl and docs/config YAML and JSON w
 ## --- Aggregate gates ---
 .PHONY: local-check
 local-check: ## Reuse unchanged local module checks (ARGS='--force' for a fresh run)
-	$(TOOL_ENV) uv run python scripts/local_checks.py $(ARGS)
+	$(TOOL_ENV) bun scripts/local_checks.ts $(ARGS)
 
 check: quality-floor-check fmt-check vet lint test contract-check scripts-test tools-test theme-boundary-check responsive-check motion-tokens-check web-fmt-check web-check web-test ## Pre-commit gate: quality floor + fmt-check + vet + lint + test + contract route check + script/tool tests + theme/responsive/motion boundaries + web checks
 validate: check build web-bundle-report ## Pre-PR gate: check + full server, and web builds
 
 release-candidate: ## Isolated DB integration + seeded production runtime/browser gate
-	$(TOOL_ENV) uv run python scripts/release_candidate.py
+	$(TOOL_ENV) bun scripts/release_candidate.ts
 
 ## --- Dev stack (Podman Compose via uv scripts) ---
 dev-up: ## Start the complete local stack and apply migrations
-	$(TOOL_ENV) uv run python scripts/dev_stack.py start
+	$(TOOL_ENV) bun scripts/dev_stack.ts start
 
 dev-watch: ## Rebuild changed Podman Compose application services
-	$(TOOL_ENV) uv run python scripts/dev_watch.py
+	$(TOOL_ENV) bun scripts/dev_watch.ts
 
 db-up: ## Start only Postgres/PostGIS and Valkey, then apply migrations
-	$(TOOL_ENV) uv run python scripts/dev_stack.py deps
+	$(TOOL_ENV) bun scripts/dev_stack.ts deps
 
 db-down: ## Stop the local dev database
-	$(TOOL_ENV) uv run python scripts/dev_stack.py stop
+	$(TOOL_ENV) bun scripts/dev_stack.ts stop
 
 db-status: ## Show local dev database stack status
-	$(TOOL_ENV) uv run python scripts/dev_stack.py status
+	$(TOOL_ENV) bun scripts/dev_stack.ts status
 
 db-logs: ## Show local dev database logs
-	$(TOOL_ENV) uv run python scripts/dev_stack.py logs
+	$(TOOL_ENV) bun scripts/dev_stack.ts logs
 
 db-reset: ## Reset the local dev database stack and apply migrations
-	$(TOOL_ENV) uv run python scripts/dev_stack.py reset
+	$(TOOL_ENV) bun scripts/dev_stack.ts reset
 
 smoke-real-import: ## Upload/import a real local file through the HTTP API (FILE=...)
 	@test -n "$(FILE)" || (echo "FILE is required, e.g. make smoke-real-import FILE=.iroha-data/imports/export.zip" >&2; exit 2)
-	$(TOOL_ENV) uv run python scripts/real_import_smoke.py "$(FILE)" --api-base "$(or $(API_BASE),http://127.0.0.1:8080)"
+	$(TOOL_ENV) bun scripts/real_import_smoke.ts "$(FILE)" --api-base "$(or $(API_BASE),http://127.0.0.1:8080)"
 
 smoke-local: ## Run real import smoke against the Podman Compose server and worker
 	@test -n "$(FILE)" || (echo "FILE is required, e.g. make smoke-local FILE=.iroha-data/imports/export.zip" >&2; exit 2)
-	$(TOOL_ENV) uv run python scripts/real_import_smoke.py "$(FILE)" --assert --allow-owner-setup --api-base "$(or $(API_BASE),http://127.0.0.1:8080)"
+	$(TOOL_ENV) bun scripts/real_import_smoke.ts "$(FILE)" --assert --allow-owner-setup --api-base "$(or $(API_BASE),http://127.0.0.1:8080)"
 
 soak-local: ## Run non-mutating HTTP soak checks against the Podman Compose stack
-	$(TOOL_ENV) uv run python scripts/local_stack_soak.py --allow-owner-setup $(SOAK_ARGS)
+	$(TOOL_ENV) bun scripts/local_stack_soak.ts --allow-owner-setup $(SOAK_ARGS)
 
 smoke-k3s-cache: ## Verify the live k3s Valkey cache (API_BASE=..., MONTH=...)
 	@test "$$(kubectl -n harus-core get configmap iroha-config -o jsonpath='{.data.IROHA_CACHE_BACKEND}')" = "valkey" || (echo "harus-core/iroha-config must select valkey" >&2; exit 1)
-	$(TOOL_ENV) uv run python scripts/k3s_cache_smoke.py --api-base "$(or $(API_BASE),https://iroha.h.azusachino.com)" --month "$(or $(MONTH),2099-01)"
+	$(TOOL_ENV) bun scripts/k3s_cache_smoke.ts --api-base "$(or $(API_BASE),https://iroha.h.azusachino.com)" --month "$(or $(MONTH),2099-01)"
 
 ## --- k3s local images (build with Podman, import straight into containerd; no registry) ---
 # Runtime stages build FROM the workstation's local-only shared base
@@ -217,27 +216,27 @@ smoke-k3s-cache: ## Verify the live k3s Valkey cache (API_BASE=..., MONTH=...)
 # harus-workstation repository -- and never pass --pull to these targets: the
 # base tag is not on any registry. See ops/k8s/README.md.
 image-server: ## Build iroha-server and import it into the local k3s containerd store (TAG=$(TAG))
-	$(TOOL_ENV) uv run python scripts/dev_stack.py build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) --target server -t $(IMAGE_NS)/iroha-server:$(TAG) -f ops/images/Containerfile.server .
-	$(TOOL_ENV) uv run python scripts/dev_stack.py save $(IMAGE_NS)/iroha-server:$(TAG) | sudo k3s ctr images import --all-platforms --digests --skip-digest-for-named -
+	$(TOOL_ENV) bun scripts/dev_stack.ts build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) --target server -t $(IMAGE_NS)/iroha-server:$(TAG) -f ops/images/Containerfile.server .
+	$(TOOL_ENV) bun scripts/dev_stack.ts save $(IMAGE_NS)/iroha-server:$(TAG) | sudo k3s ctr images import --all-platforms --digests --skip-digest-for-named -
 
 image-job: ## Build iroha-job and import it into the local k3s containerd store (TAG=$(TAG))
-	$(TOOL_ENV) uv run python scripts/dev_stack.py build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) --target job -t $(IMAGE_NS)/iroha-job:$(TAG) -f ops/images/Containerfile.server .
-	$(TOOL_ENV) uv run python scripts/dev_stack.py save $(IMAGE_NS)/iroha-job:$(TAG) | sudo k3s ctr images import --all-platforms --digests --skip-digest-for-named -
+	$(TOOL_ENV) bun scripts/dev_stack.ts build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) --target job -t $(IMAGE_NS)/iroha-job:$(TAG) -f ops/images/Containerfile.server .
+	$(TOOL_ENV) bun scripts/dev_stack.ts save $(IMAGE_NS)/iroha-job:$(TAG) | sudo k3s ctr images import --all-platforms --digests --skip-digest-for-named -
 
 image-db-migrate: ## Build iroha-db-migrate and import it into the local k3s containerd store (TAG=$(TAG))
-	$(TOOL_ENV) uv run python scripts/dev_stack.py build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) --target db-migrate -t $(IMAGE_NS)/iroha-db-migrate:$(TAG) -f ops/images/Containerfile.server .
-	$(TOOL_ENV) uv run python scripts/dev_stack.py save $(IMAGE_NS)/iroha-db-migrate:$(TAG) | sudo k3s ctr images import --all-platforms --digests --skip-digest-for-named -
+	$(TOOL_ENV) bun scripts/dev_stack.ts build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) --target db-migrate -t $(IMAGE_NS)/iroha-db-migrate:$(TAG) -f ops/images/Containerfile.server .
+	$(TOOL_ENV) bun scripts/dev_stack.ts save $(IMAGE_NS)/iroha-db-migrate:$(TAG) | sudo k3s ctr images import --all-platforms --digests --skip-digest-for-named -
 
 image-web: ## Build iroha-web and import it into the local k3s containerd store (TAG=$(TAG))
-	$(TOOL_ENV) uv run python scripts/dev_stack.py build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) -t $(IMAGE_NS)/iroha-web:$(TAG) -f ops/images/Containerfile.web --build-arg PUBLIC_IROHA_API_BASE= --build-arg PUBLIC_IROHA_VERSION=$(VERSION) --build-arg PUBLIC_IROHA_TIMEZONE=$(PUBLIC_IROHA_TIMEZONE) .
-	$(TOOL_ENV) uv run python scripts/dev_stack.py save $(IMAGE_NS)/iroha-web:$(TAG) | sudo k3s ctr images import --all-platforms --digests --skip-digest-for-named -
+	$(TOOL_ENV) bun scripts/dev_stack.ts build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) -t $(IMAGE_NS)/iroha-web:$(TAG) -f ops/images/Containerfile.web --build-arg PUBLIC_IROHA_API_BASE= --build-arg PUBLIC_IROHA_VERSION=$(VERSION) --build-arg PUBLIC_IROHA_TIMEZONE=$(PUBLIC_IROHA_TIMEZONE) .
+	$(TOOL_ENV) bun scripts/dev_stack.ts save $(IMAGE_NS)/iroha-web:$(TAG) | sudo k3s ctr images import --all-platforms --digests --skip-digest-for-named -
 
 images: image-server image-job image-db-migrate image-web ## Build and import all iroha images into the local k3s containerd store
 
 .PHONY: release-source-check images-local
 release-source-check: ## Verify annotated-tag/source and optional local OCI identity (TAG=... ARGS=...)
-	$(TOOL_ENV) uv run python scripts/release_source_check.py --tag "$(TAG)" $(ARGS)
+	$(TOOL_ENV) bun scripts/release_source_check.ts --tag "$(TAG)" $(ARGS)
 
 images-local: ## Build affected runtime consumers locally, without importing or publishing (TAG=...)
-	$(TOOL_ENV) uv run python scripts/dev_stack.py build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) --target server -t $(IMAGE_NS)/iroha-server:$(TAG) -f ops/images/Containerfile.server .
-	$(TOOL_ENV) uv run python scripts/dev_stack.py build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) -t $(IMAGE_NS)/iroha-web:$(TAG) -f ops/images/Containerfile.web --build-arg PUBLIC_IROHA_API_BASE= --build-arg PUBLIC_IROHA_VERSION=$(VERSION) --build-arg PUBLIC_IROHA_TIMEZONE=$(PUBLIC_IROHA_TIMEZONE) .
+	$(TOOL_ENV) bun scripts/dev_stack.ts build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) --target server -t $(IMAGE_NS)/iroha-server:$(TAG) -f ops/images/Containerfile.server .
+	$(TOOL_ENV) bun scripts/dev_stack.ts build --build-arg SOURCE_REVISION=$(SOURCE_REVISION) -t $(IMAGE_NS)/iroha-web:$(TAG) -f ops/images/Containerfile.web --build-arg PUBLIC_IROHA_API_BASE= --build-arg PUBLIC_IROHA_VERSION=$(VERSION) --build-arg PUBLIC_IROHA_TIMEZONE=$(PUBLIC_IROHA_TIMEZONE) .

@@ -16,7 +16,7 @@ apps/iroha-server/    Go service (cmd/iroha-server, pkg/{httpapi,activities,dail
 apps/iroha-job/       Go background worker service
 apps/iroha-web/       Svelte 5 + Vite web app (Bun workspace, Node LTS tooling)
 apps/iroha-server/db/migrations/   SQLx SQL migrations (00001_*.up/.down.sql)
-scripts/              uv-run Python dev scripts (dev_stack.py, real_import_smoke.py, db.py)
+scripts/              Bun TypeScript dev scripts (dev_stack.ts, real_import_smoke.ts, db.ts)
 docs/                 design docs
 ```
 
@@ -25,7 +25,7 @@ docs/                 design docs
 - **mise-first**: tools are pinned to minor versions in `.mise.toml` (`mise install`). `make` targets run through `mise exec --`; CI uses the same selection policy. Application
   dependencies use frozen lockfiles. Record actual tool versions for verification; see `docs/dev-runtime.md`.
 - **`make` is the task runner** — always reference `make <target>`. `make check` is the pre-commit gate; `make validate` is the pre-PR gate (both enforced by local hooks).
-- Migrations run through **SQLx CLI** via `make db-up` / `make db-reset` (which call `scripts/dev_stack.py`). There is **no** GORM AutoMigrate — the SQL migration is the source of truth and the
+- Migrations run through **SQLx CLI** via `make db-up` / `make db-reset` (which call `scripts/dev_stack.ts`). There is **no** GORM AutoMigrate — the SQL migration is the source of truth and the
   hand-written structs in `internal/models/models.go` must match it.
 
 ## Conventions
@@ -123,9 +123,9 @@ build and verify each affected consumer explicitly.
   truncate tables and delete the owner, so `apps/iroha-runtime/testdb` refuses any database not named `iroha_test*` (or declared throwaway with `IROHA_TEST_DB_DISPOSABLE=1`). Open test databases through
   `testdb.DSN(t)`, never `os.Getenv("DATABASE_URL")`.
 - Real end-to-end: run both the server (`make run`) and the background worker (`make run-job`) with a shared `IROHA_DATA_DIR` environment variable, then run `make smoke-real-import FILE=...`;
-  `real_import_smoke.py` also has `--assert` (delta / no-dup checks) and `--assert-reprocess` modes.
+  `real_import_smoke.ts` also has `--assert` (delta / no-dup checks) and `--assert-reprocess` modes.
 - Never run `make db-reset` casually — it wipes locally imported data.
 
 ## Gotchas
 
-- Root `.gitignore` was once a Python template; over-broad rules (e.g. bare `lib/`) silently ignored `apps/iroha-web/src/lib`. Watch template rules against this TS/Go monorepo.
+- Root `.gitignore` was once a generic language template; over-broad rules (e.g. bare `lib/`) silently ignored `apps/iroha-web/src/lib`. Watch template rules against this TS/Go monorepo.

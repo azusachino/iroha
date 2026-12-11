@@ -13,18 +13,19 @@ This is Iroha's quality contract. It covers the Go workspace, `scripts/`, the pr
 
 ## Blocking checks
 
-`make check` remains the blocking local and CI gate. It runs Go formatting, vet, lint and tests; API contract and Python script tests; theme, responsive and motion checks; web formatting, type checking and Vitest tests. Go, Python and web coverage are collected during those test runs, not by a second test pass.
+`make check` remains the blocking local and CI gate. It runs Go formatting, vet, lint and tests; API contract and Bun script tests; theme, responsive and motion checks; web formatting, type checking and Vitest tests. Go, Bun script and web coverage are collected during those test runs, not by a second test pass.
 
 | Dimension | Floor | Checked by |
 | --- | --- | --- |
 | Go statement coverage | >= 30.84% | `make test` (`go test -coverprofile` across `go.work`) |
-| Python combined statement/branch coverage | >= 36.66% | `make scripts-test` (`coverage run --branch`, excluding test files) |
+| Bun scripts line coverage | >= 66.77% | `make scripts-test` (`bun test scripts --coverage`, enforced by `scripts/scripts_coverage_check.ts`) |
+| Bun scripts function coverage | >= 70.39% | Same run; bun 1.4.5 does not enforce `coverageThreshold`, so the checker compares the reported totals |
 | Web statements | >= 10.34% | `make web-test` (`vitest run --coverage`, app and shared UI) |
 | Web branches | >= 12.21% | `make web-test` (`vitest run --coverage`, app and shared UI) |
 | Web functions | >= 8.60% | `make web-test` (`vitest run --coverage`, app and shared UI) |
 | Web lines | >= 10.30% | `make web-test` (`vitest run --coverage`, app and shared UI) |
 
-The floors use the measured baseline minus 0.5 percentage points to absorb small denominator changes. The initial baselines were Go 31.34% (3,211/10,246 statements), Python 37.16% combined coverage (971/2,553 statements and 289/838 branch outcomes), and web 10.84% statements, 12.71% branches, 9.10% functions, and 10.80% lines. The final 104-test Python run reports 37.30% after the new quality-tool tests were added; its floor remains anchored to the initial baseline. Python's combined percentage is the `coverage.py` total with branch measurement enabled. Web coverage includes all `iroha-web` and `iroha-shared` TypeScript/Svelte source; untested routes and components count as uncovered. Go excludes integration-tagged tests. These are starting floors, not aspirational coverage targets.
+The floors use the measured baseline minus 0.5 percentage points to absorb small denominator changes. The initial baselines were Go 31.34% (3,211/10,246 statements) and web 10.84% statements, 12.71% branches, 9.10% functions, and 10.80% lines. The script floor was re-measured on 2026-12-11 when the `scripts/` suite moved to Bun. The suite first measured 67.27% of lines and 70.89% of functions; adding the two orchestration scripts (`release_candidate`, `real_import_smoke`) and their fixture-server and fake-psql suites brought the whole suite to 68.30% of lines and 71.31% of functions, so each floor is the original baseline minus 0.5. Web coverage includes all `iroha-web` and `iroha-shared` TypeScript/Svelte source; untested routes and components count as uncovered. Go excludes integration-tagged tests. These are starting floors, not aspirational coverage targets.
 
 The quality-floor guard detects added suppressions, stubs and skips; deleted test files and test files whose assertion count fell (a rewritten assertion pairs with its replacement; only the net loss is flagged); removed or weakened `CONSTRAINTS.md` rules; and new exception rows. It reports rule and file only, not matched text. It is a diff guard, not a secret scanner or substitute for review.
 
@@ -81,3 +82,18 @@ Record an exception here only with a named owner, reason, and expiry. The floor 
 | E30 | test-deleted | scripts/quality_floor_guard_test.py | replaced by tools/tests/quality-floor-guard.test.ts, issue #238 cutover | haru | 2026-12-31 |
 | E31 | test-deleted | scripts/web_bundle_report_test.py | replaced by tools/tests/web-bundle-report.test.ts, issue #238 cutover | haru | 2026-12-31 |
 | E32 | assertion-removed | apps/iroha-web/e2e/reports-states.spec.ts | Removed the monthly from→to date-range assertions on .generated and .grapher-heading .period (the single-month from→to range is no longer rendered on /reports; .scope-statement asserts the selected/observed month and .generated asserts the generation timestamp, issue #236) | haru | 2026-12-31 |
+| E33 | test-deleted | scripts/db_test.py | replaced by scripts/db.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E34 | test-deleted | scripts/go_tasks_test.py | replaced by scripts/go_tasks.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E35 | test-deleted | scripts/dev_stack_test.py | replaced by scripts/dev_stack.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E36 | test-deleted | scripts/dev_watch_test.py | replaced by scripts/dev_watch.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E37 | test-deleted | scripts/release_source_check_test.py | replaced by scripts/release_source_check.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E38 | test-deleted | scripts/iroha_auth_test.py | replaced by scripts/iroha_auth.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E39 | test-deleted | scripts/k3s_cache_smoke_test.py | replaced by scripts/k3s_cache_smoke.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E40 | test-deleted | scripts/build_media_bridge_test.py | replaced by scripts/build_media_bridge.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E41 | test-deleted | scripts/iroha_cli_test.py | replaced by scripts/iroha_cli.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E42 | test-deleted | scripts/paypay_import_test.py | replaced by scripts/paypay_import.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E43 | test-deleted | scripts/local_checks_test.py | replaced by scripts/local_checks.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E44 | test-deleted | scripts/mobile_route_check_test.py | replaced by scripts/mobile_route_check.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E45 | test-made-easier | scripts/mobile_route_check.ts | The audited DOM selector names the accessible skip link (an anchor carrying the skip-link class), not a skipped test; the guard matches that class name | haru | 2027-01-31 |
+| E46 | rule-removed | CONSTRAINTS.md | Retired the interpreter-based script coverage floor with the script port; replaced by the measured Bun scripts line and function floors above | haru | 2027-01-31 |
+| E47 | test-deleted | scripts/real_import_smoke_test.py | replaced by scripts/real_import_smoke.test.ts, issue #278 cutover | haru | 2027-01-31 |

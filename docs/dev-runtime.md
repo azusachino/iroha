@@ -7,7 +7,7 @@ node the k3s cluster runs on), where mise manages project tools and native Podma
 with `podman-compose` owns containerized services. macOS (Apple Silicon) is a supported
 development host for the web loop (`web-fmt-check`, `web-check`, `web-test`, `e2e`) and
 DB-free Go checks (`test`, `contract-check`). Make remains the only task and lifecycle
-entrypoint; `scripts/dev_stack.py` implements its backend behavior.
+entrypoint; `scripts/dev_stack.ts` implements its backend behavior.
 
 The runtime design should be capability-based. The checked-in Compose files target the OCI-compatible Podman runtime; Docker compatibility is incidental and not the supported local contract.
 `make dev-up` starts the database first, waits for `pg_isready`, applies migrations, and then starts server, worker, and web so application containers do not race database initialization.
@@ -26,9 +26,9 @@ Use the checked-in `.mise.toml` to install the project tools:
 mise install
 ```
 
-Project tools follow LTS where available, otherwise latest stable: Node uses `lts`; Go, uv, Bun, SQLx CLI, rumdl and golangci-lint use `latest` in `.mise.toml`. uv selects stable Python3 through
-`.python-version`'s `>=3.14` request, matching `pyproject.toml`'s minimum. A bare `3` can select an incompatible older system Python before project setup. Application dependencies remain lockfile-controlled. Podman and its machine remain host prerequisites. Database readiness uses `pg_isready`
-inside PostGIS; no separate host PostgreSQL installation is required.
+Project tools follow LTS where available, otherwise latest stable: Node uses `lts`; Go, Bun, SQLx CLI, rumdl and golangci-lint use `latest` in `.mise.toml`. Iroha has no Python runtime: repository scripts are
+Bun TypeScript under `scripts/`, held to their own measured coverage floor, and application dependencies remain lockfile-controlled. Podman and its machine remain host prerequisites. Database readiness uses
+`pg_isready` inside PostGIS; no separate host PostgreSQL installation is required.
 
 Make automatically uses `mise exec --`, so the normal workflow stays unchanged:
 
@@ -78,7 +78,7 @@ integrity verification: after manually modifying ignored dependencies/build stat
 use `--force`. It does not cache browser, integration, builds or live checks and
 does not restore coverage/build outputs from earlier runs.
 
-The normal target enters mise once, verifies that Go/uv/Node/Bun/golangci-lint
+The normal target enters mise once, verifies that Go/Bun/golangci-lint
 are the executables selected by mise for this checkout, then invokes child Make
 targets directly with `TOOL_ENV=`. Keys include actual resolved paths and versions,
 not the `latest`/`lts` strings. If your shell already has those selected tools,
@@ -118,29 +118,26 @@ measured from exact-head CI, not inferred from local runs.
 References: [Playwright sharding](https://playwright.dev/docs/test-sharding) and
 [GitHub dependency caching](https://docs.github.com/en/actions/using-workflows/caching-dependencies-to-speed-up-workflows).
 
-## `uv`
+## `bun`
 
-Use `uv` for repo scripts, smoke checks, fixtures, import experiments, and one-off operational helpers.
+Use `bun` for repo scripts, smoke checks, fixtures, import experiments, and one-off operational helpers.
 
-Current repo files:
+Current repo shape:
 
 ```text
-pyproject.toml
-uv.lock
-.python-version
-main.py
+scripts/<name>.ts          one entry point per script
+scripts/<name>.test.ts     its bun test file
+scripts/<name>/            modules split out to keep every file under 400 lines
 ```
 
 Expected usage:
 
 ```bash
-uv run python main.py
-uv run python scripts/<name>.py
+bun scripts/<name>.ts
 ```
 
-Future scripts should prefer Python under `scripts/` or `pyscripts/` over shell when the logic is more than a thin command wrapper.
-
-`uv` manages Python script dependencies under the mise-provided Python/uv layer.
+Future scripts should prefer Bun TypeScript under `scripts/` over shell when the logic is more than a thin command wrapper, and should reach for Bun built-ins (`Bun.spawn`, `Bun.file`, `fetch`) before adding a
+dependency. `bun test scripts` is the suite; `make scripts-test` runs it with the coverage floor from `CONSTRAINTS.md`.
 
 ## Go Workspace
 
@@ -270,7 +267,7 @@ ops/local-dev/compose.yaml
   -> fixed private service names plus host-published developer ports
   -> named database volume and a shared `.iroha-data` bind mount
 
-scripts/dev_stack.py
+scripts/dev_stack.ts
   start     -> start/build the complete Podman Compose stack, wait for DB, apply migrations
   deps      -> start only Postgres, wait for DB, apply migrations
   stop      -> stop and remove stack containers/network
@@ -316,7 +313,7 @@ GET  /api/v1/activities
 GET  /api/v1/activities/{activityId}/route
 ```
 
-No manual `uv` environment setup is needed. Run repo scripts through mise or Make; `uv` uses the existing `pyproject.toml` and `uv.lock`.
+No separate runtime setup is needed. Run repo scripts through mise or Make; `make scripts-test` runs the Bun suite and its coverage floor.
 
 ## Postgres/PostGIS Runtime Shape
 
@@ -361,12 +358,12 @@ Preferred CLI:
 SQLx CLI (latest stable)
 ```
 
-The CLI comes from mise for both local development and CI. A `uv` script wraps common operations:
+The CLI comes from mise for both local development and CI. A Bun script wraps common operations:
 
 ```bash
-uv run python scripts/db.py apply
-uv run python scripts/db.py rollback
-uv run python scripts/db.py status
+bun scripts/db.ts apply
+bun scripts/db.ts rollback
+bun scripts/db.ts status
 ```
 
 The wrapper should read `DATABASE_URL` and pass it to the migration CLI. It should not contain schema logic.
@@ -418,7 +415,7 @@ make db-down
 make db-reset    # destructive: removes the database volume, then migrates
 ```
 
-The Makefile is intentionally thin. Lifecycle, readiness, migration, and command construction live in `scripts/dev_stack.py`; business/import exploration and smoke assertions live in uv scripts.
+The Makefile is intentionally thin. Lifecycle, readiness, migration, and command construction live in `scripts/dev_stack.ts`; business/import exploration and smoke assertions live in Bun scripts.
 
 `make dev-watch` polls source mtimes and rebuilds only affected Compose services. Go changes rebuild `server` and `job`; web changes rebuild `web`; Compose changes rebuild the affected profile. It is
 deliberately dependency-free and runs inside the same Podman machine.
