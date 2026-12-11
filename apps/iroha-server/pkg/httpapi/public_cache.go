@@ -72,6 +72,9 @@ func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *
 	if snap.Meta.Undated, err = s.publicUndatedCounts(loc); err != nil {
 		return nil, err
 	}
+	if snap.Meta.ScoreBuckets, snap.Meta.ScoreUnrated, err = s.publicScoreDistribution(loc, snap.Meta.Years); err != nil {
+		return nil, err
+	}
 	if err = publicexport.ValidateMeta(snap.Meta); err != nil {
 		return nil, err
 	}
@@ -123,6 +126,29 @@ func (s *Server) publicUndatedCounts(loc *time.Location) (publicexport.MetaUndat
 		}
 	}
 	return undated, nil
+}
+
+// publicScoreDistribution counts how many public records each family holds in
+// each normalised score bucket, per year and across every year. Like the year
+// index and the undated counts it is scope-independent: every year request
+// answers with the same distribution, so a chart never has to fetch a part to
+// draw one. years is the year index, so every family answers every year the
+// archive offers, with ten zeros where it holds nothing.
+func (s *Server) publicScoreDistribution(loc *time.Location, years []publicexport.MetaYear) (publicexport.ScoreBuckets, publicexport.ScoreUnrated, error) {
+	index := make([]int, 0, len(years))
+	for _, year := range years {
+		index = append(index, year.Year)
+	}
+	if s.deps.MediaService == nil {
+		buckets, unrated := publicexport.ScoreDistribution(nil, index)
+		return buckets, unrated, nil
+	}
+	counts, err := s.deps.MediaService.PublicScoreCounts(loc.String())
+	if err != nil {
+		return nil, nil, fmt.Errorf("count media scores: %w", err)
+	}
+	buckets, unrated := publicexport.ScoreDistribution(counts, index)
+	return buckets, unrated, nil
 }
 
 func (s *Server) publicYearIndex(loc *time.Location) ([]publicexport.MetaYear, error) {

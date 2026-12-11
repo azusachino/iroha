@@ -34,7 +34,10 @@ func Validate(summary activities.Summary, activityList []Activity, routes RouteF
 
 // ValidateMeta checks the archive index the meta part publishes. A negative
 // count is a counting bug, not an archive that lost records, so it must fail
-// here rather than reach the site as a nonsense number.
+// here rather than reach the site as a nonsense number. The score buckets are
+// held to their own contract: every published family answers every scope with
+// ten buckets and the matching unrated count, so a chart cannot read a missing
+// key as an empty one.
 func ValidateMeta(meta Meta) error {
 	for _, count := range []struct {
 		family string
@@ -47,6 +50,49 @@ func ValidateMeta(meta Meta) error {
 	} {
 		if count.n < 0 {
 			return fmt.Errorf("undated %s count %d must not be negative", count.family, count.n)
+		}
+	}
+	return validateScoreDistribution(meta)
+}
+
+// validateScoreDistribution checks the published score buckets against the
+// contract slice 28 builds the chart from: a key per published family, a scope
+// per year the archive offers plus "all", ten buckets in every array, a
+// non-negative count everywhere, and an unrated count for exactly the scopes
+// that have buckets.
+func validateScoreDistribution(meta Meta) error {
+	for _, family := range media.PublicFamilyNames() {
+		buckets, ok := meta.ScoreBuckets[family]
+		if !ok {
+			return fmt.Errorf("score_buckets is missing family %q", family)
+		}
+		unrated, ok := meta.ScoreUnrated[family]
+		if !ok {
+			return fmt.Errorf("score_unrated is missing family %q", family)
+		}
+		if _, ok := buckets[media.ScoreScopeAll]; !ok {
+			return fmt.Errorf("score_buckets.%s is missing the %q scope", family, media.ScoreScopeAll)
+		}
+		for scope, counts := range buckets {
+			if len(counts) != media.ScoreBucketCount {
+				return fmt.Errorf("score_buckets.%s.%s holds %d buckets, want %d", family, scope, len(counts), media.ScoreBucketCount)
+			}
+			for index, count := range counts {
+				if count < 0 {
+					return fmt.Errorf("score_buckets.%s.%s[%d] = %d must not be negative", family, scope, index, count)
+				}
+			}
+			if _, ok := unrated[scope]; !ok {
+				return fmt.Errorf("score_unrated.%s is missing scope %q", family, scope)
+			}
+		}
+		for scope, count := range unrated {
+			if count < 0 {
+				return fmt.Errorf("score_unrated.%s.%s = %d must not be negative", family, scope, count)
+			}
+			if _, ok := buckets[scope]; !ok {
+				return fmt.Errorf("score_buckets.%s is missing scope %q", family, scope)
+			}
 		}
 	}
 	return nil
@@ -78,6 +124,9 @@ func validateBook(book Book) error {
 		return fmt.Errorf("field too long")
 	}
 	if err := validateCoverURL(book.CoverURL); err != nil {
+		return err
+	}
+	if err := rejectPrivateEntryKeys(book); err != nil {
 		return err
 	}
 	if book.Status != StatusCompleted {
@@ -131,6 +180,9 @@ func validateMediaEntry(entry MediaEntry) error {
 		return fmt.Errorf("original title field too long")
 	}
 	if err := validateCoverURL(entry.CoverURL); err != nil {
+		return err
+	}
+	if err := rejectPrivateEntryKeys(entry); err != nil {
 		return err
 	}
 	if entry.Status != StatusCompleted && entry.Status != StatusInProgress {

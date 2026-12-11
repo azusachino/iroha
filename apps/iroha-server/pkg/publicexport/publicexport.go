@@ -273,6 +273,13 @@ type Meta struct {
 	ActivityCount  int         `json:"activity_count"`
 	Years          []MetaYear  `json:"years"`
 	Undated        MetaUndated `json:"undated"`
+	// ScoreBuckets and ScoreUnrated are the archive's score distribution:
+	// per family and per scope, how many titles fall in each normalised
+	// bucket and how many carry no rating. They are aggregate by
+	// construction, which is what keeps a per-title score out of the
+	// projection entirely.
+	ScoreBuckets ScoreBuckets `json:"score_buckets"`
+	ScoreUnrated ScoreUnrated `json:"score_unrated"`
 }
 
 // MetaUndated is the number of public records per family that carry no usable

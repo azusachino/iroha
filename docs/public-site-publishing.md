@@ -47,7 +47,7 @@ Each part serves only the rows below. Every other row, in any media type, stays 
 | `anime` | `anime_season`, `movie`, `ona`, `ova`, `special`. | `completed`, and `in_progress` not hidden from the continue shelf. |
 | `games` | `game`. | `completed`, and `in_progress` not hidden from the continue shelf. |
 | `manga` | `manga`, `one_shot`, `light_novel`. | `completed`, and `in_progress` not hidden from the continue shelf. |
-| `meta` | Snapshot generation time, route flag, activity count, the year index and the undated counts. | Not applicable. |
+| `meta` | Snapshot generation time, route flag, activity count, the year index, the undated counts and the aggregate score buckets. | Not applicable. |
 
 Planning, abandoned, and paused rows are not public. A paused row is an `in_progress` item hidden from the continue shelf.
 
@@ -60,7 +60,7 @@ An anime, game or manga entry also carries `date`, `date_basis` and `date_precis
 - `progress_units` and `progress_total` are null when the title has no counted unit.
 - `progress_total` is the progress record's own total when a source recorded one, else the item's stored count for the same unit: an anime in progress with `episode_count = 12` and no provider total serves `progress_total: 12`. A count is never borrowed across units, so a manga tracked in volumes has no `progress_total`. Values are served as stored: a position past its total (a re-watch, a special) ships as it is.
 - Manga progress counts volumes. The unit name is not published.
-- Scores, ratings, provider ids, external refs, matching metadata, notes and reading time are never published.
+- Provider ids, external refs, matching metadata, notes and reading time are never published. A per-title score, rating or rating scale is never published either; only the aggregate buckets `meta` carries below are.
 
 ## Scope: one calendar year per part
 
@@ -76,6 +76,22 @@ Every part takes `?year=`, so a visitor downloads one year instead of the whole 
 `meta` carries `years`, newest first, each with the public record count of every part (`activities`, `books`, `anime`, `games`, `manga`). That index is how the archive offers a year without fetching it first, and it replaces what an "every year" request used to be for.
 
 `meta` also carries `undated`, a separate object counting the public records per family that hold no usable date (`books`, `anime`, `games`, `manga`). It is never a row in `years`: an undated record belongs to no calendar year, so it cannot name one or be offered as one. The archive's Year control therefore lists calendar years only; each media panel ends with its own "Date unavailable (n)" group, which fetches `?year=undated` for that part when it is first opened (or immediately, when the selected year holds none of that family). Every count is present, and a family with no undated record reads `0`.
+
+### Score distribution (aggregate only)
+
+By owner decision (2026-12-11) the archive shows a score-distribution chart, and `meta` carries the aggregate it is drawn from: `score_buckets` and `score_unrated`, each keyed by family and then by scope, where a scope is `"all"` or a calendar year.
+
+```json
+"score_buckets": {"anime": {"all": [0, 0, 0, 0, 1, 2, 0, 3, 1, 4], "2026": [0, 0, 0, 0, 0, 1, 0, 2, 0, 3]}},
+"score_unrated": {"anime": {"all": 7, "2026": 2}}
+```
+
+- A title's score is its rating normalised onto `rating / rating_scale * 10`, taken from its latest rated state; a rating above its own scale is clamped into the top bucket. A title counts once, at that one rating.
+- The ten buckets are the half-open intervals `(0,1] … (9,10]`: index `i` holds a normalised score in `(i, i+1]`, and a score of exactly `0` is index `0`. A title with no rating at all is not a zero score; it is counted in `score_unrated` instead.
+- The year keys are the years `meta.years` offers, filed by the same date expression and the same `IROHA_TIMEZONE` as the parts, so one year's bucket total plus its unrated count equals that year's part rows. `"all"` covers every public record, dated or undated.
+- Every family answers every scope, with ten zeros where it holds no rated title, so a chart never reads a missing key as an empty one. Only public records are counted, under the same visibility rule as the parts.
+
+No per-title score, rating or rating scale is published anywhere: `publicexport.Validate*` rejects an entry that carries one, and `ValidateMeta` rejects a bucket array that is not ten counts long.
 
 Each `(part, year)` representation has its own ETag, so a year change is never served another year's cached body, and a changed row only re-downloads the year it belongs to.
 
