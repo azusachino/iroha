@@ -899,6 +899,76 @@ func TestDeriveWorkoutLapsFallsBackToSegmentEvents(t *testing.T) {
 	}
 }
 
+// TestDeriveWorkoutLapsReadsSegmentEventsAsIntervals reproduces the v0.7.0-rc5
+// symptom: an indoor 2 km run showing five laps (0:00, 0:00, 8:16, 4:34, 2:55)
+// with no distance or pace. The watch wrote BOTH kilometer and mile split
+// segments; each segment's `date` is its START and `duration` its length.
+// Document order (which the derivation must not reorder): km1 [0:00+8:16],
+// mile1 [0:00+12:50], km2 [8:16+7:29], mile2 partial [12:50+2:55], end
+// [15:45+0]. Treating each event's date as a lap END (the current behavior)
+// turns those dates into the observed 0/0/8:16/4:34/2:55 diffs. The correct
+// reading yields exactly the km-split series: lap 1 about 8:16 (496 s),
+// lap 2 about 7:29 (449 s), and no zero-length lap.
+func TestDeriveWorkoutLapsReadsSegmentEventsAsIntervals(t *testing.T) {
+	workout := appleWorkout{
+		WorkoutActivityType: "HKWorkoutActivityTypeRunning",
+		StartDate:           "2024-01-01 08:00:00 -0700",
+		EndDate:             "2024-01-01 08:15:45 -0700",
+		Duration:            "15.75",
+		DurationUnit:        "min",
+		TotalDistance:       "2",
+		TotalDistanceUnit:   "km",
+		SourceName:          "Watch",
+		MetadataEntries:     []appleMetadataEntry{{Key: "HKIndoorWorkout", Value: "1"}},
+		Events: []appleWorkoutEvent{
+			{Type: "HKWorkoutEventTypeSegment", Date: "2024-01-01 08:00:00 -0700", Duration: "8.2666666666666667", DurationUnit: "min"},
+			{Type: "HKWorkoutEventTypeSegment", Date: "2024-01-01 08:00:00 -0700", Duration: "12.8333333333333333", DurationUnit: "min"},
+			{Type: "HKWorkoutEventTypeSegment", Date: "2024-01-01 08:08:16 -0700", Duration: "7.4833333333333333", DurationUnit: "min"},
+			{Type: "HKWorkoutEventTypeSegment", Date: "2024-01-01 08:12:50 -0700", Duration: "2.9166666666666667", DurationUnit: "min"},
+			{Type: "HKWorkoutEventTypeSegment", Date: "2024-01-01 08:15:45 -0700", Duration: "0", DurationUnit: "min"},
+		},
+	}
+
+	activity, ok := workoutToActivity(workout)
+	if !ok {
+		t.Fatalf("workoutToActivity returned ok=false")
+	}
+
+	got := make([]int, 0, len(activity.Laps))
+	for _, lap := range activity.Laps {
+		duration := 0
+		if lap.DurationS != nil {
+			duration = *lap.DurationS
+		}
+		got = append(got, duration)
+	}
+
+	if len(activity.Laps) != 2 {
+		t.Fatalf("segment events must be read as intervals, producing the km split series (8:16, 7:29); got %d laps with durations %v", len(activity.Laps), got)
+	}
+
+	lap1 := activity.Laps[0]
+	if lap1.DurationS == nil || absDiff(*lap1.DurationS, 496) > 3 {
+		t.Errorf("lap 1 = %v, want about 496 s (8:16, the first km split)", lap1.DurationS)
+	}
+	lap2 := activity.Laps[1]
+	if lap2.DurationS == nil || absDiff(*lap2.DurationS, 449) > 3 {
+		t.Errorf("lap 2 = %v, want about 449 s (7:29, the second km split)", lap2.DurationS)
+	}
+	for _, lap := range activity.Laps {
+		if lap.DurationS != nil && *lap.DurationS == 0 {
+			t.Errorf("lap %d has zero length; a zero-duration trailing segment event must not become a lap: %+v", lap.LapNo, lap)
+		}
+	}
+}
+
+func absDiff(a, b int) int {
+	if a > b {
+		return a - b
+	}
+	return b - a
+}
+
 func TestWorkoutContentHashChangesWithEvents(t *testing.T) {
 	base := appleWorkout{
 		WorkoutActivityType: "HKWorkoutActivityTypeRunning",
