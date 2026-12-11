@@ -135,6 +135,7 @@ func decodeAppleSamplings(r io.Reader, windows []workoutWindow) error {
 		}
 		activity.Samplings = append(activity.Samplings, ActivitySampling{
 			SamplingType: samplingType,
+			Source:       rec.SourceName,
 			Ts:           ts,
 			Value:        value,
 			Unit:         rec.Unit,
@@ -166,14 +167,49 @@ func applyLapDistanceMetrics(activities []ActivityObservation) {
 	}
 }
 
-// applyActivityLapDistance sums the distance samples whose start falls in each
-// lap's [start, end) window, so a sample exactly on a lap boundary belongs to
-// the lap that starts there and never to both. Metric conversion uses the
-// sample's own unit.
+// lapDistanceSource names the one source whose distance samples describe the
+// activity's laps, or "" when there is no distance sample to attribute. The
+// owner's Watch and iPhone both log the same minutes of a run, so summing every
+// source's samples counted one run's kilometers twice. The workout's own source
+// wins whenever it logged distance samples, since that is the device the lap
+// events came from. Otherwise - the workout's source logged none, or the
+// activity carries no source name - the source with the most distance samples
+// in the workout window wins, and a tie goes to the lexically first name so
+// the choice is the same on every import of the same export.
+func lapDistanceSource(activity *ActivityObservation) string {
+	counts := make(map[string]int)
+	for _, sampling := range activity.Samplings {
+		if sampling.SamplingType == samplingTypeDistance {
+			counts[sampling.Source]++
+		}
+	}
+	if len(counts) == 0 {
+		return ""
+	}
+	if activity.SourceName != "" && counts[activity.SourceName] > 0 {
+		return activity.SourceName
+	}
+
+	best := ""
+	for source, count := range counts {
+		switch {
+		case best == "", count > counts[best], count == counts[best] && source < best:
+			best = source
+		}
+	}
+	return best
+}
+
+// applyActivityLapDistance sums the distance samples of the lap's own source
+// whose start falls in each lap's [start, end) window, so a sample exactly on
+// a lap boundary belongs to the lap that starts there and never to both.
+// Metric conversion uses the sample's own unit.
 func applyActivityLapDistance(activity *ActivityObservation) {
 	if len(activity.Laps) == 0 || len(activity.Samplings) == 0 {
 		return
 	}
+
+	source := lapDistanceSource(activity)
 
 	for i := range activity.Laps {
 		lap := &activity.Laps[i]
@@ -185,6 +221,9 @@ func applyActivityLapDistance(activity *ActivityObservation) {
 		sampled := false
 		for _, sampling := range activity.Samplings {
 			if sampling.SamplingType != samplingTypeDistance {
+				continue
+			}
+			if source != "" && sampling.Source != source {
 				continue
 			}
 			if sampling.Ts.Before(*lap.StartTs) || !sampling.Ts.Before(*lap.EndTs) {

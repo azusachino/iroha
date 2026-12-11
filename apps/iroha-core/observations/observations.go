@@ -119,13 +119,22 @@ type Activity struct {
 	CaloriesKcal     *float64
 	Laps             []Lap
 	Samplings        []Sampling
+	// SourceName is the device or app that wrote the activity itself, as the
+	// provider named it (Apple Health's <Workout sourceName>). It is parser
+	// context for choosing which source's samples describe this activity - no
+	// column stores it, and nothing may treat it as persisted provenance.
+	SourceName string
 }
 
 type Sampling struct {
 	SamplingType string
-	Ts           time.Time
-	Value        float64
-	Unit         string
+	// Source names the device or app the sample came from, when the provider
+	// says. Like Activity.SourceName it is in-memory parser context only: the
+	// samplings table has no column for it.
+	Source string
+	Ts     time.Time
+	Value  float64
+	Unit   string
 }
 
 type SleepSegment struct {

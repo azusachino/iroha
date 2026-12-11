@@ -159,6 +159,7 @@ func workoutToActivity(workout appleWorkout) (ActivityObservation, bool) {
 		SourceKind:       KindAppleHealthExport,
 		SourceActivityID: externalID,
 		ContentHash:      contentHash,
+		SourceName:       workout.SourceName,
 	}
 
 	applyWorkoutStatistics(&activity, workout.Statistics)
