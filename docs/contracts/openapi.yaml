@@ -387,7 +387,7 @@ paths:
     get:
       tags: [public]
       summary: When the public projection was built.
-      description: "When the public projection was built: one entry per browsable year with that year's public record count per part, and a separate undated object counting the public records per family that carry no usable date, so the archive can offer both without fetching a part to find out. Exact-byte ETag also changes on metadata generation-time changes (ADR-0010); Cache-Control public, max-age=86400."
+      description: "When the public projection was built: one entry per browsable year with that year's public record count per part, a separate undated object counting the public records per family that carry no usable date, and the aggregate score distribution per family, per year and for all years. The archive can offer any of them without fetching a part to find out, and the score data is aggregate only: no entry anywhere in this API carries a title's own score, rating or rating scale. Exact-byte ETag also changes on metadata generation-time changes (ADR-0010); Cache-Control public, max-age=86400."
       security: []
       parameters:
         - $ref: "#/components/parameters/PublicIfMatch"
@@ -409,12 +409,56 @@ paths:
                       additionalProperties: true
                   undated:
                     type: object
-                    description: "Public records per family with no usable date. Never a row in years: an undated record belongs to no calendar year."
+                    description: "Public records per family with no completion date, no start date and no provider list-entry time. Never a row in years: an undated record belongs to no calendar year."
                     properties:
                       books: { type: integer, minimum: 0 }
                       anime: { type: integer, minimum: 0 }
                       games: { type: integer, minimum: 0 }
                       manga: { type: integer, minimum: 0 }
+                  score_buckets:
+                    type: object
+                    additionalProperties: false
+                    required: [books, anime, games, manga]
+                    description: "How many public titles of each family fall in each score bucket, per calendar year and for all years. A title counts once, at its latest rating normalised as rating / rating_scale * 10; only these aggregate counts are published, never a title's own score or rating."
+                    properties:
+                      books:
+                        {
+                          $ref: "#/components/schemas/PublicScoreFamilyBuckets",
+                        }
+                      anime:
+                        {
+                          $ref: "#/components/schemas/PublicScoreFamilyBuckets",
+                        }
+                      games:
+                        {
+                          $ref: "#/components/schemas/PublicScoreFamilyBuckets",
+                        }
+                      manga:
+                        {
+                          $ref: "#/components/schemas/PublicScoreFamilyBuckets",
+                        }
+                  score_unrated:
+                    type: object
+                    additionalProperties: false
+                    required: [books, anime, games, manga]
+                    description: "How many public titles of each family carry no rating at all, per calendar year and for all years. Keyed by exactly the scopes score_buckets uses, so one scope's bucket total plus its unrated count is that scope's rows, and a family with nothing rated answers ten zeros rather than a missing key."
+                    properties:
+                      books:
+                        {
+                          $ref: "#/components/schemas/PublicScoreFamilyUnrated",
+                        }
+                      anime:
+                        {
+                          $ref: "#/components/schemas/PublicScoreFamilyUnrated",
+                        }
+                      games:
+                        {
+                          $ref: "#/components/schemas/PublicScoreFamilyUnrated",
+                        }
+                      manga:
+                        {
+                          $ref: "#/components/schemas/PublicScoreFamilyUnrated",
+                        }
                 additionalProperties: true
         "304":
           $ref: "#/components/responses/PublicNotModified"
@@ -2157,6 +2201,44 @@ components:
             type: string,
             description: "Same-origin cover path (/public/v1/media/{id}/cover?v=<hash>); absent when the item records no cover.",
           }
+        date:
+          {
+            type: string,
+            description: "Calendar date (YYYY-MM-DD) the archive files this record under: its completion date, else its start date, else the provider's own list-entry update time. Absent only when the record has no usable date at all. A month or year date carries a representative first day, so render it through date_precision and never print that day.",
+          }
+        date_basis:
+          {
+            type: string,
+            enum: [completed, started, list_updated],
+            description: 'Which field resolved date. list_updated is the provider''s recorded list-entry time, not proof of consumption, so the archive labels it "logged" rather than finished or started.',
+          }
+        date_precision:
+          {
+            type: string,
+            enum: [day, month, year],
+            description: "How much of date the source supplied. A logged date is always day precision because it comes from an instant.",
+          }
+    PublicScoreFamilyBuckets:
+      type: object
+      additionalProperties:
+        { $ref: "#/components/schemas/PublicScoreBucketCounts" }
+      required: [all]
+      description: "One family's score distribution, keyed by scope: all for every public record, dated or not, or one four-digit calendar year filed by the archive date in the server's timezone."
+      properties:
+        all: { $ref: "#/components/schemas/PublicScoreBucketCounts" }
+    PublicScoreBucketCounts:
+      type: array
+      minItems: 10
+      maxItems: 10
+      description: "Ten bucket counts against a 0-10 normalised score. Index i holds the public titles whose score is in (i, i+1]; a score of exactly 0 sits in index 0 and a perfect score sits in index 9."
+      items: { type: integer, minimum: 0 }
+    PublicScoreFamilyUnrated:
+      type: object
+      additionalProperties: { type: integer, minimum: 0 }
+      required: [all]
+      description: "One family's count of public titles that carry no rating at all, keyed by the scopes score_buckets uses."
+      properties:
+        all: { type: integer, minimum: 0 }
     MetricDimension:
       type: object
       additionalProperties: false

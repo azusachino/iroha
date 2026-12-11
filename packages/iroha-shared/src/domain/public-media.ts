@@ -17,7 +17,24 @@ export interface PublicMediaEntry {
   progress_total: number | null;
   started_at?: string | null;
   finished_at?: string | null;
+  /**
+   * The calendar date (`YYYY-MM-DD`) the archive files this record under, and
+   * how it was resolved: a completion, a start, or the provider's own
+   * list-entry update. Omitted together when the record has no usable date.
+   * `date_precision` says how much of the date the source supplied, so a month
+   * or year date carries a representative first day and must never be rendered
+   * as that day.
+   */
+  date?: string | null;
+  date_basis?: PublicDateBasis | null;
+  date_precision?: PublicDatePrecision | null;
 }
+
+/** Which field resolved a record's archive date. */
+export type PublicDateBasis = "completed" | "started" | "list_updated";
+
+/** How much of a date the source supplied, coarse to exact. */
+export type PublicDatePrecision = "day" | "month" | "year";
 
 /** Cover thumbnail size in CSS pixels: 3:4, so the row cannot shift. */
 export const PUBLIC_COVER_WIDTH = 60;
@@ -74,9 +91,23 @@ export interface PublicMediaRow {
    * no counted unit. Never "0/0".
    */
   progress: PublicMediaProgress | null;
-  /** Calendar date (YYYY-MM-DD) of the finish, else the start, else null. */
+  /** Calendar date (YYYY-MM-DD) the row is filed under; null when undated. */
   date: string | null;
-  dateLabel: "Finished" | "Started" | null;
+  /** What that date is; "Logged" marks a provider list-update, not a finish. */
+  dateLabel: "Finished" | "Started" | "Logged" | null;
+  /** How much of `date` the source supplied; null when the row has no date. */
+  datePrecision: PublicDatePrecision | null;
+  /** The date as a reader sees it: "2024-03-02", "May 2024" or "2024". */
+  dateText: string | null;
+  /**
+   * The `<time datetime>` value. A coarse date states only the part the source
+   * supplied ("2024-05", "2024"), never a day it did not.
+   */
+  dateTime: string | null;
+  /** The heading this row groups under: "2024-05", "2024" or "undated". */
+  groupKey: string;
+  /** That heading's text: "May 2024", "2024" or "Date unavailable". */
+  groupLabel: string;
 }
 
 /** A row's counted progress: what it says, and the bar it draws when it has one. */
