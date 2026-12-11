@@ -1,27 +1,44 @@
-import { onMount, untrack } from "svelte";
-import { replaceState } from "$app/navigation";
+import { onMount } from "svelte";
 import { page } from "$app/state";
 import {
   getSleepBounds,
-  listSleep,
   listSleepAggregates,
   type SleepAggregateBucket,
-  type SleepSession,
-  type Page,
 } from "$lib/api";
-import { formatDateOnly, formatMonth } from "$lib/format";
 import { currentYear, yearOptionsInRange } from "@iroha/shared/format/month";
 import {
   currentCalendarScope,
-  parseCalendarScope,
   readCalendarScope,
-  scopeFromParts,
   serializeCalendarScope,
-  writeCalendarScope,
   type DateBounds,
 } from "@iroha/shared/format/scope";
 import { IROHA_TIMEZONE } from "$lib/config";
 import { createAsyncResource } from "$lib/asyncResource.svelte";
+
+import {
+  activeStageSecondsFor,
+  architectureStagesFor,
+  availableSummaryFor,
+  averageAsleepFor,
+  averageEfficiencyFor,
+  heroEyebrowFor,
+  monthMaxAsleepFor,
+  yearMaxSessionsFor,
+  focusedBucketFor,
+  formatPeriod,
+  nightsHeadingFor,
+  periodMonthOptions,
+  periodYearOptions,
+  rollupBucketsFor,
+  sleepSummaryFor,
+  visibleMonthBuckets,
+  visibleYearBuckets,
+} from "./night-buckets";
+import {
+  readPeriodFromSearch,
+  syncPeriodUrl as writePeriodUrl,
+} from "./night-url";
+import { createNightSessions } from "./night-sessions.svelte";
 
 // All state, derivations, and data loading for the Night route, kept out of
 // the .svelte file so the template isn't interleaved with ~350 lines of
@@ -46,10 +63,11 @@ export function createNightState() {
 
   let selectedYear = $state(initialYear);
   let selectedMonth = $state(initialMonth);
-  const sessionsResource = createAsyncResource<{
-    date?: string;
-    value: Page<SleepSession>;
-  }>();
+  const night = createNightSessions({
+    pageSize: PAGE_SIZE,
+    scope: () => selectedScope(),
+  });
+  const sessionsResource = night.sessionsResource;
   const yearResource = createAsyncResource<SleepAggregateBucket[]>();
   const monthResource = createAsyncResource<SleepAggregateBucket[]>();
   const lifetimeResource = createAsyncResource<SleepAggregateBucket[]>();
@@ -60,24 +78,6 @@ export function createNightState() {
       : selectedYear
         ? yearResource
         : lifetimeResource,
-  );
-  const sessions = $derived(sessionsResource.data?.value.items ?? []);
-  let selected = $state<SleepSession | null>(null);
-  const pageResource = createAsyncResource<Page<SleepSession>>();
-  let pendingPage = $state<typeof sessionsResource.data>(null);
-  const loadMoreError = $derived(
-    pendingPage === sessionsResource.data ? pageResource.error : null,
-  );
-  const loadingMore = $derived(
-    pageResource.loading &&
-      pendingPage != null &&
-      pendingPage === sessionsResource.data &&
-      pendingPage.date === selectedScope().date,
-  );
-  const hasMore = $derived(
-    (sessionsResource.data?.value.has_more ?? false) &&
-      !sessionsResource.loading &&
-      sessionsResource.data?.date === selectedScope().date,
   );
   let loadMoreSentinel = $state<HTMLDivElement>();
   let nightListContainer = $state<HTMLDivElement>();
@@ -92,189 +92,69 @@ export function createNightState() {
   let hoveredStage = $state<string | null>(null);
 
   const loadedMainSleep = $derived(
-    sessions.filter((session) => session.is_main_sleep),
+    night.sessions.filter((session) => session.is_main_sleep),
   );
   const monthlyBuckets = $derived(monthBuckets.toReversed());
   const yearlyBuckets = $derived(yearBuckets.toReversed());
-  const periodYears = $derived(
-    bounds.min
-      ? yearOptionsInRange(bounds)
-      : selectedYear
-        ? [selectedYear]
-        : [],
+  const periodYears = $derived(periodYearOptions(bounds, selectedYear));
+  const periodMonths = $derived(
+    periodMonthOptions(selectedYear, selectedMonth, bounds),
   );
-  // Full "YYYY-MM" period values (this page's own month convention), not
-  // month.ts's bare 1-12 -- built directly from bounds rather than reusing
-  // monthOptionsInRange, which returns the other convention. Newest first,
-  // matching yearOptionsInRange's and monthOptionsInRange's own convention.
-  const periodMonths = $derived.by(() => {
-    if (!selectedYear) return [];
-    if (!bounds.min || !bounds.max)
-      return selectedMonth
-        ? [
-            {
-              value: selectedMonth,
-              label: formatPeriod(selectedMonth, "month"),
-            },
-          ]
-        : [];
-    const minYear = bounds.min.slice(0, 4);
-    const maxYear = bounds.max.slice(0, 4);
-    if (selectedYear < minYear || selectedYear > maxYear) return [];
-    const start = selectedYear === minYear ? Number(bounds.min.slice(5, 7)) : 1;
-    const end = selectedYear === maxYear ? Number(bounds.max.slice(5, 7)) : 12;
-    const options: { value: string; label: string }[] = [];
-    for (let month = end; month >= start; month--) {
-      const period = `${selectedYear}-${String(month).padStart(2, "0")}`;
-      options.push({
-        value: period,
-        label: formatPeriod(`${period}-01T00:00:00Z`, "month"),
-      });
-    }
-    return options;
-  });
   const visibleYears = $derived(
-    selectedYear === ""
-      ? yearlyBuckets
-      : yearlyBuckets.filter(
-          (bucket) => bucket.period.slice(0, 4) === selectedYear,
-        ),
+    visibleYearBuckets(yearlyBuckets, selectedYear),
   );
   const visibleMonths = $derived(
-    monthlyBuckets.filter((bucket) => {
-      const period = bucket.period.slice(0, 7);
-      return (
-        (selectedYear === "" || period.slice(0, 4) === selectedYear) &&
-        (selectedMonth === "" || period === selectedMonth)
-      );
-    }),
+    visibleMonthBuckets(monthlyBuckets, selectedYear, selectedMonth),
   );
   const focusedBucket = $derived(
-    selectedMonth !== ""
-      ? monthBuckets.find(
-          (bucket) => bucket.period.slice(0, 7) === selectedMonth,
-        )
-      : selectedYear !== ""
-        ? yearBuckets.find(
-            (bucket) => bucket.period.slice(0, 4) === selectedYear,
-          )
-        : null,
+    focusedBucketFor(monthBuckets, yearBuckets, selectedMonth, selectedYear),
   );
   const isPeriodFiltered = $derived(selectedYear !== "");
-  // These reads cover ALL history, so a successful inventory can project a
-  // new selected period immediately. Missing buckets are zero only on success.
-  const sleepSummary = $derived.by<SleepAggregateBucket | null>(() => {
-    if (aggregatesResource.data == null) return null;
-    const bucket = selectedMonth
-      ? monthBuckets.find((bucket) => bucket.period === selectedMonth)
-      : selectedYear
-        ? yearBuckets.find((bucket) => bucket.period === selectedYear)
-        : lifetimeBucket;
-    return bucket ?? emptyBucket(selectedMonth || selectedYear || "lifetime");
-  });
-  const availableSummary = $derived.by(() => {
-    if (sleepSummary) return null;
-    if (selectedYear && yearResource.data) {
-      const year =
-        yearResource.data.find((bucket) => bucket.period === selectedYear) ??
-        emptyBucket(selectedYear);
-      return { scope: selectedYear, summary: year };
-    }
-    if (lifetimeResource.data)
-      return {
-        scope: "Lifetime",
-        summary: lifetimeBucket ?? emptyBucket("lifetime"),
-      };
-    return null;
-  });
+  const sleepSummary = $derived(
+    sleepSummaryFor(
+      { monthBuckets, yearBuckets, lifetimeBucket },
+      selectedMonth,
+      selectedYear,
+      aggregatesResource.data != null,
+    ),
+  );
+  const availableSummary = $derived(
+    availableSummaryFor(sleepSummary, {
+      selectedYear,
+      hasYearInventory: yearResource.data != null,
+      yearBuckets: yearResource.data ?? [],
+      hasLifetimeInventory: lifetimeResource.data != null,
+      lifetimeBucket,
+    }),
+  );
   const sleepScope = $derived(selectedMonth || selectedYear || "Lifetime");
   const rollupGranularity = $derived<"month" | "year">(
     selectedYear === "" ? "year" : "month",
   );
-  const rollupBuckets = $derived.by(() => {
-    if (selectedMonth !== "") return [];
-    if (selectedYear !== "") {
-      return monthBuckets.filter(
-        (bucket) => bucket.period.slice(0, 4) === selectedYear,
-      );
-    }
-    return yearBuckets;
-  });
-  const averageAsleep = $derived(
-    sleepSummary && sleepSummary.main_sleep_count > 0
-      ? sleepSummary.average_asleep_s
-      : null,
+  const rollupBuckets = $derived(
+    rollupBucketsFor(monthBuckets, yearBuckets, selectedMonth, selectedYear),
   );
-  const averageEfficiency = $derived(
-    sleepSummary && sleepSummary.main_sleep_count > 0
-      ? sleepSummary.average_efficiency
-      : null,
+  const averageAsleep = $derived(averageAsleepFor(sleepSummary));
+  const averageEfficiency = $derived(averageEfficiencyFor(sleepSummary));
+  const heroEyebrow = $derived(
+    heroEyebrowFor({
+      isPeriodFiltered,
+      wakeDate: night.selected?.wake_date ?? null,
+      selectedMonth,
+      selectedYear,
+    }),
   );
-  const heroEyebrow = $derived.by(() => {
-    if (!isPeriodFiltered) {
-      return `Last night · ${selected ? formatDateOnly(selected.wake_date) : ""}`;
-    }
-    const periodLabel = selectedMonth
-      ? formatPeriod(`${selectedMonth}-01T00:00:00Z`, "month")
-      : selectedYear;
-    return `Selected night · ${periodLabel}`;
-  });
-  const nightsHeading = $derived(
-    selectedMonth !== ""
-      ? "Sessions in selected month"
-      : "Recent session detail",
-  );
-  const monthMaxAsleep = $derived(
-    Math.max(1, ...monthBuckets.map((bucket) => bucket.average_asleep_s)),
-  );
-  const yearMaxSessions = $derived(
-    Math.max(1, ...yearBuckets.map((bucket) => bucket.session_count)),
-  );
-  const architectureStages = $derived([
-    { name: "Core", value: selected?.core_s ?? 0, color: "var(--accent)" },
-    { name: "Deep", value: selected?.deep_s ?? 0, color: "var(--accent-2)" },
-    { name: "REM", value: selected?.rem_s ?? 0, color: "var(--ring-move)" },
-    {
-      name: "Awake",
-      value: selected?.awake_s ?? 0,
-      color: "var(--ring-exercise)",
-    },
-    ...(selected?.unspecified_s
-      ? [
-          {
-            name: "Unspecified",
-            value: selected.unspecified_s,
-            color: "var(--text-muted)",
-          },
-        ]
-      : []),
-  ]);
+  const nightsHeading = $derived(nightsHeadingFor(selectedMonth));
+  const monthMaxAsleep = $derived(monthMaxAsleepFor(monthBuckets));
+  const yearMaxSessions = $derived(yearMaxSessionsFor(yearBuckets));
+  const architectureStages = $derived(architectureStagesFor(night.selected));
   const activeStage = $derived(hoveredStage ?? selectedStage);
   const activeStageSeconds = $derived(
-    activeStage === "Core"
-      ? (selected?.core_s ?? 0)
-      : activeStage === "Deep"
-        ? (selected?.deep_s ?? 0)
-        : activeStage === "REM"
-          ? (selected?.rem_s ?? 0)
-          : activeStage === "Awake"
-            ? (selected?.awake_s ?? 0)
-            : (selected?.unspecified_s ?? 0),
+    activeStageSecondsFor(activeStage, night.selected),
   );
 
   function syncPeriodUrl() {
-    const url = new URL(window.location.href);
-    writeCalendarScope(
-      url.searchParams,
-      selectedMonth
-        ? (parseCalendarScope(selectedMonth) ?? scopeFromParts(selectedYear))
-        : scopeFromParts(selectedYear),
-    );
-    if (url.search !== window.location.search) replaceState(url, page.state);
-  }
-
-  function selectSession(session: SleepSession) {
-    selected = session;
+    writePeriodUrl(selectedYear, selectedMonth);
   }
 
   function selectedScope(): { date?: string } {
@@ -284,42 +164,7 @@ export function createNightState() {
   }
 
   async function loadSessions(append = false, forceRefresh = false) {
-    const scope = selectedScope();
-    if (append) {
-      const previous = sessionsResource.data;
-      if (!hasMore || !previous?.value.next_cursor || loadingMore) return;
-      pendingPage = previous;
-      const next = await pageResource.run(() =>
-        listSleep(
-          {
-            limit: PAGE_SIZE,
-            cursor: previous.value.next_cursor!,
-            ...scope,
-          },
-          { forceRefresh },
-        ),
-      );
-      if (
-        !next ||
-        sessionsResource.data !== previous ||
-        selectedScope().date !== scope.date ||
-        sessionsResource.loading
-      )
-        return;
-      sessionsResource.mutate(() => ({
-        date: scope.date,
-        value: { ...next, items: [...previous.value.items, ...next.items] },
-      }));
-      pendingPage = sessionsResource.data;
-      return;
-    }
-    pageResource.invalidate();
-    pendingPage = null;
-    const result = await sessionsResource.run(async () => ({
-      date: scope.date,
-      value: await listSleep({ limit: PAGE_SIZE, ...scope }, { forceRefresh }),
-    }));
-    if (result) selected = result.value.items[0] ?? null;
+    await night.loadSessions(append, forceRefresh);
   }
 
   async function hardRefresh() {
@@ -346,10 +191,13 @@ export function createNightState() {
   }
 
   $effect(() => {
-    if (!loadMoreSentinel || !hasMore || loadMoreError) return;
+    if (!loadMoreSentinel || !night.hasMore || night.loadMoreError) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!loadMoreError && entries.some((entry) => entry.isIntersecting))
+        if (
+          !night.loadMoreError &&
+          entries.some((entry) => entry.isIntersecting)
+        )
           void loadSessions(true);
       },
       { root: nightListContainer ?? null, rootMargin: "120px" },
@@ -402,18 +250,10 @@ export function createNightState() {
   // Re-read URL searchParams on browser history popstate (e.g. Back button)
   onMount(() => {
     const handlePopState = () => {
-      const scope = readCalendarScope(page.url.searchParams, {
-        fallback: defaultScope,
-        allowDay: false,
-      });
-      const urlYear =
-        scope.kind === "year" || scope.kind === "month"
-          ? String(scope.year)
-          : scope.kind === "lifetime"
-            ? ""
-            : currentYear(new Date(), IROHA_TIMEZONE);
-      const urlMonth =
-        scope.kind === "month" ? (serializeCalendarScope(scope) as string) : "";
+      const { year: urlYear, month: urlMonth } = readPeriodFromSearch(
+        page.url.searchParams,
+        defaultScope,
+      );
 
       if (urlYear !== selectedYear || urlMonth !== selectedMonth) {
         selectedYear = urlYear;
@@ -446,19 +286,19 @@ export function createNightState() {
     loadBounds,
     hardRefresh,
     get sessions() {
-      return sessions;
+      return night.sessions;
     },
     get selected() {
-      return selected;
+      return night.selected;
     },
     get loadingMore() {
-      return loadingMore;
+      return night.loadingMore;
     },
     get loadMoreError() {
-      return loadMoreError;
+      return night.loadMoreError;
     },
     get hasMore() {
-      return hasMore;
+      return night.hasMore;
     },
     get loadMoreSentinel() {
       return loadMoreSentinel;
@@ -552,31 +392,8 @@ export function createNightState() {
     },
     changeYear,
     changeMonth,
-    selectSession,
+    selectSession: night.selectSession,
     loadSessions,
     formatPeriod,
   };
-}
-
-function emptyBucket(period: string): SleepAggregateBucket {
-  return {
-    period,
-    session_count: 0,
-    main_sleep_count: 0,
-    nap_count: 0,
-    observed_wake_dates: 0,
-    average_asleep_s: 0,
-    average_time_in_bed_s: 0,
-    average_efficiency: 0,
-    core_s: 0,
-    deep_s: 0,
-    rem_s: 0,
-    awake_s: 0,
-    unspecified_s: 0,
-  };
-}
-
-function formatPeriod(period: string, granularity: "month" | "year"): string {
-  if (granularity === "year") return period.slice(0, 4);
-  return formatMonth(period.slice(0, 7));
 }
