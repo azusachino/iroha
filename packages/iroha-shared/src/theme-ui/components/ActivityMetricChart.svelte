@@ -4,12 +4,14 @@
   import type { MetricSeriesResponse } from "../../components/metric-series";
   import BarChart from "./BarChart.svelte";
   import RetryNotice from "./RetryNotice.svelte";
-  import {
-    formatCanonicalMonth,
-    formatDistance,
-    formatSport,
-  } from "../../format/format";
+  import { formatSport } from "../../format/format";
   import { sportColor } from "../../domain/sport";
+  import {
+    activityMetricSeries,
+    formatKm,
+    formatTime,
+    labelForPeriod,
+  } from "./activity-metric-series";
 
   let {
     series,
@@ -30,110 +32,7 @@
   } = $props();
 
   let panel = $state<HTMLElement>();
-  type Point = { period: string; value: number | null; observed_days: number };
-
-  function pointsFor(item: MetricSeriesResponse["series"][number]): Point[] {
-    return item.points.map((point) => ({
-      period: point.period,
-      value: "value" in point ? (point.value ?? null) : null,
-      observed_days: point.observed_days,
-    }));
-  }
-
-  function aggregateValues(
-    response: MetricSeriesResponse | null | undefined,
-    periodsToRead: string[],
-    divisor = 1,
-  ): (number | null)[] {
-    return periodsToRead.map((period) => {
-      let total = 0;
-      let observed = false;
-      for (const item of response?.series ?? []) {
-        const point = pointsFor(item).find(
-          (candidate) => candidate.period === period,
-        );
-        if (point?.value != null) {
-          total += point.value;
-          observed = true;
-        }
-      }
-      return observed ? total / divisor : null;
-    });
-  }
-
-  function labelForPeriod(period: string): string {
-    if (/^\d{4}-\d{2}$/.test(period)) return formatCanonicalMonth(period);
-    return period;
-  }
-
-  const periods = $derived(
-    series?.series[0]?.points.map((point) => point.period) ?? [],
-  );
-  const observedPeriodCount = $derived(
-    new Set(
-      (series?.series ?? []).flatMap((item) =>
-        pointsFor(item)
-          .filter((point) => point.value != null)
-          .map((point) => point.period),
-      ),
-    ).size,
-  );
-  const expectedPeriodCount = $derived(
-    Math.max(
-      0,
-      ...(series?.series ?? []).map((item) => item.coverage.expected_periods),
-    ),
-  );
-  const totalDistance = $derived(aggregateValues(series, periods, 1000));
-  const totalDuration = $derived(aggregateValues(durationSeries, periods));
-  function observedDaysFor(
-    response: MetricSeriesResponse | null | undefined,
-    period: string,
-  ): number {
-    return (response?.series ?? []).reduce(
-      (max, item) =>
-        Math.max(
-          max,
-          pointsFor(item).find((point) => point.period === period)
-            ?.observed_days ?? 0,
-        ),
-      0,
-    );
-  }
-  const sportBreakdown = $derived(
-    (series?.series ?? [])
-      .map((item) => {
-        const sport = item.dimensions.sport ?? "all";
-        const total = pointsFor(item).reduce(
-          (sum, point) => sum + (point.value ?? 0),
-          0,
-        );
-        return { sport, total: total / 1000 };
-      })
-      .filter((item) => item.total > 0)
-      .sort((left, right) => right.total - left.total),
-  );
-  const tableRows = $derived(
-    periods
-      .map((period, index) => ({
-        period,
-        value: totalDistance[index],
-        duration: totalDuration[index],
-        observedDays: observedDaysFor(series, period),
-      }))
-      .toReversed(),
-  );
-
-  function formatKm(value: number): string {
-    return formatDistance(value * 1000);
-  }
-
-  function formatTime(value: number): string {
-    const seconds = Math.round(value);
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    return hours ? `${hours}h ${minutes}m` : `${minutes}m`;
-  }
+  const metrics = $derived(activityMetricSeries(series, durationSeries));
 </script>
 
 <section
@@ -159,7 +58,8 @@
     </div>
     {#if series}
       <span class="coverage"
-        >{observedPeriodCount} / {expectedPeriodCount} periods observed</span
+        >{metrics.observedPeriodCount} / {metrics.expectedPeriodCount} periods
+        observed</span
       >
     {/if}
   </header>
@@ -179,7 +79,7 @@
     <p class="chart-status" role="status">
       Building the canonical movement series…
     </p>
-  {:else if !series || periods.length === 0}
+  {:else if !series || metrics.periods.length === 0}
     {#if !error}<p class="chart-status">
         No movement series is available for this scope.
       </p>{/if}
@@ -189,10 +89,10 @@
         <div class="trend-chart">
           <p class="eyebrow">Distance</p>
           <BarChart
-            categories={periods.map(labelForPeriod)}
+            categories={metrics.periods.map(labelForPeriod)}
             primary={{
               name: "Distance",
-              values: totalDistance,
+              values: metrics.totalDistance,
               color: "var(--accent)",
               formatter: formatKm,
             }}
@@ -205,10 +105,10 @@
           <div class="trend-chart">
             <p class="eyebrow">Duration</p>
             <BarChart
-              categories={periods.map(labelForPeriod)}
+              categories={metrics.periods.map(labelForPeriod)}
               primary={{
                 name: "Duration",
-                values: totalDuration,
+                values: metrics.totalDuration,
                 color: "var(--accent-2)",
                 formatter: formatTime,
               }}
@@ -219,22 +119,26 @@
           </div>
         {/if}
       </div>
-      {#if sportBreakdown.length > 1}
+      {#if metrics.sportBreakdown.length > 1}
         <div class="sport-chart">
           <header>
             <p class="eyebrow">Sport composition</p>
             <h3>Distance by sport</h3>
           </header>
           <BarChart
-            categories={sportBreakdown.map((item) => formatSport(item.sport))}
+            categories={metrics.sportBreakdown.map((item) =>
+              formatSport(item.sport)
+            )}
             primary={{
               name: "Distance",
-              values: sportBreakdown.map((item) => item.total),
-              colors: sportBreakdown.map((item) => sportColor(item.sport)),
+              values: metrics.sportBreakdown.map((item) => item.total),
+              colors: metrics.sportBreakdown.map((item) =>
+                sportColor(item.sport)
+              ),
               formatter: formatKm,
             }}
             orientation="horizontal"
-            height={Math.max(220, sportBreakdown.length * 42)}
+            height={Math.max(220, metrics.sportBreakdown.length * 42)}
             showDataTable={false}
           />
         </div>
@@ -266,7 +170,7 @@
           ></thead
         >
         <tbody>
-          {#each tableRows as row (row.period)}
+          {#each metrics.tableRows as row (row.period)}
             <tr>
               <td>{labelForPeriod(row.period)}</td>
               <td>{row.value == null ? "—" : formatKm(row.value)}</td>

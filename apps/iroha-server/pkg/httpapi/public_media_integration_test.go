@@ -205,3 +205,50 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 		t.Fatalf("invalid anime broke activity summary: %d", got.Code)
 	}
 }
+
+// TestIntegrationPublicMediaProgressTotalUsesTheStoredEpisodeCount drives the
+// counted total: an anime in progress with no provider total serves the item's
+// episode count, while a manga counted in volumes never borrows the chapter
+// count of another unit.
+func TestIntegrationPublicMediaProgressTotalUsesTheStoredEpisodeCount(t *testing.T) {
+	db := openIntegrationDB(t)
+	resetIntegrationDB(t, db)
+	resetMediaTables(t, db)
+	t.Cleanup(func() { resetIntegrationDB(t, db) })
+	server := newIntegrationServer(t, db)
+
+	recent := time.Date(2026, 11, 12, 1, 22, 14, 0, time.UTC)
+	f := func(v float64) *float64 { return &v }
+	item := func(kind, mediaType, title string) uuid.UUID {
+		return seedItem(t, db, seedWork(t, db, kind), mediaType, title)
+	}
+
+	show := item("anime", "anime_season", "Counting Show")
+	if err := db.Exec(`update tb_media_items set episode_count = 12 where id = ?`, show).Error; err != nil {
+		t.Fatalf("seed episode count: %v", err)
+	}
+	seedMediaProgress(t, db, show, "in_progress", "episodes", f(3), nil, false, recent)
+
+	comic := item("manga", "manga", "Counting Manga")
+	if err := db.Exec(`update tb_media_items set chapter_count = 120 where id = ?`, comic).Error; err != nil {
+		t.Fatalf("seed chapter count: %v", err)
+	}
+	seedMediaProgress(t, db, comic, "in_progress", "volumes", f(5), nil, false, recent)
+	bumpMediaRevision(t, db)
+
+	_, animeRows := publicMediaList(t, server, "anime")
+	if len(animeRows) != 1 {
+		t.Fatalf("anime = %v, want the counting show", animeRows)
+	}
+	if animeRows[0]["progress_units"] != float64(3) || animeRows[0]["progress_total"] != float64(12) {
+		t.Fatalf("anime progress = %v, want 3/12 from the item's episode count", animeRows[0])
+	}
+
+	_, mangaRows := publicMediaList(t, server, "manga")
+	if len(mangaRows) != 1 {
+		t.Fatalf("manga = %v, want the counting manga", mangaRows)
+	}
+	if mangaRows[0]["progress_units"] != float64(5) || mangaRows[0]["progress_total"] != nil {
+		t.Fatalf("manga progress = %v, want 5 volumes and no invented total", mangaRows[0])
+	}
+}

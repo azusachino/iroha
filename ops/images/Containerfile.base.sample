@@ -7,10 +7,12 @@
 #   make images  # server/job/db-migrate + web targets build on the base
 #
 # Floating tags by policy: every build of this sample pulls the current
-# patch levels (python 3.14.x, apt security updates, latest upstream
-# ffmpeg/deno/bun releases) instead of pinning, so fixes land on rebuild.
+# patch levels (apt security updates, latest upstream ffmpeg/deno/bun
+# releases) instead of pinning, so fixes land on rebuild. The tag keeps its
+# historical name because the workstation's shared base is published under
+# it; iroha itself no longer needs an interpreter in the image.
 
-FROM docker.io/library/python:3.14-slim-trixie
+FROM docker.io/library/debian:trixie-slim
 
 # upgrade refreshes preinstalled packages too, not just the ones we name.
 # ffmpeg is deliberately NOT taken from apt: bookworm's 5.1 branch carries

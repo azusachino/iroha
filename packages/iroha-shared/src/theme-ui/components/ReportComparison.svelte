@@ -3,7 +3,12 @@
   import type { DesignLanguage } from "../../theme/themes";
   import BarChart from "./BarChart.svelte";
   import { formatCanonicalMonth, formatMetricValue } from "../../format/format";
-  import { healthMetricLabel } from "../../domain/health-metric-labels";
+  import {
+    trendColor,
+    trendDelta,
+    trendNumber,
+    trendSeries,
+  } from "./report-trend-series";
 
   let {
     series,
@@ -18,144 +23,9 @@
     ) => string;
     theme: DesignLanguage;
   } = $props();
-  // One hue per trend chart, drawn from tokens that do not follow a theme's
-  // accent, so twelve stacked charts are told apart at a glance instead of
-  // all wearing the accent color. Slots go to charts in display order.
-  const TREND_COLOR_VARS = [
-    "--sport-run",
-    "--sport-other",
-    "--sport-walk",
-    "--mark-violet",
-    "--mark-magenta",
-    "--mark-amber",
-    "--mark-teal",
-    "--sport-swim",
-    "--accent-2",
-    "--sport-hike",
-    "--ring-exercise",
-    "--accent",
-  ];
-  function trendColor(slot: number): string {
-    return `var(${TREND_COLOR_VARS[slot % TREND_COLOR_VARS.length]})`;
-  }
 
   const points = $derived(series?.reports ?? []);
-  const categories = $derived(
-    points.map((point) => formatCanonicalMonth(point.month)),
-  );
-  const calendarOpenMonths = $derived(
-    points
-      .filter((point) => point.completeness === "partial")
-      .map((point) => formatCanonicalMonth(point.month)),
-  );
-  const collectionUnknownMonths = $derived(
-    points
-      .filter((point) => point.collection_completeness === "unknown")
-      .map((point) => formatCanonicalMonth(point.month)),
-  );
-
-  const movementValues = $derived(
-    points.map((point) =>
-      point.movement == null ? null : point.movement.distance_m / 1000,
-    ),
-  );
-  const sleepValues = $derived(
-    points.map((point) =>
-      point.sleep == null ? null : point.sleep.average_asleep_s / 3600,
-    ),
-  );
-  const healthMetrics = $derived.by(() => {
-    const metrics = new Set<string>();
-    for (const point of points) {
-      for (const item of point.daily_health?.metric_averages ?? []) {
-        metrics.add(item.metric);
-      }
-    }
-    return [...metrics].sort();
-  });
-
-  function healthValuesFor(metric: string): (number | null)[] {
-    return points.map(
-      (point) =>
-        point.daily_health?.metric_averages.find(
-          (item) => item.metric === metric,
-        )?.value ?? null,
-    );
-  }
-
-  function healthUnitFor(metric: string): string {
-    return (
-      points
-        .map(
-          (point) =>
-            point.daily_health?.metric_averages.find(
-              (item) => item.metric === metric,
-            )?.unit,
-        )
-        .find((unit) => unit != null) ?? ""
-    );
-  }
-  const mediaValues = $derived(
-    points.map((point) => point.media?.event_count ?? null),
-  );
-  const mediaCompletedValues = $derived(
-    points.map((point) => point.media?.completed_count ?? null),
-  );
-
-  const expenseCurrencies = $derived.by(() => {
-    const currencies = new Set<string>();
-    for (const point of points) {
-      for (const item of point.expenses?.totals_by_currency ?? []) {
-        currencies.add(item.currency);
-      }
-    }
-    return [...currencies].sort();
-  });
-
-  function expenseValues(currency: string): (number | null)[] {
-    return points.map(
-      (point) =>
-        point.expenses?.totals_by_currency.find(
-          (item) => item.currency === currency,
-        )?.amount_minor ?? null,
-    );
-  }
-
-  function expenseExponent(currency: string): number {
-    return (
-      points
-        .map(
-          (point) =>
-            point.expenses?.totals_by_currency.find(
-              (item) => item.currency === currency,
-            )?.currency_exponent,
-        )
-        .find((value) => value != null) ?? (currency === "JPY" ? 0 : 2)
-    );
-  }
-
-  function number(value: number): string {
-    return new Intl.NumberFormat(undefined, {
-      maximumFractionDigits: 1,
-    }).format(value);
-  }
-
-  function trendDelta(
-    values: (number | null)[],
-    formatter: (value: number) => string,
-  ): string {
-    const observed = values.filter(
-      (value): value is number => value != null && Number.isFinite(value),
-    );
-    if (observed.length < 2) return "Need two observed months";
-    const change = observed.at(-1)! - observed.at(-2)!;
-    if (change === 0) return "Stable vs prior observed month";
-    return (
-      (change > 0 ? "+" : "−") +
-      formatter(Math.abs(change)) +
-      " vs prior observed month"
-    );
-  }
+  const trends = $derived(trendSeries(points));
 </script>
 
 <section
@@ -179,17 +49,18 @@
       >{/if}
   </header>
 
-  {#if calendarOpenMonths.length}
+  {#if trends.calendarOpenMonths.length}
     <p class="coverage-note">
-      Calendar still open: {calendarOpenMonths.join(", ")}. No annualization is
-      applied.
+      Calendar still open: {trends.calendarOpenMonths.join(", ")}. No
+      annualization is applied.
     </p>
   {/if}
 
-  {#if collectionUnknownMonths.length}
+  {#if trends.collectionUnknownMonths.length}
     <p class="coverage-note">
-      Source coverage is not asserted for: {collectionUnknownMonths.join(", ")}.
-      Observed records are shown without claiming a complete collection.
+      Source coverage is not asserted for: {trends.collectionUnknownMonths.join(
+        ", ",
+      )}. Observed records are shown without claiming a complete collection.
     </p>
   {/if}
 
@@ -202,60 +73,58 @@
       <article>
         <header><span>Movement</span><strong>Distance</strong></header>
         <BarChart
-          {categories}
+          categories={trends.categories}
           primary={{
             name: "Distance",
-            values: movementValues,
+            values: trends.movementValues,
             color: trendColor(0),
-            formatter: (value) => number(value) + " km",
+            formatter: (value) => trendNumber(value) + " km",
           }}
           primaryType="line"
           height={210}
         />
         <p class="delta">
-          {trendDelta(movementValues, (value) => number(value) + " km")}
+          {trendDelta(trends.movementValues, (value) => trendNumber(value) + " km")}
         </p>
       </article>
       <article>
         <header><span>Sleep</span><strong>Average asleep</strong></header>
         <BarChart
-          {categories}
+          categories={trends.categories}
           primary={{
             name: "Average asleep",
-            values: sleepValues,
+            values: trends.sleepValues,
             color: trendColor(1),
-            formatter: (value) => number(value) + " h",
+            formatter: (value) => trendNumber(value) + " h",
           }}
           primaryType="line"
           height={210}
         />
         <p class="delta">
-          {trendDelta(sleepValues, (value) => number(value) + " h")}
+          {trendDelta(trends.sleepValues, (value) => trendNumber(value) + " h")}
         </p>
       </article>
-      {#each healthMetrics as metric, index (metric)}
-        {@const values = healthValuesFor(metric)}
-        {@const unit = healthUnitFor(metric)}
+      {#each trends.health as health, index (health.metric)}
         <article>
           <header>
-            <span>Daily health</span><strong>{healthMetricLabel(metric)}</strong
-            >
+            <span>Daily health</span><strong>{health.label}</strong>
           </header>
           <BarChart
-            {categories}
+            categories={trends.categories}
             primary={{
-              name: healthMetricLabel(metric),
-              values,
+              name: health.label,
+              values: health.values,
               color: trendColor(2 + index),
-              formatter: (value) => formatMetricValue(value, unit) + " " + unit,
+              formatter: (value) =>
+                formatMetricValue(value, health.unit) + " " + health.unit,
             }}
             primaryType="line"
             height={210}
           />
           <p class="delta">
             {trendDelta(
-              values,
-              (value) => formatMetricValue(value, unit) + " " + unit,
+              health.values,
+              (value) => formatMetricValue(value, health.unit) + " " + health.unit,
             )}
           </p>
         </article>
@@ -265,45 +134,44 @@
           <span>Media</span><strong>Events and completions</strong>
         </header>
         <BarChart
-          {categories}
+          categories={trends.categories}
           primary={{
             name: "Events",
-            values: mediaValues,
-            color: trendColor(2 + healthMetrics.length),
+            values: trends.mediaValues,
+            color: trendColor(2 + trends.health.length),
           }}
           secondary={{
             name: "Completed",
-            values: mediaCompletedValues,
-            color: trendColor(3 + healthMetrics.length),
+            values: trends.mediaCompletedValues,
+            color: trendColor(3 + trends.health.length),
           }}
           primaryType="line"
           height={210}
         />
         <p class="delta">
-          {trendDelta(mediaValues, (value) => number(value) + " events")}
+          {trendDelta(trends.mediaValues, (value) => trendNumber(value) + " events")}
         </p>
       </article>
-      {#each expenseCurrencies as currency, index (currency)}
-        {@const values = expenseValues(currency)}
-        {@const exponent = expenseExponent(currency)}
+      {#each trends.expenses as expense, index (expense.currency)}
         <article>
           <header>
-            <span>Expenses · {currency}</span><strong>Spend</strong>
+            <span>Expenses · {expense.currency}</span><strong>Spend</strong>
           </header>
           <BarChart
-            {categories}
+            categories={trends.categories}
             primary={{
-              name: currency,
-              values,
-              color: trendColor(4 + healthMetrics.length + index),
-              formatter: (value) => formatMoney(value, currency, exponent),
+              name: expense.currency,
+              values: expense.values,
+              color: trendColor(4 + trends.health.length + index),
+              formatter: (value) =>
+                formatMoney(value, expense.currency, expense.exponent),
             }}
             primaryType="line"
             height={210}
           />
           <p class="delta">
-            {trendDelta(values, (value) =>
-              formatMoney(value, currency, exponent),
+            {trendDelta(expense.values, (value) =>
+              formatMoney(value, expense.currency, expense.exponent),
             )}
           </p>
         </article>

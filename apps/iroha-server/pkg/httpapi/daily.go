@@ -36,12 +36,23 @@ type dailyResponse struct {
 }
 
 type dailyRingResponse struct {
-	MoveKcal        float64 `json:"move_kcal"`
-	MoveGoalKcal    float64 `json:"move_goal_kcal"`
-	ExerciseMin     float64 `json:"exercise_min"`
-	ExerciseGoalMin float64 `json:"exercise_goal_min"`
-	StandHours      float64 `json:"stand_hours"`
-	StandGoalHours  float64 `json:"stand_goal_hours"`
+	MoveKcal         float64  `json:"move_kcal"`
+	MoveGoalKcal     float64  `json:"move_goal_kcal"`
+	MoveGoalSource   string   `json:"move_goal_source"`
+	MoveGoalAsOf     *string  `json:"move_goal_as_of,omitempty"`
+	MoveBaselineKcal *float64 `json:"move_baseline_kcal,omitempty"`
+
+	ExerciseMin         float64  `json:"exercise_min"`
+	ExerciseGoalMin     float64  `json:"exercise_goal_min"`
+	ExerciseGoalSource  string   `json:"exercise_goal_source"`
+	ExerciseGoalAsOf    *string  `json:"exercise_goal_as_of,omitempty"`
+	ExerciseBaselineMin *float64 `json:"exercise_baseline_min,omitempty"`
+
+	StandHours         float64  `json:"stand_hours"`
+	StandGoalHours     float64  `json:"stand_goal_hours"`
+	StandGoalSource    string   `json:"stand_goal_source"`
+	StandGoalAsOf      *string  `json:"stand_goal_as_of,omitempty"`
+	StandBaselineHours *float64 `json:"stand_baseline_hours,omitempty"`
 }
 
 func (s *Server) handleListDaily(w http.ResponseWriter, r *http.Request) {
@@ -215,10 +226,26 @@ func toDailyResponse(row daily.Row) dailyResponse {
 	summary := row.DailySummary
 	var ring *dailyRingResponse
 	if row.RingPresent {
+		goals := row.RingGoals()
+		// The goal fields carry the day's effective goal -- the recorded goal
+		// or the most recent one before it -- and the source fields say which,
+		// because a carried goal is an inference next to recorded evidence. A
+		// day with no recorded goal reports the trailing median it is drawn
+		// against instead, never a fabricated goal.
 		ring = &dailyRingResponse{
-			MoveKcal: summary.MoveKcal, MoveGoalKcal: summary.MoveGoalKcal,
-			ExerciseMin: summary.ExerciseMin, ExerciseGoalMin: summary.ExerciseGoalMin,
-			StandHours: summary.StandHours, StandGoalHours: summary.StandGoalHours,
+			MoveKcal: summary.MoveKcal, MoveGoalKcal: goals.Move.Value,
+			MoveGoalSource: string(goals.Move.Source), MoveGoalAsOf: formatGoalAsOf(goals.Move.AsOf),
+			MoveBaselineKcal:    goals.Move.Baseline,
+			ExerciseMin:         summary.ExerciseMin,
+			ExerciseGoalMin:     goals.Exercise.Value,
+			ExerciseGoalSource:  string(goals.Exercise.Source),
+			ExerciseGoalAsOf:    formatGoalAsOf(goals.Exercise.AsOf),
+			ExerciseBaselineMin: goals.Exercise.Baseline,
+			StandHours:          summary.StandHours,
+			StandGoalHours:      goals.Stand.Value,
+			StandGoalSource:     string(goals.Stand.Source),
+			StandGoalAsOf:       formatGoalAsOf(goals.Stand.AsOf),
+			StandBaselineHours:  goals.Stand.Baseline,
 		}
 	}
 	return dailyResponse{
@@ -245,6 +272,16 @@ func toDailyResponse(row daily.Row) dailyResponse {
 
 func formatCalendarDate(value time.Time) string {
 	return value.Format("2006-01-02")
+}
+
+// formatGoalAsOf renders the day a carried goal was recorded, and nothing for
+// goals the day recorded itself.
+func formatGoalAsOf(asOf *time.Time) *string {
+	if asOf == nil {
+		return nil
+	}
+	value := formatCalendarDate(*asOf)
+	return &value
 }
 
 func formatAggregatePeriod(value time.Time, granularity string) string {

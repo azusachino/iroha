@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { ActivityRing } from "../../view-contracts/daily-view";
+  import { formatDateShort } from "../../format/format";
+  import { ringShape, type RingMode } from "./RingGauge";
   // Apple-style concentric activity rings. Form = progress-to-goal, so the
   // honest mark is a radial gauge. Arcs use the validated MARK-tier trio
   // (Move=magenta, Exercise=amber, Stand=teal, CVD-safe); the neon glow is
@@ -13,23 +15,33 @@
   const stroke = 11;
   const gap = 4;
 
-  function pct(r: Ring): number {
-    if (!Number.isFinite(r.value) || !Number.isFinite(r.goal) || r.goal <= 0)
-      return 0;
-    return Math.min(100, (r.value / r.goal) * 100);
-  }
-
   function display(value: number): string {
     return Number.isFinite(value) ? Math.round(value).toLocaleString() : "—";
   }
 
+  // detail states how the value was judged, in words: a goal, a carried goal
+  // with the day it was recorded, or a trailing median because no goal was
+  // ever recorded. Never an error tone -- a missing goal is a missing setting,
+  // not a failed day.
+  function detail(ring: Ring, mode: RingMode): string {
+    if (mode === "goal") {
+      const suffix = ring.goalAsOf
+        ? ` · set ${formatDateShort(ring.goalAsOf)}`
+        : "";
+      return `/${display(ring.goal)} ${ring.unit}${suffix}`;
+    }
+    if (mode === "baseline") {
+      return `${ring.unit} · no goal recorded · vs your 28-day median ${display(ring.baseline ?? 0)} ${ring.unit}`;
+    }
+    return `${ring.unit} · no goal recorded · no recent history`;
+  }
+
   // Outermost ring first; each inner ring steps in by stroke+gap.
   const geom = $derived(
-    rings.map((r, i) => ({
-      ring: r,
-      radius: center - stroke / 2 - i * (stroke + gap),
-      pct: pct(r),
-      closed: pct(r) >= 100,
+    rings.map((ring, index) => ({
+      ring,
+      radius: center - stroke / 2 - index * (stroke + gap),
+      shape: ringShape(ring),
     })),
   );
 </script>
@@ -52,18 +64,19 @@
       />
     {/each}
     {#each geom as g}
-      {#if g.ring.goal > 0 && g.pct > 0}
+      {#if g.shape.mode !== "none" && g.shape.pct > 0}
         <circle
           class="arc"
-          class:closed={g.closed}
+          class:closed={g.shape.closed}
+          class:baseline={g.shape.mode === "baseline"}
           cx={center}
           cy={center}
           r={g.radius}
           stroke-width={stroke}
           stroke={g.ring.color}
           pathLength="100"
-          stroke-dasharray={`${g.pct} 100`}
-          stroke-linecap="round"
+          stroke-dasharray={g.shape.dash ?? `${g.shape.pct} 100`}
+          stroke-linecap={g.shape.mode === "baseline" ? "butt" : "round"}
           transform={`rotate(-90 ${center} ${center})`}
         />
       {/if}
@@ -76,11 +89,10 @@
         <span class="lbl">{g.ring.label}</span>
         <span class="val">
           {display(g.ring.value)}<span class="goal">
-            {#if g.ring.goal > 0}/{display(g.ring.goal)} {g.ring.unit}{:else}
-              {g.ring.unit} · goal unavailable
-            {/if}
+            {detail(g.ring, g.shape.mode)}
           </span>
-          {#if g.closed}<span class="check" aria-label="goal met">✓</span>{/if}
+          {#if g.shape.closed}<span class="check" aria-label="goal met">✓</span
+            >{/if}
         </span>
       </li>
     {/each}
@@ -105,6 +117,19 @@
   .arc {
     fill: none;
     transition: stroke-dasharray var(--motion-data-update);
+  }
+  /* A value-only arc: dimmer and segmented, so the distinction survives a
+     greyscale print and a colour-vision difference, not just a hue. */
+  .arc.baseline {
+    opacity: 0.55;
+  }
+  @media (forced-colors: active) {
+    /* Author colours are replaced in forced colours; the dash pattern is the
+       only thing left to tell a baseline arc from a goal arc. */
+    .arc.baseline {
+      opacity: 1;
+      stroke-dasharray: 3 3;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
     .arc {

@@ -1,10 +1,30 @@
+// Where a day's ring goal came from. Apple ring goals are a persistent
+// setting, so a day that recorded none of its own is read against the latest
+// goal recorded before it (carried), or, when no goal was ever recorded, the
+// ring's trailing 28-day median (baseline). Both are inferences and must be
+// presented as such -- a baseline is not a goal.
+export type RingGoalSource = "recorded" | "carried" | "baseline" | "none";
+
 export interface DailyRing {
   move_kcal: number;
+  // The day's effective goal: recorded that day, or the most recent goal
+  // recorded before it. Zero when there is no goal at all.
   move_goal_kcal: number;
+  move_goal_source: RingGoalSource;
+  // The day a carried goal was recorded.
+  move_goal_as_of?: string | null;
+  // The trailing 28-day median, present only for a baseline day.
+  move_baseline_kcal?: number | null;
   exercise_min: number;
   exercise_goal_min: number;
+  exercise_goal_source: RingGoalSource;
+  exercise_goal_as_of?: string | null;
+  exercise_baseline_min?: number | null;
   stand_hours: number;
   stand_goal_hours: number;
+  stand_goal_source: RingGoalSource;
+  stand_goal_as_of?: string | null;
+  stand_baseline_hours?: number | null;
 }
 
 export interface DailyRow {

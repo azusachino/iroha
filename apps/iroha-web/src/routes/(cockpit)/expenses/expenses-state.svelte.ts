@@ -2,10 +2,8 @@ import { onMount } from "svelte";
 import { replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import {
-  ApiError,
   deleteExpense,
   getExpenseBounds,
-  getMetricSeries,
   listAllExpenses,
   type Expense,
   type ExpenseCategory,
@@ -22,92 +20,31 @@ import {
   currentCalendarScope,
   parseCalendarScope,
   readCalendarScope,
-  scopeBounds,
   serializeCalendarScope,
   writeCalendarScope,
   type DateBounds,
 } from "@iroha/shared/format/scope";
 import { IROHA_TIMEZONE } from "$lib/config";
-import {
-  expenseCategoryLabel,
-  type ExpensePanel,
-  type ExpenseThemeProps,
-} from "@iroha/shared/view-contracts/expense-view";
+import type { ExpenseThemeProps } from "@iroha/shared/view-contracts/expense-view";
 import { createAsyncResource } from "$lib/asyncResource.svelte";
 
-const CURRENCIES: ExpenseCurrency[] = ["JPY", "USD", "EUR", "GBP"];
-const CATEGORIES: ExpenseCategory[] = [
-  "food",
-  "groceries",
-  "transport",
-  "shopping",
-  "housing",
-  "utilities",
-  "health",
-  "entertainment",
-  "subscriptions",
-  "work",
-  "other",
-];
+import {
+  CATEGORIES,
+  CURRENCIES,
+  formatError,
+  formatMoney,
+} from "./expense-helpers";
+import {
+  categoryPanelFrom,
+  categoryTotalsFrom,
+  currencyTotalsFrom,
+  dailyPanelFrom,
+  dailyTotalsFrom,
+  loadExpenseSpending,
+} from "./expense-spending";
 
-export const CURRENCY_OPTIONS = CURRENCIES.map((currency) => ({
-  value: currency,
-  label: currency,
-}));
-
-export const CATEGORY_OPTIONS = [
-  { value: "", label: "All categories" },
-  ...CATEGORIES.map((category) => ({
-    value: category,
-    label: expenseCategoryLabel[category],
-  })),
-];
-
-function metricDimensions(
-  chartCurrencies: ExpenseCurrency[],
-  chartCategories: ExpenseCategory[] = [],
-): string[] {
-  return [
-    ...chartCurrencies.map((currency) => `currency:${currency}`),
-    ...chartCategories.map((category) => `category:${category}`),
-  ];
-}
-
-function formatError(cause: unknown): string {
-  if (cause instanceof ApiError && cause.requestId) {
-    return `${cause.message} (${cause.code}, request ${cause.requestId})`;
-  }
-  return cause instanceof Error ? cause.message : String(cause);
-}
-
-function formatMoney(
-  amountMinor: number,
-  currency: string,
-  exponent: number,
-): string {
-  return new Intl.NumberFormat(undefined, {
-    style: "currency",
-    currency,
-    minimumFractionDigits: exponent,
-    maximumFractionDigits: exponent,
-  }).format(amountMinor / 10 ** exponent);
-}
-
-function seriesPointValue(
-  series: MetricSeriesResponse | null,
-  index = 0,
-): number | null {
-  const point = series?.series[index]?.points[0];
-  return point?.value_minor ?? null;
-}
-
-function numericSeriesPointValue(
-  series: MetricSeriesResponse | null,
-  index = 0,
-): number | null {
-  const point = series?.series[index]?.points[0];
-  return point && "value" in point ? (point.value ?? null) : null;
-}
+// The screen's controls import their option lists from here.
+export { CATEGORY_OPTIONS, CURRENCY_OPTIONS } from "./expense-helpers";
 
 export function createExpensesState() {
   const expensesResource = createAsyncResource<{
@@ -249,81 +186,12 @@ export function createExpensesState() {
     const category = filterCategory;
     await spendingResource.run(async () => {
       try {
-        const scope = parseCalendarScope(selectedMonth)!;
-        const bounds = scopeBounds(scope)!;
-        const totalsGrain = scope.kind === "year" ? "year" : "month";
-        const chartCurrencies = currency
-          ? [currency as ExpenseCurrency]
-          : CURRENCIES;
-        const selectedCategory = CATEGORIES.includes(
-          category as ExpenseCategory,
-        )
-          ? [category as ExpenseCategory]
-          : [];
-        const [currenciesForMonth, countsForCurrency] = await Promise.all([
-          getMetricSeries(
-            "expenses.amount_minor",
-            {
-              from: bounds.from,
-              to: bounds.to,
-              grain: totalsGrain,
-              dimensions: metricDimensions(chartCurrencies, selectedCategory),
-            },
-            { forceRefresh },
-          ),
-          getMetricSeries(
-            "expenses.count",
-            {
-              from: bounds.from,
-              to: bounds.to,
-              grain: totalsGrain,
-              dimensions: metricDimensions(chartCurrencies, selectedCategory),
-            },
-            { forceRefresh },
-          ),
-        ]);
-        const chartCurrency = (currency ||
-          currenciesForMonth.series.find(
-            (_, index) =>
-              (seriesPointValue(currenciesForMonth, index) ?? 0) !== 0,
-          )?.dimensions.currency ||
-          currenciesForMonth.series[0]?.dimensions.currency ||
-          "JPY") as ExpenseCurrency;
-        const chartCategories: ExpenseCategory[] = category
-          ? [category as ExpenseCategory]
-          : CATEGORIES;
-        const [daily, categoriesForCurrency] = await Promise.all([
-          getMetricSeries(
-            "expenses.amount_minor",
-            {
-              from: bounds.from,
-              to: bounds.to,
-              grain: "day",
-              dimensions: metricDimensions([chartCurrency], selectedCategory),
-            },
-            { forceRefresh },
-          ),
-          getMetricSeries(
-            "expenses.amount_minor",
-            {
-              from: bounds.from,
-              to: bounds.to,
-              grain: totalsGrain,
-              dimensions: metricDimensions([chartCurrency], chartCategories),
-            },
-            { forceRefresh },
-          ),
-        ]);
-        return {
-          month: selectedMonth,
+        return await loadExpenseSpending(
+          selectedMonth,
           currency,
           category,
-          primaryCurrency: chartCurrency,
-          dailySeries: daily,
-          categorySeries: [categoriesForCurrency],
-          currencySeries: [currenciesForMonth],
-          currencyCountSeries: [countsForCurrency],
-        };
+          forceRefresh,
+        );
       } catch (cause) {
         throw new Error(formatError(cause));
       }
@@ -405,31 +273,7 @@ export function createExpensesState() {
   }
 
   const currencyTotals = $derived(
-    currencySeries
-      .flatMap((response) =>
-        response.series.map((dimensionSeries, index) => {
-          const currency = dimensionSeries.dimensions
-            .currency as ExpenseCurrency;
-          const countResponse = currencyCountSeries[0] ?? null;
-          const countIndex =
-            countResponse?.series.findIndex(
-              (candidate) => candidate.dimensions.currency === currency,
-            ) ?? -1;
-          return {
-            currency,
-            amountMinor: seriesPointValue(response, index),
-            exponent: currency === "JPY" ? 0 : 2,
-            count:
-              countIndex < 0
-                ? null
-                : numericSeriesPointValue(countResponse, countIndex),
-          };
-        }),
-      )
-      .filter((item) => item.currency)
-      .toSorted(
-        (a, b) => (b.amountMinor ?? -Infinity) - (a.amountMinor ?? -Infinity),
-      ),
+    currencyTotalsFrom(currencySeries, currencyCountSeries),
   );
   const primaryCurrency = $derived(
     spendingResource.data?.primaryCurrency ?? "JPY",
@@ -438,56 +282,20 @@ export function createExpensesState() {
     expenses.find((item) => item.currency === primaryCurrency)
       ?.currency_exponent ?? (primaryCurrency === "JPY" ? 0 : 2),
   );
-  const categoryTotals = $derived(
-    categorySeries
-      .flatMap((response) =>
-        response.series.map((dimensionSeries, index) => ({
-          category: dimensionSeries.dimensions.category ?? "",
-          amount: seriesPointValue(response, index),
-        })),
-      )
-      .filter((item) => item.category)
-      .toSorted((a, b) => (b.amount ?? -Infinity) - (a.amount ?? -Infinity)),
+  const categoryTotals = $derived(categoryTotalsFrom(categorySeries));
+  const dailyTotals = $derived(dailyTotalsFrom(dailySeries));
+
+  const dailyPanel = $derived(
+    dailyPanelFrom(dailySeries, dailyTotals, primaryCurrency, primaryExponent),
   );
-  const dailyTotals = $derived(
-    (dailySeries?.series[0]?.points ?? []).map(
-      (point) =>
-        [point.period, point.value_minor ?? null] as [string, number | null],
+  const categoryPanel = $derived(
+    categoryPanelFrom(
+      categorySeries,
+      categoryTotals,
+      primaryCurrency,
+      primaryExponent,
     ),
   );
-
-  const dailyPanel = $derived<ExpensePanel>({
-    metricId: "expenses.amount_minor",
-    unit: `${primaryCurrency} minor`,
-    method: dailySeries?.series[0]?.source.method ?? "expenses.sum_active.v1",
-    coverage: dailySeries?.series[0]?.coverage,
-    sourceKinds: dailySeries?.series[0]?.source.source_kinds ?? [],
-    rowHeader: "Day",
-    rows: dailyTotals.map(([day, amount]) => ({
-      label: day,
-      value: amount,
-      display:
-        amount == null
-          ? "—"
-          : formatMoney(amount, primaryCurrency, primaryExponent),
-    })),
-  });
-  const categoryPanel = $derived<ExpensePanel>({
-    metricId: "expenses.amount_minor",
-    unit: `${primaryCurrency} minor`,
-    method:
-      categorySeries[0]?.series[0]?.source.method ?? "expenses.sum_active.v1",
-    sourceKinds: categorySeries[0]?.series[0]?.source.source_kinds ?? [],
-    rowHeader: "Category",
-    rows: categoryTotals.map((item) => ({
-      label: item.category,
-      value: item.amount,
-      display:
-        item.amount == null
-          ? "—"
-          : formatMoney(item.amount, primaryCurrency, primaryExponent),
-    })),
-  });
 
   const themeProps = $derived<ExpenseThemeProps>({
     month: expensesResource.data?.month ?? month,

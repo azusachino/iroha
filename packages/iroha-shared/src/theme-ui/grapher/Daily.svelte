@@ -24,7 +24,6 @@
     onDrillPeriod,
     ringData,
     latestRingDay,
-    ringGoalSourceDate,
     theme,
     children,
   }: DailyThemeProps = $props();
@@ -172,11 +171,6 @@
           {#if latestRingDay}<strong>{latestRingDay.day}</strong>{/if}
         {/snippet}
         <RingGauge rings={ringData} />
-        {#if ringGoalSourceDate}
-          <p class="goal-note">
-            Missing goals last recorded {ringGoalSourceDate}
-          </p>
-        {/if}
       </PanelFrame>
     {/if}
   {/if}
@@ -338,11 +332,6 @@
     margin-left: auto;
     color: var(--text-muted);
     font-size: 0.72rem;
-  }
-  .goal-note {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: var(--type-caption);
   }
   .drill-hint {
     margin: 0.25rem 0 0;

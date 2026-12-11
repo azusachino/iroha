@@ -91,7 +91,7 @@ In the harus-k3s checkout:
    `iroha-job`, and `iroha-web` in sequence, and the public-site Service.
 
    `make apply-iroha-web` rolls only the web deployment;
-   `uv run scripts/apply_iroha.py --dry-run` rehearses without applying.
+   the k3s repo's apply script rehearses without applying when passed `--dry-run`.
 
 ## Verify
 

@@ -1,6 +1,6 @@
 // Today regressions the owner saw on the v0.7.0-rc1 deployment. Each test
 // drives the real Today composition with the shape of the screenshot's day
-// (goals unavailable, one indoor run, one media change) and measures the
+// (no recorded goal, one indoor run, one media change) and measures the
 // rendered result rather than the intended markup.
 import { expect, test, type Page } from "@playwright/test";
 import { fakeSession } from "./session";
@@ -12,11 +12,56 @@ const status = {
   freshness: "within_cadence",
 };
 
+// How the day's ring goals were established: recorded that day, carried from
+// an earlier recording, a trailing median because no goal was ever recorded, or
+// nothing at all.
+type RingProvenance = "recorded" | "carried" | "baseline" | "none";
+
 export async function todayFixtures(
   page: Page,
-  options: { goals?: boolean } = {},
+  options: { goals?: boolean; ring?: RingProvenance } = {},
 ) {
-  const goals = options.goals ?? false;
+  const ring: RingProvenance =
+    options.ring ?? (options.goals ? "recorded" : "none");
+  // 2026-11-07 is the last day the full export recorded ring goals.
+  const recordedOn = "2026-11-07";
+  const ringValues = {
+    move_kcal: 750,
+    exercise_min: 70,
+    stand_hours: 12,
+    ...(ring === "none"
+      ? {
+          move_goal_kcal: 0,
+          move_goal_source: "none",
+          exercise_goal_min: 0,
+          exercise_goal_source: "none",
+          stand_goal_hours: 0,
+          stand_goal_source: "none",
+        }
+      : ring === "baseline"
+        ? {
+            move_goal_kcal: 0,
+            move_goal_source: "baseline",
+            move_baseline_kcal: 600,
+            exercise_goal_min: 0,
+            exercise_goal_source: "baseline",
+            exercise_baseline_min: 30,
+            stand_goal_hours: 0,
+            stand_goal_source: "baseline",
+            stand_baseline_hours: 12,
+          }
+        : {
+            move_goal_kcal: 600,
+            move_goal_source: ring,
+            ...(ring === "carried" ? { move_goal_as_of: recordedOn } : {}),
+            exercise_goal_min: 30,
+            exercise_goal_source: ring,
+            ...(ring === "carried" ? { exercise_goal_as_of: recordedOn } : {}),
+            stand_goal_hours: 12,
+            stand_goal_source: ring,
+            ...(ring === "carried" ? { stand_goal_as_of: recordedOn } : {}),
+          }),
+  };
   const unknown: string[] = [];
   const day = "2026-12-10";
   const section = (key: string, data: unknown) => ({
@@ -43,14 +88,7 @@ export async function todayFixtures(
                   steps: 13509,
                   distance_km: 9.28,
                   resting_hr: 79,
-                  ring: {
-                    move_kcal: 750,
-                    move_goal_kcal: goals ? 600 : 0,
-                    exercise_min: 70,
-                    exercise_goal_min: goals ? 30 : 0,
-                    stand_hours: 12,
-                    stand_goal_hours: goals ? 12 : 0,
-                  },
+                  ring: ringValues,
                   source: "synthetic",
                 },
               ],
@@ -123,7 +161,7 @@ export async function todayFixtures(
 test("the activity ring draws a coloured arc for each ring with a goal", async ({
   page,
 }) => {
-  const fixture = await todayFixtures(page, { goals: true });
+  const fixture = await todayFixtures(page, { ring: "recorded" });
   await page.goto("/today?date=2026-12-10");
   const gauge = page.getByRole("img", { name: "Activity rings" });
   await expect(gauge).toBeVisible();
@@ -138,6 +176,60 @@ test("the activity ring draws a coloured arc for each ring with a goal", async (
     }),
   );
   for (const arc of arcs) expect(arc.dash).toBeGreaterThan(0);
+  expect(fixture.unknown).toEqual([]);
+});
+
+test("a carried goal draws its arcs and names the day it was recorded", async ({
+  page,
+}) => {
+  const fixture = await todayFixtures(page, { ring: "carried" });
+  await page.goto("/today?date=2026-12-10");
+  const gauge = page.getByRole("img", { name: "Activity rings" });
+  await expect(gauge.locator("circle.arc")).toHaveCount(3);
+  const arcs = await gauge
+    .locator("circle.arc")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => parseFloat(getComputedStyle(node).strokeDasharray)),
+    );
+  for (const arc of arcs) expect(arc).toBeGreaterThan(0);
+  // "set Nov 7" is the last day the goal was recorded, so the ring never
+  // presents a carried goal as this day's own.
+  await expect(page.getByText(/set Nov 7/)).toHaveCount(3);
+  expect(fixture.unknown).toEqual([]);
+});
+
+test("a goal-less day with history draws dashed arcs against its median", async ({
+  page,
+}) => {
+  const fixture = await todayFixtures(page, { ring: "baseline" });
+  await page.goto("/today?date=2026-12-10");
+  const gauge = page.getByRole("img", { name: "Activity rings" });
+  await expect(gauge.locator("circle.arc")).toHaveCount(3);
+  const arcs = await gauge
+    .locator("circle.arc")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => getComputedStyle(node).strokeDasharray),
+    );
+  for (const dash of arcs) {
+    expect(dash.trim().split(/\s+/).length).toBeGreaterThan(2);
+    expect(parseFloat(dash)).toBeGreaterThan(0);
+  }
+  await expect(
+    page.getByText("no goal recorded · vs your 28-day median 600 kcal"),
+  ).toBeVisible();
+  expect(fixture.unknown).toEqual([]);
+});
+
+test("a day with no goal and no history claims no arc", async ({ page }) => {
+  const fixture = await todayFixtures(page, { ring: "none" });
+  await page.goto("/today?date=2026-12-10");
+  const gauge = page.getByRole("img", { name: "Activity rings" });
+  await expect(gauge).toBeVisible();
+  await expect(gauge.locator("circle.arc")).toHaveCount(0);
+  await expect(
+    page.getByText(/no goal recorded · no recent history/),
+  ).toHaveCount(3);
+  await expect(page.getByText(/goal unavailable/)).toHaveCount(0);
   expect(fixture.unknown).toEqual([]);
 });
 

@@ -1,13 +1,11 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { BarChart } from "echarts/charts";
   import {
     GridComponent,
     LegendComponent,
     TooltipComponent,
   } from "echarts/components";
-  import { init, use } from "echarts/core";
-  import type { ECharts } from "echarts/core";
+  import { use } from "echarts/core";
   import { CanvasRenderer } from "echarts/renderers";
   import {
     formatDate,
@@ -15,17 +13,23 @@
     formatDuration,
     formatElevation,
     formatHr,
-    formatPace,
   } from "$lib/format";
   import RoutesMap from "$lib/components/RoutesMap.svelte";
-  import { attachChartInstance } from "@iroha/shared/theme/chart-presentation";
   import FusedActivityChart from "@iroha/shared/theme-ui/components/FusedActivityChart.svelte";
-  import type {
-    ActivityDetail,
-    ActivityDetailLap,
-    ActivityDetailRoutePoint,
-    RouteFeatureCollection,
-  } from "$lib/public/types";
+  import type { ActivityDetail } from "$lib/public/types";
+
+  import ActivityCharts from "./ActivityCharts.svelte";
+  import {
+    displayLaps,
+    formatActivityPace as formatPaceForSport,
+    formatSummaryPace,
+    heartRateSeries,
+    heartRateZones,
+    measuredHeartRate,
+    paceSeries,
+    processRoute,
+    routeFeaturesFor,
+  } from "./activity-detail-series";
 
   use([
     BarChart,
@@ -37,11 +41,6 @@
 
   let { detail, backHref }: { detail: ActivityDetail; backHref: string } =
     $props();
-  let zoneChartContainer = $state<HTMLDivElement>();
-  let lapsChartContainer = $state<HTMLDivElement>();
-  let zoneChart: ECharts | null = null;
-  let lapsChart: ECharts | null = null;
-
   const route = $derived(detail.route);
   const sport = $derived(detail.activity.sport_type.toLowerCase());
   const isSwimming = $derived(sport.includes("swim"));
@@ -65,324 +64,34 @@
     ),
   );
 
-  type ProcessedPoint = ActivityDetailRoutePoint & {
-    distance_m: number;
-    speed_mps?: number;
-    heart_rate?: number;
-  };
-  type DisplayLap = ActivityDetailLap & {
-    distance_m: number;
-    duration_s: number;
-    avg_pace_s_per_km: number;
-  };
-
-  function haversineMeters(
-    a: ActivityDetailRoutePoint,
-    b: ActivityDetailRoutePoint,
-  ): number {
-    const earthRadius = 6_371_000;
-    const radians = Math.PI / 180;
-    const dLat = (b.lat - a.lat) * radians;
-    const dLon = (b.lon - a.lon) * radians;
-    const lat1 = a.lat * radians;
-    const lat2 = b.lat * radians;
-    const h =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-    return 2 * earthRadius * Math.asin(Math.sqrt(h));
-  }
-
-  const processedRoute = $derived.by<ProcessedPoint[]>(() => {
-    let distance = 0;
-    const points = route.map((point, index) => {
-      if (point.distance_m != null) {
-        distance = point.distance_m;
-      } else if (index > 0) {
-        distance += haversineMeters(route[index - 1], point);
-      }
-      return { ...point, distance_m: point.distance_m ?? distance };
-    });
-    const samples = heartRateSamples.toSorted(
-      (a, b) => Date.parse(a.ts) - Date.parse(b.ts),
-    );
-    return points.map((point, index) => {
-      let speed = point.speed_mps;
-      if (speed == null && index > 0 && point.ts && points[index - 1].ts) {
-        const seconds =
-          (Date.parse(point.ts) - Date.parse(points[index - 1].ts!)) / 1000;
-        const meters = point.distance_m - points[index - 1].distance_m;
-        if (seconds > 0 && meters >= 0) speed = meters / seconds;
-      }
-      let heartRate = point.heart_rate;
-      if (heartRate == null && point.ts && samples.length > 0) {
-        const timestamp = Date.parse(point.ts);
-        let closest = samples[0];
-        let closestDistance = Math.abs(Date.parse(closest.ts) - timestamp);
-        for (const sample of samples) {
-          const sampleDistance = Math.abs(Date.parse(sample.ts) - timestamp);
-          if (sampleDistance < closestDistance) {
-            closest = sample;
-            closestDistance = sampleDistance;
-          }
-        }
-        if (closestDistance <= 15_000) heartRate = closest.value;
-      }
-      return { ...point, speed_mps: speed, heart_rate: heartRate };
-    });
-  });
-
+  const processedRoute = $derived(processRoute(route, heartRateSamples));
   const xValues = $derived(
     processedRoute.map((point) => point.distance_m / 1000),
   );
-  const paceValues = $derived(
-    processedRoute.map((point) => {
-      if (point.speed_mps == null || point.speed_mps <= 0) return null;
-      const pace = paceUnitMeters / point.speed_mps;
-      return pace <= 1_200 ? pace : null;
-    }),
-  );
+  const paceValues = $derived(paceSeries(processedRoute, paceUnitMeters));
   const heartRateValues = $derived(
-    processedRoute.length > 0
-      ? processedRoute.map((point) => point.heart_rate ?? null)
-      : heartRateSamples.map((sample) => sample.value),
+    heartRateSeries(processedRoute, heartRateSamples),
   );
   const elevationValues = $derived(
     processedRoute.map((point) => point.elevation_m ?? null),
   );
-  const measuredHeartRate = $derived(
-    heartRateValues.filter(
-      (value): value is number => value != null && value > 0,
-    ),
+  const measured = $derived(measuredHeartRate(heartRateValues));
+  const zones = $derived(heartRateZones(measured));
+  const laps = $derived(
+    displayLaps({
+      sourceLaps,
+      supportsDistanceSplits,
+      processedRoute,
+      paceUnitMeters,
+    }),
   );
-  const heartRateZones = $derived.by(() => {
-    if (measuredHeartRate.length === 0) return [];
-    const maxHr = Math.max(...measuredHeartRate);
-    return [
-      { label: "Easy", min: 0, max: 0.7, color: "#10b981" },
-      { label: "Steady", min: 0.7, max: 0.8, color: "#f59e0b" },
-      { label: "Tempo", min: 0.8, max: 0.9, color: "#fb923c" },
-      { label: "Hard", min: 0.9, max: 2, color: "#f43f5e" },
-    ]
-      .map((zone) => ({
-        ...zone,
-        count: measuredHeartRate.filter(
-          (value) => value <= maxHr * zone.max && value > maxHr * zone.min,
-        ).length,
-      }))
-      .filter((zone) => zone.count > 0);
-  });
-
-  const displayLaps = $derived.by<DisplayLap[]>(() => {
-    if (sourceLaps.length > 0) return sourceLaps as DisplayLap[];
-    if (!supportsDistanceSplits) return [];
-    if (processedRoute.length < 2) return [];
-    const laps: DisplayLap[] = [];
-    let startIndex = 0;
-    let lapNo = 1;
-    for (let index = 1; index < processedRoute.length; index++) {
-      const distance =
-        processedRoute[index].distance_m -
-        processedRoute[startIndex].distance_m;
-      const isLast = index === processedRoute.length - 1;
-      if (
-        distance < paceUnitMeters &&
-        !(isLast && distance > paceUnitMeters * 0.1)
-      )
-        continue;
-      const start = processedRoute[startIndex];
-      const end = processedRoute[index];
-      const duration =
-        start.ts && end.ts
-          ? (Date.parse(end.ts) - Date.parse(start.ts)) / 1000
-          : 0;
-      if (distance > 0 && duration > 0) {
-        const hrValues = processedRoute
-          .slice(startIndex, index + 1)
-          .map((point) => point.heart_rate)
-          .filter((value): value is number => value != null);
-        laps.push({
-          id: `derived-lap-${lapNo}`,
-          lap_no: lapNo,
-          distance_m: distance,
-          duration_s: duration,
-          avg_pace_s_per_km: duration / (distance / paceUnitMeters),
-          avg_hr:
-            hrValues.length > 0
-              ? hrValues.reduce((sum, value) => sum + value, 0) /
-                hrValues.length
-              : undefined,
-        });
-        lapNo += 1;
-        startIndex = index;
-      }
-    }
-    return laps;
-  });
   const lapsAreDerived = $derived(sourceLaps.length === 0);
 
-  function formatActivityPace(value?: number): string {
-    const formatted = formatPace(value);
-    return isSwimming ? formatted.replace("/km", "/100m") : formatted;
-  }
+  const formatActivityPace = (value?: number): string =>
+    formatPaceForSport(value, isSwimming);
+  const summaryPace = $derived(formatSummaryPace(detail.activity, isSwimming));
 
-  function formatSummaryPace(): string {
-    if (
-      isSwimming &&
-      detail.activity.distance_m &&
-      detail.activity.duration_s
-    ) {
-      return formatPace(
-        detail.activity.duration_s / (detail.activity.distance_m / 100),
-      ).replace("/km", "/100m");
-    }
-    return formatActivityPace(detail.activity.avg_pace_s_per_km);
-  }
-
-  const routeFeatures = $derived.by<RouteFeatureCollection>(() => ({
-    type: "FeatureCollection",
-    features: [
-      {
-        type: "Feature",
-        geometry: {
-          type: "LineString",
-          coordinates: route.map((point) => [point.lon, point.lat]),
-        },
-        properties: {
-          activity_id: detail.activity.id,
-          sport_type: detail.activity.sport_type,
-          year: detail.activity.started_at.slice(0, 4),
-        },
-      },
-    ],
-  }));
-
-  function renderZoneChart() {
-    if (!zoneChart || !zoneChartContainer || measuredHeartRate.length === 0)
-      return;
-    const styles = getComputedStyle(zoneChartContainer);
-    const border = styles.getPropertyValue("--border").trim() || "#2a2f3a";
-    zoneChart.setOption({
-      animation: false,
-      grid: { left: 0, right: 0, top: 8, bottom: 8 },
-      xAxis: { type: "value", max: measuredHeartRate.length, show: false },
-      yAxis: { type: "category", data: ["Heart rate"], show: false },
-      tooltip: {
-        trigger: "item",
-        borderColor: border,
-        formatter: (params: { seriesName: string; value: number }) =>
-          `${params.seriesName}<br/>${params.value} samples (${Math.round((params.value / measuredHeartRate.length) * 100)}%)`,
-      },
-      series: heartRateZones.map((zone) => ({
-        name: zone.label,
-        type: "bar",
-        stack: "zones",
-        barWidth: "58%",
-        data: [zone.count],
-        itemStyle: { color: zone.color },
-      })),
-    });
-  }
-
-  function renderLapsChart() {
-    if (!lapsChart || !lapsChartContainer || displayLaps.length === 0) return;
-    const styles = getComputedStyle(lapsChartContainer);
-    const border = styles.getPropertyValue("--border").trim() || "#2a2f3a";
-    const muted = styles.getPropertyValue("--text-muted").trim() || "#68707a";
-    const paceColor =
-      styles.getPropertyValue("--chart-pace").trim() || "#10b981";
-    const gridColor = styles.getPropertyValue("--chart-grid").trim() || border;
-    lapsChart.setOption({
-      animation: false,
-      grid: { left: 62, right: 72, top: 12, bottom: 38 },
-      xAxis: {
-        type: "value",
-        name: paceLabel,
-        nameLocation: "middle",
-        nameGap: 28,
-        min: 0,
-        axisLabel: {
-          color: muted,
-          formatter: (value: number) => formatActivityPace(value),
-        },
-        axisLine: { lineStyle: { color: border } },
-        splitLine: { lineStyle: { color: gridColor } },
-      },
-      yAxis: {
-        type: "category",
-        inverse: true,
-        data: displayLaps.map((lap) => `Split ${lap.lap_no}`),
-        axisLabel: { color: muted },
-        axisLine: { lineStyle: { color: border } },
-      },
-      tooltip: {
-        trigger: "item",
-        borderColor: border,
-        formatter: (params: { dataIndex: number; value: number }) => {
-          const lap = displayLaps[params.dataIndex];
-          return `Split ${lap.lap_no}<br/>${formatActivityPace(params.value)}<br/>${formatDistance(lap.distance_m)} · ${formatDuration(lap.duration_s)}${lap.avg_hr != null ? `<br/>${formatHr(lap.avg_hr)}` : ""}`;
-        },
-      },
-      series: [
-        {
-          name: "Pace",
-          type: "bar",
-          barWidth: "55%",
-          itemStyle: { color: paceColor, borderRadius: [0, 4, 4, 0] },
-          label: {
-            show: true,
-            position: "right",
-            color: paceColor,
-            formatter: (params: { value: number }) =>
-              formatActivityPace(params.value),
-          },
-          data: displayLaps.map((lap) => lap.avg_pace_s_per_km),
-        },
-      ],
-    });
-  }
-
-  onMount(() => {
-    if (zoneChartContainer) {
-      zoneChart = init(zoneChartContainer);
-      attachChartInstance(zoneChartContainer, zoneChart);
-    }
-    if (lapsChartContainer) {
-      lapsChart = init(lapsChartContainer);
-      attachChartInstance(lapsChartContainer, lapsChart);
-    }
-    renderZoneChart();
-    renderLapsChart();
-    const resize = new ResizeObserver(() => {
-      zoneChart?.resize();
-      lapsChart?.resize();
-    });
-    if (zoneChartContainer) resize.observe(zoneChartContainer);
-    if (lapsChartContainer) resize.observe(lapsChartContainer);
-    return () => {
-      resize.disconnect();
-      if (zoneChartContainer)
-        attachChartInstance(zoneChartContainer, undefined);
-      if (lapsChartContainer)
-        attachChartInstance(lapsChartContainer, undefined);
-      zoneChart?.dispose();
-      lapsChart?.dispose();
-      zoneChart = null;
-      lapsChart = null;
-    };
-  });
-
-  $effect(() => {
-    detail;
-    processedRoute;
-    paceValues;
-    heartRateValues;
-    elevationValues;
-    heartRateZones;
-    measuredHeartRate;
-    displayLaps;
-    renderZoneChart();
-    renderLapsChart();
-  });
+  const routeFeatures = $derived(routeFeaturesFor(detail.activity, route));
 </script>
 
 <article class="grapher-detail tile">
@@ -418,7 +127,7 @@
       </strong>
     </div>
     <div>
-      <span>{paceLabel}</span><strong>{formatSummaryPace()}</strong>
+      <span>{paceLabel}</span><strong>{summaryPace}</strong>
     </div>
     <div>
       <span>Elevation</span><strong>
@@ -468,53 +177,14 @@
     </section>
   {/if}
 
-  {#if heartRateZones.length}
-    <section class="panel zone-panel">
-      <div class="panel-heading">
-        <div>
-          <p class="kicker">Intensity</p>
-          <h2>Heart-rate zones</h2>
-        </div>
-        <span>recorded distribution</span>
-      </div>
-      <div
-        class="zone-chart"
-        bind:this={zoneChartContainer}
-        aria-label="Heart-rate zone distribution chart"
-      ></div>
-      <div class="zone-legend">
-        {#each heartRateZones as zone}
-          <span>
-            <i style={`background: ${zone.color}`}></i>{zone.label}<b>
-              {Math.round((zone.count / measuredHeartRate.length) * 100)}%
-            </b>
-          </span>
-        {/each}
-      </div>
-    </section>
-  {/if}
-
-  {#if displayLaps.length}
-    <section class="panel laps-panel">
-      <div class="panel-heading">
-        <div>
-          <p class="kicker">Intervals</p>
-          <h2>{isSwimming ? "100 m splits" : "1 km splits"}</h2>
-        </div>
-        <span>
-          {displayLaps.length} splits · {lapsAreDerived
-            ? "derived from the route"
-            : "from the activity record"}
-        </span>
-      </div>
-      <div
-        class="laps-chart"
-        style={`height: ${Math.max(12, displayLaps.length * 2.6 + 3)}rem`}
-        bind:this={lapsChartContainer}
-        aria-label="Split pace chart"
-      ></div>
-    </section>
-  {/if}
+  <ActivityCharts
+    {zones}
+    measuredCount={measured.length}
+    {laps}
+    {paceLabel}
+    {isSwimming}
+    {lapsAreDerived}
+  />
 
   <p class="detail-note muted">
     This activity is published in full by explicit owner decision. Other
@@ -578,6 +248,21 @@
     color: var(--text-muted);
     font-size: 0.72rem;
   }
+  .panel {
+    min-width: 0;
+    padding: 1.25rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .panel-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+  .map {
+    height: 25rem;
+  }
   .metric-grid {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -599,52 +284,6 @@
   }
   .metric-grid strong {
     font-size: 1rem;
-  }
-  .panel {
-    min-width: 0;
-    padding: 1.25rem;
-    border: 1px solid var(--border);
-    background: var(--surface);
-  }
-  .panel-heading {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
-  }
-  .map {
-    height: 25rem;
-  }
-  .zone-chart {
-    width: 100%;
-    height: 5.5rem;
-  }
-  .zone-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem 1.25rem;
-    margin-top: 0.9rem;
-    color: var(--text-muted);
-    font-size: 0.76rem;
-  }
-  .zone-legend span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-  }
-  .zone-legend i {
-    width: 0.55rem;
-    height: 0.55rem;
-    border-radius: 50%;
-  }
-  .zone-legend b {
-    color: var(--text);
-    font-weight: 600;
-  }
-  .laps-chart {
-    width: 100%;
-    min-height: 15rem;
-    margin-bottom: 0;
   }
   .detail-note {
     margin: 0;

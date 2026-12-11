@@ -2,15 +2,9 @@ package daily
 
 import (
 	"context"
-	"encoding/base64"
-	"errors"
 	"fmt"
-	"sort"
-	"strings"
 	"time"
 
-	"github.com/azusachino/iroha/apps/iroha-runtime/models"
-	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -20,59 +14,11 @@ const (
 	dailyMetricsTable   = "tb_daily_metrics"
 )
 
-var ErrInvalidCursor = errors.New("invalid cursor")
-
-type Cursor struct {
-	Day time.Time
-	ID  uuid.UUID
-}
-
-func EncodeCursor(cursor Cursor) string {
-	raw := cursor.Day.UTC().Format("2006-01-02") + "|" + cursor.ID.String()
-	return base64.RawURLEncoding.EncodeToString([]byte(raw))
-}
-
-func DecodeCursor(value string) (Cursor, error) {
-	decoded, err := base64.RawURLEncoding.DecodeString(value)
-	if err != nil {
-		return Cursor{}, ErrInvalidCursor
-	}
-	dayValue, idValue, ok := strings.Cut(string(decoded), "|")
-	if !ok {
-		return Cursor{}, ErrInvalidCursor
-	}
-	day, err := time.Parse("2006-01-02", dayValue)
-	if err != nil {
-		return Cursor{}, ErrInvalidCursor
-	}
-	id, err := uuid.Parse(idValue)
-	if err != nil {
-		return Cursor{}, ErrInvalidCursor
-	}
-	return Cursor{Day: day, ID: id}, nil
-}
-
 type ListFilters struct {
 	From   *time.Time
 	To     *time.Time
 	Limit  int
 	Cursor *Cursor
-}
-
-type Row struct {
-	models.DailySummary
-	RingPresent     bool `gorm:"column:ring_present"`
-	Steps           *float64
-	DistanceKM      *float64
-	Flights         *float64
-	RestingHR       *float64
-	WalkingHRAvg    *float64
-	HRVSDNN         *float64 `gorm:"column:hrv_sdnn"`
-	SpO2Avg         *float64
-	SpO2Min         *float64
-	RespiratoryRate *float64
-	VO2Max          *float64 `gorm:"column:vo2max"`
-	BodyMassKG      *float64
 }
 
 type MetricValue struct {
@@ -87,66 +33,6 @@ type Page struct {
 	NextCursor *Cursor
 	HasMore    bool
 }
-
-type AggregateFilters struct {
-	From        *time.Time
-	To          *time.Time
-	Granularity string
-}
-
-// AggregateBucket is one period's rollup. Ring fields are per-day averages over
-// real ring days; Metrics holds a per-day average per metric slug (steps,
-// vitals, …) so new metrics need no API change — same open-ended shape as
-// tb_daily_metrics.
-type AggregateBucket struct {
-	Period         time.Time         `json:"period"`
-	Days           int               `json:"days"`
-	MoveKcalAvg    float64           `json:"move_kcal_avg"`
-	ExerciseMinAvg float64           `json:"exercise_min_avg"`
-	StandHoursAvg  float64           `json:"stand_hours_avg"`
-	MoveClosedPct  float64           `json:"move_closed_pct"`
-	Metrics        []MetricAggregate `json:"metrics"`
-}
-
-type MetricAggregate struct {
-	Metric       string  `json:"metric"`
-	Value        float64 `json:"value"`
-	Unit         string  `json:"unit"`
-	ObservedDays int     `json:"observed_days"`
-}
-
-type PeriodFilters struct {
-	From time.Time
-	To   time.Time
-}
-
-type PeriodReport struct {
-	ObservedDays   int
-	MetricAverages []MetricAggregate
-}
-
-type ringAggregateRow struct {
-	Period      time.Time
-	MoveAvg     float64
-	ExerciseAvg float64
-	StandAvg    float64
-	RingDays    int
-	MoveClosed  int
-}
-
-type metricAggregateRow struct {
-	Period       time.Time
-	Metric       string
-	Unit         string
-	Avg          float64
-	ObservedDays int
-}
-
-type dayAggregateRow struct {
-	Period time.Time
-	Days   int
-}
-
 type Service struct {
 	db *gorm.DB
 }
@@ -291,6 +177,10 @@ func (s *Service) List(filters ListFilters) (Page, error) {
 			coalesce(s.exercise_goal_min, 0) as exercise_goal_min,
 			coalesce(s.stand_hours, 0) as stand_hours,
 			coalesce(s.stand_goal_hours, 0) as stand_goal_hours,
+			goal_move.goal as move_goal_value, goal_move.as_of as move_goal_as_of,
+			goal_exercise.goal as exercise_goal_value, goal_exercise.as_of as exercise_goal_as_of,
+			goal_stand.goal as stand_goal_value, goal_stand.as_of as stand_goal_as_of,
+			baseline.move_baseline, baseline.exercise_baseline, baseline.stand_baseline,
 			coalesce(s.source, anchor.source, '') as source,
 			coalesce(s.first_raw_file_id, anchor.first_raw_file_id) as first_raw_file_id,
 			coalesce(s.created_at, anchor.created_at) as created_at,
@@ -301,6 +191,10 @@ func (s *Service) List(filters ListFilters) (Page, error) {
 			spo2_min.value as spo2_min, respiratory_rate.value as respiratory_rate,
 			vo2max.value as vo2max, body_mass_kg.value as body_mass_kg`).
 		Joins("left join " + dailySummariesTable + " as s on s.day = days.day").
+		Joins(effectiveGoalJoin("goal_move", "move_goal_kcal", "days.day")).
+		Joins(effectiveGoalJoin("goal_exercise", "exercise_goal_min", "days.day")).
+		Joins(effectiveGoalJoin("goal_stand", "stand_goal_hours", "days.day")).
+		Joins(baselineJoin("baseline", "days.day")).
 		Joins(`left join lateral (
 			select id, first_raw_file_id, source, created_at, updated_at
 			from ` + dailyMetricsTable + ` where day = days.day order by id limit 1
@@ -338,131 +232,4 @@ func (s *Service) List(filters ListFilters) (Page, error) {
 		page.NextCursor = &Cursor{Day: last.Day, ID: last.ID}
 	}
 	return page, nil
-}
-
-// Aggregates rolls daily rows up per month/year. Rings and metrics live in
-// different tables (tb_daily_summaries vs the long tb_daily_metrics), so this
-// merges three grouped queries by period: ring averages + move-ring-closed
-// share, per-metric averages, and a distinct-day count across both tables.
-func (s *Service) Aggregates(filters AggregateFilters) ([]AggregateBucket, error) {
-	period := "date_trunc('month', day::timestamp)"
-	if filters.Granularity == "year" {
-		period = "date_trunc('year', day::timestamp)"
-	}
-	applyRange := func(q *gorm.DB) *gorm.DB {
-		if filters.From != nil {
-			q = q.Where("day >= ?", *filters.From)
-		}
-		if filters.To != nil {
-			q = q.Where("day < ?", *filters.To)
-		}
-		return q
-	}
-
-	// Q1: ring averages — only real ring days live in tb_daily_summaries.
-	var ringRows []ringAggregateRow
-	if err := applyRange(s.db.Table(dailySummariesTable)).
-		Select(period + ` as period,
-			coalesce(avg(move_kcal),0) as move_avg,
-			coalesce(avg(exercise_min),0) as exercise_avg,
-			coalesce(avg(stand_hours),0) as stand_avg,
-			count(*)::int as ring_days,
-			count(*) filter (where move_goal_kcal > 0 and move_kcal >= move_goal_kcal)::int as move_closed`).
-		Group("period").Scan(&ringRows).Error; err != nil {
-		return nil, err
-	}
-
-	// Q2: per-metric per-day averages from the long metrics table.
-	var metricRows []metricAggregateRow
-	if err := applyRange(s.db.Table(dailyMetricsTable)).
-		Select(period + ` as period, metric, unit, coalesce(avg(value),0) as avg, count(distinct day)::int as observed_days`).
-		Group("period, metric, unit").Scan(&metricRows).Error; err != nil {
-		return nil, err
-	}
-
-	// Q3: distinct calendar days per period across both tables.
-	var dayRows []dayAggregateRow
-	if err := applyRange(s.db.Table(`(
-		select day from ` + dailySummariesTable + `
-		union
-		select day from ` + dailyMetricsTable + `
-	) as d`)).
-		Select(period + ` as period, count(distinct day)::int as days`).
-		Group("period").Scan(&dayRows).Error; err != nil {
-		return nil, err
-	}
-
-	return mergeAggregateRows(ringRows, metricRows, dayRows), nil
-}
-
-func (s *Service) PeriodReport(filters PeriodFilters) (PeriodReport, error) {
-	if !filters.From.Before(filters.To) {
-		return PeriodReport{}, errors.New("period from must be before to")
-	}
-	from := filters.From.UTC()
-	to := filters.To.UTC()
-	var metrics []MetricAggregate
-	if err := s.db.Table(dailyMetricsTable).
-		Select("metric, unit, avg(value) as value, count(distinct day)::int as observed_days").
-		Where("day >= ? and day < ?", from, to).
-		Group("metric, unit").Order("metric asc, unit asc").Scan(&metrics).Error; err != nil {
-		return PeriodReport{}, err
-	}
-	var observedDays int64
-	if err := s.db.Table(`(
-		select day from `+dailySummariesTable+` where day >= ? and day < ?
-		union
-		select day from `+dailyMetricsTable+` where day >= ? and day < ?
-	) as days`, from, to, from, to).Count(&observedDays).Error; err != nil {
-		return PeriodReport{}, err
-	}
-	if metrics == nil {
-		metrics = []MetricAggregate{}
-	}
-	return PeriodReport{ObservedDays: int(observedDays), MetricAverages: metrics}, nil
-}
-
-func mergeAggregateRows(ringRows []ringAggregateRow, metricRows []metricAggregateRow, dayRows []dayAggregateRow) []AggregateBucket {
-	byKey := map[int64]*AggregateBucket{}
-	var order []int64
-	getb := func(p time.Time) *AggregateBucket {
-		k := p.UnixNano()
-		b, ok := byKey[k]
-		if !ok {
-			b = &AggregateBucket{Period: p, Metrics: make([]MetricAggregate, 0)}
-			byKey[k] = b
-			order = append(order, k)
-		}
-		return b
-	}
-	for _, r := range ringRows {
-		b := getb(r.Period)
-		b.MoveKcalAvg = r.MoveAvg
-		b.ExerciseMinAvg = r.ExerciseAvg
-		b.StandHoursAvg = r.StandAvg
-		if r.RingDays > 0 {
-			b.MoveClosedPct = float64(r.MoveClosed) / float64(r.RingDays) * 100
-		}
-	}
-	for _, r := range dayRows {
-		getb(r.Period).Days = r.Days
-	}
-	for _, r := range metricRows {
-		getb(r.Period).Metrics = append(getb(r.Period).Metrics, MetricAggregate{
-			Metric: r.Metric, Value: r.Avg, Unit: r.Unit, ObservedDays: r.ObservedDays,
-		})
-	}
-	sort.Slice(order, func(i, j int) bool { return order[i] < order[j] })
-	buckets := make([]AggregateBucket, 0, len(order))
-	for _, k := range order {
-		bucket := byKey[k]
-		sort.Slice(bucket.Metrics, func(i, j int) bool {
-			if bucket.Metrics[i].Metric == bucket.Metrics[j].Metric {
-				return bucket.Metrics[i].Unit < bucket.Metrics[j].Unit
-			}
-			return bucket.Metrics[i].Metric < bucket.Metrics[j].Metric
-		})
-		buckets = append(buckets, *bucket)
-	}
-	return buckets
 }

@@ -56,6 +56,7 @@ Book entries carry a title, an original title, authors, a status, dates, and an 
 - `original_title` is the work's own title in its own language (`原作の題名`, `潜水员戴夫`), with `original_language` beside it. It comes only from the work projection over the work's `title_kind = 'original'` claims (ADR-0012); when the work records no original claim the field is omitted rather than filled in from the resolved title. The resolved `title` still ships, so the archive can show a name the reader can search for.
 - `cover_url` is the same-origin path `/public/v1/media/{id}/cover?v=<hash>` for a row whose item records a cover; the field is omitted otherwise. iroha fetches and caches that image itself, so a visitor's browser never contacts a provider CDN. The hash is the upstream cover URL's `imagefetch.Key`, so a replaced cover is a new URL and the response can be `immutable`.
 - `progress_units` and `progress_total` are null when the title has no counted unit.
+- `progress_total` is the progress record's own total when a source recorded one, else the item's stored count for the same unit: an anime in progress with `episode_count = 12` and no provider total serves `progress_total: 12`. A count is never borrowed across units, so a manga tracked in volumes has no `progress_total`. Values are served as stored: a position past its total (a re-watch, a special) ships as it is.
 - Manga progress counts volumes. The unit name is not published.
 - Scores, ratings, provider ids, external refs, matching metadata, notes and reading time are never published.
 
