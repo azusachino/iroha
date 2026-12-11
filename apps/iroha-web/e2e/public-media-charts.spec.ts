@@ -276,6 +276,17 @@ function tableRow(table: ReturnType<Page["getByRole"]>, name: string) {
   return table.getByRole("row", { name }).getByRole("cell");
 }
 
+/** BarChart composes each table's caption (and accessible name) as "<series>
+ * by <category lowercase>", so a series name that already contains the
+ * category doubles it in what ships on the public showcase. The four
+ * captions must read naturally. */
+async function expectCaption(
+  table: ReturnType<Page["getByRole"]>,
+  caption: string,
+) {
+  await expect(table.getByRole("caption")).toHaveText(caption);
+}
+
 /** At phone width no chart-data table may clip its value column: every cell
  * sits inside its own scroll container, and that container inside the
  * viewport. A clipped cell is one a reader cannot see without discovering a
@@ -364,6 +375,7 @@ for (const [tab, label] of [
       await monthly.getByText("View chart data").click();
       const monthlyTable = monthly.getByRole("table");
       await expect(monthlyTable).toBeVisible();
+      await expectCaption(monthlyTable, `${label} completions by month`);
       for (const [row, value] of expected.monthly) {
         await expect(tableRow(monthlyTable, row)).toHaveText(value);
       }
@@ -373,6 +385,7 @@ for (const [tab, label] of [
       });
       await scores.getByText("View chart data").click();
       const scoreTable = scores.getByRole("table");
+      await expectCaption(scoreTable, `${label} titles by score`);
       for (const [row, value] of expected.scores) {
         await expect(tableRow(scoreTable, row)).toHaveText(value);
       }
@@ -380,6 +393,7 @@ for (const [tab, label] of [
       const formats = page.getByRole("region", { name: `${label} formats` });
       await formats.getByText("View chart data").click();
       const formatTable = formats.getByRole("table");
+      await expectCaption(formatTable, `${label} titles by format`);
       for (const [row, value] of expected.formats) {
         await expect(tableRow(formatTable, row)).toHaveText(value);
       }
@@ -388,10 +402,10 @@ for (const [tab, label] of [
         name: `${label} titles by year`,
       });
       await yearly.getByText("View chart data").click();
+      const yearlyTable = yearly.getByRole("table");
+      await expectCaption(yearlyTable, `${label} titles filed by year`);
       for (const [row, value] of expected.yearly) {
-        await expect(tableRow(yearly.getByRole("table"), row)).toHaveText(
-          value,
-        );
+        await expect(tableRow(yearlyTable, row)).toHaveText(value);
       }
 
       await page.screenshot({

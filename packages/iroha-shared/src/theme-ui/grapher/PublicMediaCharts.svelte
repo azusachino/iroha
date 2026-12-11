@@ -121,7 +121,10 @@
       <BarChart
         categories={scoreBars.map(({ label }) => label)}
         primary={{
-          name: `${familyLabel} scores`,
+          // BarChart captions read "<name> by <category>", so the series is
+          // named for the value column only; "titles by score", never
+          // "scores by score".
+          name: `${familyLabel} titles`,
           values: scoreBars.map(({ count }) => count),
           color: "var(--accent)",
           colors: uniformColors(scoreBars.length),
@@ -147,7 +150,9 @@
       <BarChart
         categories={formats.map(({ label }) => label)}
         primary={{
-          name: `${familyLabel} titles by format`,
+          // Same caption rule: "titles by format", never "titles by format
+          // by format".
+          name: `${familyLabel} titles`,
           values: formats.map(({ count }) => count),
           color: "var(--accent)",
           axis: { unit: "titles", minimumInterval: 1 },
