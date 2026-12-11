@@ -19,6 +19,11 @@ import (
 	"github.com/google/uuid"
 )
 
+// dateLayout is the plain calendar-date wire format the public archive files a
+// media record under: it is a date, never an instant, so no consumer has to
+// guess which day a timezone moves it to.
+const dateLayout = "2006-01-02"
+
 // Activity is the sanitized public view of an activity. It is a deliberate,
 // separate type from the private activity DTO: it MUST NOT carry internal or
 // source-linking fields (first_raw_file_id, source_activity_id, source_kind,
@@ -167,6 +172,14 @@ func Books(svc *media.Service, scope media.ExportScope) ([]Book, error) {
 // the resolved item title; OriginalTitle is the work's own title in its own
 // language and is omitted when the source did not record one. ProgressUnits
 // and ProgressTotal are null when the item has no counted unit.
+//
+// Date is the calendar date the archive files the record under and DateBasis
+// says which field resolved it (a completion, a start, or the provider's own
+// list-entry update, published as "logged"). DatePrecision is how much of that
+// date the source supplied: a month or year date carries a representative first
+// day, so a consumer must render it through the precision and never print the
+// day. StartedAt/FinishedAt stay day-precision only and are never filled from a
+// coarse date.
 type MediaEntry struct {
 	ID               string     `json:"id"`
 	Title            string     `json:"title"`
@@ -179,6 +192,9 @@ type MediaEntry struct {
 	ProgressTotal    *float64   `json:"progress_total"`
 	StartedAt        *time.Time `json:"started_at,omitempty"`
 	FinishedAt       *time.Time `json:"finished_at,omitempty"`
+	Date             string     `json:"date,omitempty"`
+	DateBasis        string     `json:"date_basis,omitempty"`
+	DatePrecision    string     `json:"date_precision,omitempty"`
 }
 
 // ToMediaEntry sanitizes one exported anime, game or manga row. Progress is
@@ -194,6 +210,11 @@ func ToMediaEntry(row media.MediaExport) MediaEntry {
 		Status:           row.Status,
 		StartedAt:        row.StartedOn,
 		FinishedAt:       row.CompletedOn,
+		DateBasis:        row.DateBasis,
+		DatePrecision:    row.DatePrecision,
+	}
+	if row.FiledOn != nil {
+		entry.Date = row.FiledOn.Format(dateLayout)
 	}
 	if row.Unit != "" {
 		entry.ProgressUnits, entry.ProgressTotal = row.Position, row.Total

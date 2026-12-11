@@ -5,38 +5,18 @@
 
   let { label, rows }: { label: string; rows: PublicMediaRow[] } = $props();
 
-  const MONTHS = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ];
-
-  // The server orders one year newest first, so grouping by walking the list
-  // keeps that order: a heading opens a month, and the rows under it belong to
-  // that month. Undated rows fall into their own trailing group.
+  // The server orders one year newest first, with a coarse date at the end of
+  // its own month or year, so walking the list keeps that order: a heading opens
+  // the period, and the rows under it belong to it. The adapter supplies the
+  // heading because it owns the date rule: a year-precision row opens a year
+  // heading, everything else a month heading, and undated rows fall into their
+  // own trailing group.
   const groups = $derived.by(() => {
     const out: { key: string; label: string; rows: PublicMediaRow[] }[] = [];
     for (const row of rows) {
-      const key = row.date?.slice(0, 7) ?? "undated";
       let group = out.at(-1);
-      if (!group || group.key !== key) {
-        const month = row.date ? Number(row.date.slice(5, 7)) : 0;
-        group = {
-          key,
-          label: month
-            ? `${MONTHS[month - 1]} ${row.date?.slice(0, 4)}`
-            : "Date unavailable",
-          rows: [],
-        };
+      if (!group || group.key !== row.groupKey) {
+        group = { key: row.groupKey, label: row.groupLabel, rows: [] };
         out.push(group);
       }
       group.rows.push(row);
@@ -90,9 +70,10 @@
             ></progress>
           {/if}
         </div>
-        {#if row.date}
+        {#if row.dateText && row.dateTime}
           <span class="media-date"
-            >{row.dateLabel} <time datetime={row.date}>{row.date}</time></span
+            >{row.dateLabel}
+            <time datetime={row.dateTime}>{row.dateText}</time></span
           >
         {/if}
       </li>

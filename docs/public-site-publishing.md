@@ -51,7 +51,9 @@ Each part serves only the rows below. Every other row, in any media type, stays 
 
 Planning, abandoned, and paused rows are not public. A paused row is an `in_progress` item hidden from the continue shelf.
 
-Book entries carry a title, an original title, authors, a status, dates, and an optional cover. Anime, game, and manga entries carry a title, an original title, a format, a status, progress, dates, and an optional cover. Dates are published only at day precision, and are omitted when unknown.
+Book entries carry a title, an original title, authors, a status, dates, and an optional cover. Anime, game, and manga entries carry a title, an original title, a format, a status, progress, dates, and an optional cover. `started_at` and `finished_at` are published only at day precision and are omitted when the source gave no day.
+
+An anime, game or manga entry also carries `date`, `date_basis` and `date_precision`: the calendar date the archive files it under, which field resolved that date (`completed`, `started`, or `list_updated`), and how much of it the source supplied (`day`, `month` or `year`). A month or year date carries a representative first day so range queries stay correct, so a consumer must render it through the precision — "May 2024" or "2024", never the first of the month — and the archive labels `list_updated` as "logged", because the provider's list-entry time is when the entry was recorded, not when the work was finished.
 
 - `original_title` is the work's own title in its own language (`原作の題名`, `潜水员戴夫`), with `original_language` beside it. It comes only from the work projection over the work's `title_kind = 'original'` claims (ADR-0012); when the work records no original claim the field is omitted rather than filled in from the resolved title. The resolved `title` still ships, so the archive can show a name the reader can search for.
 - `cover_url` is the same-origin path `/public/v1/media/{id}/cover?v=<hash>` for a row whose item records a cover; the field is omitted otherwise. iroha fetches and caches that image itself, so a visitor's browser never contacts a provider CDN. The hash is the upstream cover URL's `imagefetch.Key`, so a replaced cover is a new URL and the response can be `immutable`.
@@ -67,7 +69,7 @@ Every part takes `?year=`, so a visitor downloads one year instead of the whole 
 | Request | Serves |
 | --- | --- |
 | `?year=2026` | That calendar year, in the server's `IROHA_TIMEZONE`. |
-| `?year=undated` | Media rows with neither a completion nor a start date. Media parts only; any other part answers `400 invalid_year`. |
+| `?year=undated` | Media rows with no completion date, no start date and no provider list-entry time. Media parts only; any other part answers `400 invalid_year`. |
 | no `?year=` | The current calendar year in the server's timezone. |
 | anything else | `400 invalid_year`. There is no "every year" request: the archive browses one year at a time, so no single request can pull the whole catalog. |
 
@@ -77,7 +79,9 @@ Every part takes `?year=`, so a visitor downloads one year instead of the whole 
 
 Each `(part, year)` representation has its own ETag, so a year change is never served another year's cached body, and a changed row only re-downloads the year it belongs to.
 
-Inside a year, media is ordered by completion date, then start date, most recent first, with the item id as the tiebreak. Undated rows sort last. The year a media row belongs to follows the same date: its completion day when that has day precision, otherwise its start day. Month or year precision is never promoted into a day, and no date is inferred.
+A media row's date is resolved in one order: its completion date at any precision, then its start date at any precision, then the provider's own last recorded time for the item's list entry (`tb_media_state_history.provider_recorded_at`, written from the source's list-update field such as AniList `MediaList.updatedAt`, never from iroha's own timestamps). That last step is published as `list_updated` and labelled "logged". Only a record with none of the three is undated, so the year index, the undated bucket, the counts and the parts all run the same expression and stay in agreement.
+
+Inside a year, media is ordered newest first by that date, with the item id as the tiebreak; undated rows sort last. A coarse date sorts at the end of its own month or year, so a record dated only "May 2024" reads after a day-dated May record instead of at the month's start. Month or year precision is never promoted into a day, and no date is inferred.
 
 ## Public-host response policy
 

@@ -9,10 +9,11 @@ import (
 
 // ExportScope selects the dated window one public export covers. The zero
 // value means "every record". Undated selects only records whose completion
-// and start dates are both unknown; FromDate/ToDate bound one calendar year,
-// from inclusive to exclusive as plain dates, so the session timezone cannot
-// move a row into another year. A scope only ever narrows an export: it never
-// changes what a row means or fills a missing date in.
+// date, start date and provider list-entry time are all unknown; FromDate/
+// ToDate bound one calendar year, from inclusive to exclusive as plain dates, so
+// the session timezone cannot move a row into another year. A scope only ever
+// narrows an export: it never changes what a row means beyond the published
+// resolution order (datedMediaExpr).
 type ExportScope struct {
 	All      bool
 	Undated  bool
@@ -35,12 +36,89 @@ func NewYearScope(year int) ExportScope {
 // archive's "date unavailable" bucket.
 func NewUndatedScope() ExportScope { return ExportScope{Undated: true} }
 
-// datedMediaExpr is the calendar date an export scopes and orders by: the
-// completion day when it has day precision, otherwise the start day. Month or
-// year precision is deliberately not promoted, because no date is inferred.
-const datedMediaExpr = `coalesce(
-		case when progress.completed_on_precision = 'day' then progress.completed_on_value end,
-		case when progress.started_on_precision = 'day' then progress.started_on_value end)`
+// Public date bases: the field a record's archive date was resolved from. A row
+// published in the archive states which one it is filed under, so a reader can
+// tell a finished date from a logged one.
+const (
+	DateBasisCompleted   = "completed"
+	DateBasisStarted     = "started"
+	DateBasisListUpdated = "list_updated"
+)
+
+// DatePrecisions are the calendar parts a source may supply, coarse to exact.
+const (
+	DatePrecisionDay   = "day"
+	DatePrecisionMonth = "month"
+	DatePrecisionYear  = "year"
+)
+
+// providerRecordedDateExpr is the provider's own last recorded time for the
+// item's list entry, as a UTC calendar date: tb_media_state_history's
+// provider_recorded_at is written from the source's list-update field (AniList
+// MediaList.updatedAt, apps/iroha-imports/media_import_state.go), never from
+// Iroha's own created_at/updated_at. A row from the source the current progress
+// projection follows is preferred, because that is the source the item's status
+// and dates already come from; with none of those recorded, any source's latest
+// record stands in.
+const providerRecordedDateExpr = `(select (history.provider_recorded_at at time zone 'UTC')::date
+		from tb_media_state_history as history
+		where history.media_item_id = item.id and history.provider_recorded_at is not null
+		order by (history.source_kind = progress.source_kind) desc,
+			history.provider_recorded_at desc, history.id desc
+		limit 1)`
+
+// datedMediaExpr is the calendar date an export files, scopes and orders a
+// record under, resolved in order: the completion date at any precision, the
+// start date at any precision, then the provider's list-entry update. A coarse
+// date is filed at the first day of its month or year, which is a representative
+// value only: nothing user-facing renders it as that day (the published
+// date_precision says how much of it the source supplied). Only a record with
+// none of the three is undated.
+const datedMediaExpr = `coalesce(progress.completed_on_value, progress.started_on_value, ` + providerRecordedDateExpr + `)`
+
+// dateBasisExpr names which field datedMediaExpr resolved for the row, so the
+// archive can label a logged date differently from a finished one.
+const dateBasisExpr = `case
+		when progress.completed_on_value is not null then '` + DateBasisCompleted + `'
+		when progress.started_on_value is not null then '` + DateBasisStarted + `'
+		when ` + providerRecordedDateExpr + ` is not null then '` + DateBasisListUpdated + `'
+	end`
+
+// datePrecisionExpr is how much of the date the source supplied. A provider
+// record time is an instant, so a logged date is always day precision.
+const datePrecisionExpr = `case
+		when progress.completed_on_value is not null then progress.completed_on_precision
+		when progress.started_on_value is not null then progress.started_on_precision
+		when ` + providerRecordedDateExpr + ` is not null then '` + DatePrecisionDay + `'
+	end`
+
+// filedDateSelectSQL selects the date a record is filed under beside the basis
+// and precision of that date, so a published row says what its date is rather
+// than leaving a coarse or provider-recorded one to look like a completion.
+const filedDateSelectSQL = datedMediaExpr + " AS filed_on, " +
+	dateBasisExpr + " AS date_basis, " +
+	datePrecisionExpr + " AS date_precision"
+
+// coarseLastDayExpr is the last day of a partial date's own month or year: the
+// ordering position of a date the source did not give a day for. It orders a
+// coarse date at the end of its month or year instead of at its representative
+// first day, which would read as the oldest record of that period.
+func coarseLastDayExpr(valueColumn, precisionColumn string) string {
+	return `case ` + precisionColumn + `
+		when '` + DatePrecisionDay + `' then ` + valueColumn + `
+		when '` + DatePrecisionMonth + `' then (date_trunc('month', ` + valueColumn + `) + interval '1 month - 1 day')::date
+		when '` + DatePrecisionYear + `' then make_date(extract(year from ` + valueColumn + `)::int, 12, 31)
+	end`
+}
+
+// datedMediaSortExpr is the order key of one record: the date it is filed under,
+// with a coarse date moved to the end of its own month or year (see
+// coarseLastDayExpr). Membership in a year, the undated bucket and the counts
+// still use datedMediaExpr: only the ordering position of a partial date moves.
+var datedMediaSortExpr = `coalesce(
+		` + coarseLastDayExpr("progress.completed_on_value", "progress.completed_on_precision") + `,
+		` + coarseLastDayExpr("progress.started_on_value", "progress.started_on_precision") + `,
+		` + providerRecordedDateExpr + `)`
 
 // apply adds the scope's WHERE clause.
 func (s ExportScope) apply(db *gorm.DB) *gorm.DB {
@@ -56,7 +134,7 @@ func (s ExportScope) apply(db *gorm.DB) *gorm.DB {
 
 // order is newest first, undated rows last, with the id as the total tiebreak.
 func (s ExportScope) order() string {
-	return datedMediaExpr + " DESC NULLS LAST, item.id DESC"
+	return datedMediaSortExpr + " DESC NULLS LAST, item.id DESC"
 }
 
 // MediaYearCount is the number of public records one family holds in one

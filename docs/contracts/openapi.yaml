@@ -409,7 +409,7 @@ paths:
                       additionalProperties: true
                   undated:
                     type: object
-                    description: "Public records per family with no usable date. Never a row in years: an undated record belongs to no calendar year."
+                    description: "Public records per family with no completion date, no start date and no provider list-entry time. Never a row in years: an undated record belongs to no calendar year."
                     properties:
                       books: { type: integer, minimum: 0 }
                       anime: { type: integer, minimum: 0 }
@@ -2156,6 +2156,23 @@ components:
           {
             type: string,
             description: "Same-origin cover path (/public/v1/media/{id}/cover?v=<hash>); absent when the item records no cover.",
+          }
+        date:
+          {
+            type: string,
+            description: "Calendar date (YYYY-MM-DD) the archive files this record under: its completion date, else its start date, else the provider's own list-entry update time. Absent only when the record has no usable date at all. A month or year date carries a representative first day, so render it through date_precision and never print that day.",
+          }
+        date_basis:
+          {
+            type: string,
+            enum: [completed, started, list_updated],
+            description: 'Which field resolved date. list_updated is the provider''s recorded list-entry time, not proof of consumption, so the archive labels it "logged" rather than finished or started.',
+          }
+        date_precision:
+          {
+            type: string,
+            enum: [day, month, year],
+            description: "How much of date the source supplied. A logged date is always day precision because it comes from an instant.",
           }
     MetricDimension:
       type: object

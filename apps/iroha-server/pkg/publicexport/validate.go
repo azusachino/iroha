@@ -3,9 +3,11 @@ package publicexport
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/azusachino/iroha/apps/iroha-runtime/ids"
 	"github.com/azusachino/iroha/apps/iroha-server/pkg/activities"
+	"github.com/azusachino/iroha/apps/iroha-server/pkg/media"
 )
 
 // Validate checks the sanitized export for schema and privacy invariants
@@ -134,10 +136,54 @@ func validateMediaEntry(entry MediaEntry) error {
 	if entry.Status != StatusCompleted && entry.Status != StatusInProgress {
 		return fmt.Errorf("status %q is not public; only %q and %q are", entry.Status, StatusCompleted, StatusInProgress)
 	}
+	if err := validateMediaDate(entry); err != nil {
+		return err
+	}
 	for _, v := range []*float64{entry.ProgressUnits, entry.ProgressTotal} {
 		if v != nil && *v < 0 {
 			return fmt.Errorf("negative progress")
 		}
+	}
+	return nil
+}
+
+// validateMediaDate checks the archive date's contract: a row states both the
+// basis and the precision of the date it is filed under, or states neither. A
+// coarse date carries a representative first day, so it must sit exactly there:
+// any other day would be a day the source never supplied, and the client renders
+// it through the precision instead.
+func validateMediaDate(entry MediaEntry) error {
+	if entry.Date == "" {
+		if entry.DateBasis != "" || entry.DatePrecision != "" {
+			return fmt.Errorf("date_basis %q without a date", entry.DateBasis)
+		}
+		return nil
+	}
+	date, err := time.Parse(dateLayout, entry.Date)
+	if err != nil {
+		return fmt.Errorf("date %q is not a calendar date", entry.Date)
+	}
+	switch entry.DateBasis {
+	case media.DateBasisCompleted, media.DateBasisStarted:
+	case media.DateBasisListUpdated:
+		if entry.DatePrecision != media.DatePrecisionDay {
+			return fmt.Errorf("a logged date is the provider's record time, not %q precision", entry.DatePrecision)
+		}
+	default:
+		return fmt.Errorf("date_basis %q is not a published basis", entry.DateBasis)
+	}
+	switch entry.DatePrecision {
+	case media.DatePrecisionDay:
+	case media.DatePrecisionMonth:
+		if date.Day() != 1 {
+			return fmt.Errorf("month-precision date %q must sit on the first of its month", entry.Date)
+		}
+	case media.DatePrecisionYear:
+		if date.Day() != 1 || date.Month() != time.January {
+			return fmt.Errorf("year-precision date %q must sit on January 1st", entry.Date)
+		}
+	default:
+		return fmt.Errorf("date_precision %q is not a published precision", entry.DatePrecision)
 	}
 	return nil
 }

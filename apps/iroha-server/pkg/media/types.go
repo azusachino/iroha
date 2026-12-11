@@ -142,6 +142,10 @@ type BookExport struct {
 // MediaExport is the minimal read model behind the public anime and games
 // projections. Like BookExport it carries no score, provider id or
 // resolution metadata: it is read from the already-resolved item row.
+// FiledOn is the date the archive files the record under, with DateBasis saying
+// which field resolved it and DatePrecision how much of it the source supplied.
+// StartedOn/CompletedOn stay day-precision only: a coarse date lives here, never
+// promoted into them.
 type MediaExport struct {
 	ID               uuid.UUID  `gorm:"column:id"`
 	Title            string     `gorm:"column:title"`
@@ -155,6 +159,9 @@ type MediaExport struct {
 	Total            *float64   `gorm:"column:total"`
 	StartedOn        *time.Time `gorm:"column:started_on"`
 	CompletedOn      *time.Time `gorm:"column:completed_on"`
+	FiledOn          *time.Time `gorm:"column:filed_on"`
+	DateBasis        string     `gorm:"column:date_basis"`
+	DatePrecision    string     `gorm:"column:date_precision"`
 }
 
 type CompletionBucket struct {

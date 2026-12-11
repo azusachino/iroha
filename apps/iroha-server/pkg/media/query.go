@@ -158,7 +158,8 @@ func (s *Service) ExportFamily(family string, scope ExportScope) ([]MediaExport,
 			progress.status AS status,
 			progress.unit AS unit, progress.position AS position, `+progressTotalSQL+` AS total,
 			CASE WHEN progress.started_on_precision = 'day' THEN progress.started_on_value END AS started_on,
-			CASE WHEN progress.completed_on_precision = 'day' THEN progress.completed_on_value END AS completed_on`).
+			CASE WHEN progress.completed_on_precision = 'day' THEN progress.completed_on_value END AS completed_on, `+
+			filedDateSelectSQL).
 		Joins("JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
 		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
 		Where("item.media_type IN ?", types).

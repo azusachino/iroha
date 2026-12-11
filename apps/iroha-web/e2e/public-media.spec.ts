@@ -391,3 +391,70 @@ test("an undated group lists its own rows when the year has records", async ({
   ).toBeVisible();
   expect(requested).toContain("undated");
 });
+
+test("a coarse or logged date says what it is and never shows an invented day", async ({
+  page,
+}) => {
+  await installPilotFixtures(page, "public");
+  // The shape the server publishes after the date resolution order: a
+  // month-precision completion, then the provider's list-entry time labelled as
+  // logged, then a year-precision start. Coarse dates sort at the end of their
+  // own month or year, so this is also the server's order.
+  const dated = [
+    {
+      id: "mdi_10",
+      title: "Month Only",
+      format: "manga",
+      status: "completed",
+      progress_units: 3,
+      progress_total: 3,
+      date: "2024-05-01",
+      date_basis: "completed",
+      date_precision: "month",
+    },
+    {
+      id: "mdi_11",
+      title: "Logged Only",
+      format: "game",
+      status: "in_progress",
+      progress_units: null,
+      progress_total: null,
+      date: "2024-03-02",
+      date_basis: "list_updated",
+      date_precision: "day",
+    },
+    {
+      id: "mdi_12",
+      title: "Year Only",
+      format: "one_shot",
+      status: "completed",
+      progress_units: null,
+      progress_total: null,
+      date: "2023-01-01",
+      date_basis: "started",
+      date_precision: "year",
+    },
+  ];
+  await page.route("**/public/v1/manga*", (route) =>
+    route.fulfill({ json: dated }),
+  );
+  await page.goto(PUBLIC_BASE_URL);
+  await page.getByRole("tab", { name: "Manga" }).click();
+  const mangaList = page.getByRole("region", { name: "Manga list" });
+
+  // A month date reads as a month, under a month heading.
+  await expect(mangaList.getByText("Finished May 2024")).toBeVisible();
+  await expect(
+    mangaList.getByRole("heading", { name: "May 2024" }),
+  ).toBeVisible();
+  // The representative first day is never printed as a day.
+  await expect(mangaList.getByText("2024-05-01")).toHaveCount(0);
+
+  // A provider list update is "logged", not "finished".
+  await expect(mangaList.getByText("Logged 2024-03-02")).toBeVisible();
+  await expect(mangaList.getByText("Finished 2024-03-02")).toHaveCount(0);
+
+  // A year date reads as a year, with its own heading instead of a month.
+  await expect(mangaList.getByText("Started 2023")).toBeVisible();
+  await expect(mangaList.getByRole("heading", { name: "2023" })).toBeVisible();
+});

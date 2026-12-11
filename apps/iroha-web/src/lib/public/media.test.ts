@@ -227,3 +227,94 @@ describe("secondaryOriginalTitle", () => {
     expect(secondaryOriginalTitle("Norwegian Wood", "   ")).toBe("");
   });
 });
+
+describe("the date a row is filed under", () => {
+  const row = (fields: Record<string, unknown>) =>
+    toMediaRows([
+      {
+        id: "a",
+        title: "A Title",
+        format: "anime_season",
+        status: "completed",
+        progress_units: null,
+        progress_total: null,
+        ...fields,
+      },
+    ])[0];
+
+  it("reads a month date as a month, never as its first day", () => {
+    const dated = row({
+      date: "2024-05-01",
+      date_basis: "completed",
+      date_precision: "month",
+      finished_at: "2024-05-01T00:00:00Z",
+    });
+    expect(dated.dateText).toBe("May 2024");
+    expect(dated.dateTime).toBe("2024-05");
+    expect(dated.dateLabel).toBe("Finished");
+    expect(dated.groupKey).toBe("2024-05");
+    expect(dated.groupLabel).toBe("May 2024");
+  });
+
+  it("reads a year date as a year, with its own heading", () => {
+    const dated = row({
+      date: "2024-01-01",
+      date_basis: "started",
+      date_precision: "year",
+    });
+    expect(dated.dateText).toBe("2024");
+    expect(dated.dateTime).toBe("2024");
+    expect(dated.dateLabel).toBe("Started");
+    expect(dated.groupKey).toBe("2024");
+    expect(dated.groupLabel).toBe("2024");
+  });
+
+  it("labels a provider list-update as logged, not finished", () => {
+    const dated = row({
+      date: "2024-03-02",
+      date_basis: "list_updated",
+      date_precision: "day",
+    });
+    expect(dated.dateText).toBe("2024-03-02");
+    expect(dated.dateTime).toBe("2024-03-02");
+    expect(dated.dateLabel).toBe("Logged");
+  });
+
+  it("keeps a day date exactly as recorded, under its month heading", () => {
+    const dated = row({
+      date: "2024-03-02",
+      date_basis: "completed",
+      date_precision: "day",
+    });
+    expect(dated.dateText).toBe("2024-03-02");
+    expect(dated.dateLabel).toBe("Finished");
+    expect(dated.groupLabel).toBe("March 2024");
+  });
+
+  it("falls back to a day field only when the payload states no basis", () => {
+    const legacy = row({ finished_at: "2024-03-04T00:00:00Z" });
+    expect(legacy).toMatchObject({
+      date: "2024-03-04",
+      dateLabel: "Finished",
+      datePrecision: "day",
+    });
+    // A coarse date the payload did not state is never inferred from these.
+    const noBasis = row({
+      finished_at: "2024-03-04T00:00:00Z",
+      date: "2024-03-01",
+    });
+    expect(noBasis.dateText).toBe("2024-03-04");
+  });
+
+  it("puts an undated row in the date-unavailable group", () => {
+    const undated = row({});
+    expect(undated).toMatchObject({
+      date: null,
+      dateLabel: null,
+      datePrecision: null,
+      dateText: null,
+      groupKey: "undated",
+      groupLabel: "Date unavailable",
+    });
+  });
+});
