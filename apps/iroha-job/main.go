@@ -9,11 +9,9 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
-	connector "github.com/azusachino/iroha/apps/iroha-core/connector/v1"
 	coreimports "github.com/azusachino/iroha/apps/iroha-core/imports"
 	imports "github.com/azusachino/iroha/apps/iroha-imports"
 	"github.com/azusachino/iroha/apps/iroha-providers/anilist"
@@ -29,8 +27,6 @@ import (
 	"github.com/azusachino/iroha/apps/iroha-runtime/rawfiles"
 	"github.com/azusachino/iroha/apps/iroha-server/pkg/activities"
 	"github.com/azusachino/iroha/apps/iroha-server/pkg/geocode"
-	"github.com/azusachino/iroha/apps/iroha-server/pkg/publicexport"
-	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -257,189 +253,4 @@ func defaultWorkerID() (string, error) {
 		return "", err
 	}
 	return fmt.Sprintf("%s:%d", hostname, os.Getpid()), nil
-}
-
-type workerEnqueuer struct {
-	service **jobs.Service
-}
-
-func (e *workerEnqueuer) EnqueueTx(tx *gorm.DB, kind string, payload any) (models.Job, error) {
-	if e.service == nil || *e.service == nil {
-		return models.Job{}, errors.New("job service is not initialized")
-	}
-	return (*e.service).EnqueueTx(tx, jobs.EnqueueInput{Kind: kind, Payload: payload})
-}
-
-type importParsePayload struct {
-	ImportJobID string `json:"import_job_id"`
-}
-
-func importParseHandler(importService *imports.Service) func(context.Context, importParsePayload) error {
-	return func(ctx context.Context, payload importParsePayload) error {
-		if payload.ImportJobID == "" {
-			return fmt.Errorf("import_job_id is required in payload")
-		}
-		importJobID, err := uuid.Parse(payload.ImportJobID)
-		if err != nil {
-			return fmt.Errorf("invalid import_job_id UUID: %w", err)
-		}
-		return importService.ProcessContext(ctx, importJobID)
-	}
-}
-
-type mediaSyncPayload struct {
-	ConnectorID string                `json:"connector_id"`
-	Credentials connector.Credentials `json:"credentials"`
-}
-
-func mediaSyncHandler(runner *imports.SyncRunner, connectorID string) func(context.Context, mediaSyncPayload) error {
-	return func(ctx context.Context, payload mediaSyncPayload) error {
-		if payload.ConnectorID == "" {
-			payload.ConnectorID = connectorID
-		}
-		if err := runner.Run(ctx, payload.ConnectorID, payload.Credentials); err != nil {
-			return err
-		}
-		if payload.ConnectorID == "anilist" {
-			return runner.Run(ctx, anilist.ActivityConnectorID, payload.Credentials)
-		}
-		return nil
-	}
-}
-
-// rawFileRetention parses IROHA_RAW_RETENTION_DAYS. Zero disables purging; an
-// unset or invalid value keeps the default.
-func rawFileRetention(logger *slog.Logger, value string) time.Duration {
-	if value == "" {
-		return rawfiles.DefaultRetention
-	}
-	days, err := strconv.Atoi(value)
-	if err != nil || days < 0 {
-		logger.Warn("invalid raw retention days; using default", "value", value)
-		return rawfiles.DefaultRetention
-	}
-	return time.Duration(days) * 24 * time.Hour
-}
-
-func rawFilePurgeHandler(logger *slog.Logger, service *rawfiles.Service, retention time.Duration) func(context.Context, struct{}) error {
-	return func(ctx context.Context, _ struct{}) error {
-		if retention <= 0 {
-			// Purging is disabled; a manual run must not treat 0 as "everything".
-			return nil
-		}
-		failedRetention := max(retention, rawfiles.DefaultFailedRetention)
-		purged, err := service.Purge(ctx, retention, failedRetention)
-		logger.Info("purged raw files", "count", purged)
-		return err
-	}
-}
-
-func ensureConfiguredRawFilePurgeSchedule(db *gorm.DB, enabled bool) error {
-	if err := ensureSchedule(db, jobs.KindRawFilePurge, jobs.ScheduleKindInterval, "24h"); err != nil {
-		return err
-	}
-	return db.Model(&models.JobSchedule{}).Where("kind = ?", jobs.KindRawFilePurge).Update("enabled", enabled).Error
-}
-
-// mediaBridgeRefreshHandler re-fetches the Bangumi->MAL->AniList crosswalk
-// and reloads this worker's in-memory bridge immediately afterward. It is used
-// by both the weekly schedule and the manual control-room action.
-func mediaBridgeRefreshHandler(db *gorm.DB, bridge *imports.ReloadableMediaRefBridge) func(context.Context, struct{}) error {
-	return func(ctx context.Context, _ struct{}) error {
-		if err := imports.RefreshMediaRefBridge(ctx, db); err != nil {
-			return err
-		}
-		return bridge.Reload(db)
-	}
-}
-
-// publicExportRefreshHandler regenerates the sanitized public-site snapshot
-// in-process, replacing the standalone iroha-export-public CLI's scheduled
-// use. publicexport.Export validates before writing and swaps outDir into
-// place atomically, so any failure here — a validation error, a write
-// error — surfaces as a real handler error for jobs.Service.Fail's
-// retry/attempts to act on, rather than leaving a partial export in place.
-func publicExportRefreshHandler(activityService *activities.Service, geocodeService *geocode.Service, outDir string, privacy bool) func(context.Context, struct{}) error {
-	return func(ctx context.Context, _ struct{}) error {
-		_, err := publicexport.Export(ctx, activityService, geocodeService, outDir, publicexport.ExportOptions{Privacy: privacy})
-		return err
-	}
-}
-
-// ensureSchedule creates a schedule for kind if one doesn't already exist,
-// so restarting iroha-job never inserts a duplicate tb_job_schedules row.
-func ensureSchedule(db *gorm.DB, kind, scheduleKind, scheduleExpr string) error {
-	var existing models.JobSchedule
-	err := db.Where("kind = ?", kind).First(&existing).Error
-	if err == nil {
-		return nil
-	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return fmt.Errorf("check existing schedule for %s: %w", kind, err)
-	}
-
-	now := time.Now().UTC()
-	svc := jobs.NewService(db, nil, nil)
-	_, err = svc.CreateSchedule(jobs.ScheduleInput{
-		Kind:         kind,
-		ScheduleKind: scheduleKind,
-		ScheduleExpr: scheduleExpr,
-		NextRunAt:    &now,
-		Enabled:      true,
-	})
-	if err != nil {
-		return fmt.Errorf("create schedule for %s: %w", kind, err)
-	}
-	return nil
-}
-
-func ensureConfiguredMediaSchedule(db *gorm.DB, kind string, configured bool, requestedInterval string) error {
-	requestedInterval = strings.TrimSpace(requestedInterval)
-	if strings.EqualFold(requestedInterval, "off") || strings.EqualFold(requestedInterval, "disabled") {
-		configured = false
-	}
-	if !configured {
-		return db.Model(&models.JobSchedule{}).Where("kind = ?", kind).Update("enabled", false).Error
-	}
-	interval := defaultMediaSyncInterval
-	if requestedInterval != "" {
-		parsed, err := time.ParseDuration(requestedInterval)
-		if err != nil || parsed <= 0 {
-			return fmt.Errorf("invalid media sync interval %q", requestedInterval)
-		}
-		interval = parsed
-	}
-	if err := ensureSchedule(db, kind, jobs.ScheduleKindInterval, interval.String()); err != nil {
-		return err
-	}
-	now := time.Now().UTC()
-	return db.Model(&models.JobSchedule{}).Where("kind = ?", kind).Updates(map[string]any{
-		"enabled":       true,
-		"schedule_expr": interval.String(),
-		"next_run_at":   gorm.Expr("coalesce(next_run_at, ?)", now),
-		"updated_at":    now,
-	}).Error
-}
-
-// mediaSyncEnabled decides whether a connector's sync schedule may run and
-// says why not, once at startup. A missing credential keeps the schedule off,
-// but an owner who set an explicit interval wants it on, so that case is a
-// misconfiguration and logs a warning naming the missing setting (never its
-// value). An explicit off interval is the owner's choice and needs no warning.
-func mediaSyncEnabled(logger *slog.Logger, kind, credentialSetting, requestedInterval string, credentialSet bool) bool {
-	interval := strings.TrimSpace(requestedInterval)
-	if strings.EqualFold(interval, "off") || strings.EqualFold(interval, "disabled") {
-		logger.Info("media sync schedule disabled by interval", "kind", kind)
-		return false
-	}
-	if credentialSet {
-		return true
-	}
-	if interval != "" {
-		logger.Warn("media sync schedule disabled: interval is set but the credential is missing",
-			"kind", kind, "missing_setting", credentialSetting)
-		return false
-	}
-	logger.Info("media sync schedule disabled: no credential set", "kind", kind, "setting", credentialSetting)
-	return false
 }
