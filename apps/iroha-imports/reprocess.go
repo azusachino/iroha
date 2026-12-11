@@ -46,11 +46,15 @@ where s.id = ? and o.id = s.selected_observation_id`, sessionID).Error
 }
 
 // restoreSelectedDailySummary keeps the day's goals when the selected
-// observation has none, as upsertDailySummary does (see hasDailySummaryGoals).
+// observation has none, as upsertDailySummary does (see hasDailySummaryGoals),
+// and keeps a ring value the observation carries as NULL because its source
+// omitted that metric (see nullableRingValue).
 func restoreSelectedDailySummary(tx *gorm.DB, summaryID uuid.UUID) error {
 	return tx.Exec(`update tb_daily_summaries d
-set day = o.day, move_kcal = o.move_kcal, exercise_min = o.exercise_min,
-    stand_hours = o.stand_hours, source = o.source, updated_at = now(),
+set day = o.day, move_kcal = coalesce(o.move_kcal, d.move_kcal),
+    exercise_min = coalesce(o.exercise_min, d.exercise_min),
+    stand_hours = coalesce(o.stand_hours, d.stand_hours),
+    source = o.source, updated_at = now(),
     move_goal_kcal = case when g.has_goals then o.move_goal_kcal else d.move_goal_kcal end,
     exercise_goal_min = case when g.has_goals then o.exercise_goal_min else d.exercise_goal_min end,
     stand_goal_hours = case when g.has_goals then o.stand_goal_hours else d.stand_goal_hours end

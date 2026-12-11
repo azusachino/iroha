@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/azusachino/iroha/apps/iroha-core/observations"
 )
 
 func TestParseHealthAutoExportFixture(t *testing.T) {
@@ -307,8 +309,8 @@ func TestParseHealthAutoExportMapsMoveExerciseAndStandSummaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseHealthAutoExport() failed: %v", err)
 	}
-	if len(batch.Daily.Summaries) != 1 {
-		t.Fatalf("got %d daily summaries, want one merged day", len(batch.Daily.Summaries))
+	if len(batch.Daily.Summaries) != 2 {
+		t.Fatalf("got %d daily summaries, want the merged day and the day with one ring metric", len(batch.Daily.Summaries))
 	}
 	summary := batch.Daily.Summaries[0]
 	if !summary.Day.Equal(time.Date(2026, 9, 20, 0, 0, 0, 0, time.UTC)) {
@@ -320,10 +322,21 @@ func TestParseHealthAutoExportMapsMoveExerciseAndStandSummaries(t *testing.T) {
 	if summary.Source != KindHealthAutoExport {
 		t.Errorf("Source = %q, want %q", summary.Source, KindHealthAutoExport)
 	}
-	// 2026-09-21 has only Active Energy, so its point is dropped and reported.
+	// 2026-09-21 has only Active Energy. The day keeps its ring and records the
+	// two ring values HAE did not send; the point is stored, not dropped.
+	partial := batch.Daily.Summaries[1]
+	if !partial.Day.Equal(time.Date(2026, 9, 21, 0, 0, 0, 0, time.UTC)) {
+		t.Errorf("second Day = %s, want device-local 2026-09-21", partial.Day)
+	}
+	if wantMove := 500 / kilojoulesPerKilocalorie; math.Abs(partial.MoveKcal-wantMove) > 1e-9 || partial.ExerciseMin != 0 || partial.StandHours != 0 {
+		t.Errorf("partial summary = move %.2f, exercise %.2f, stand %.2f; want %.2f, 0, 0", partial.MoveKcal, partial.ExerciseMin, partial.StandHours, wantMove)
+	}
+	if partial.Missing != (observations.RingMetricsMissing{Exercise: true, Stand: true}) {
+		t.Errorf("partial summary missing = %+v, want exercise and stand missing", partial.Missing)
+	}
 	cov := batch.Coverage[0]
-	if cov.Completeness != "partial" {
-		t.Errorf("Completeness = %q, want partial for the dropped incomplete day", cov.Completeness)
+	if cov.Completeness != "unknown" {
+		t.Errorf("Completeness = %q, want unknown: every point in the payload is stored, so nothing is unsupported", cov.Completeness)
 	}
 	var scope struct {
 		Unsupported map[string]int `json:"unsupported_metrics"`
@@ -331,8 +344,63 @@ func TestParseHealthAutoExportMapsMoveExerciseAndStandSummaries(t *testing.T) {
 	if err := json.Unmarshal(cov.ScopeJSON, &scope); err != nil {
 		t.Fatal(err)
 	}
-	if scope.Unsupported["active_energy"] != 1 || len(scope.Unsupported) != 1 {
-		t.Errorf("unsupported = %v, want the incomplete day's one active_energy point", scope.Unsupported)
+	if len(scope.Unsupported) != 0 {
+		t.Errorf("unsupported = %v, want none: an omitted ring metric is not an unsupported metric", scope.Unsupported)
+	}
+}
+
+// A day whose ring data is complete except for one metric HAE omitted (a day
+// with no exercise minutes has no apple_exercise_time point) still had move
+// and stand activity: the day must keep its ring, not lose it entirely.
+func TestParseHealthAutoExportKeepsDayWhenHAMissingOneRingMetric(t *testing.T) {
+	body := `{"data":{"metrics":[
+		{"name":"active_energy","units":"kJ","data":[
+			{"date":"2026-11-20 00:00:00 +0900","qty":418.4},
+			{"date":"2026-11-21 00:00:00 +0900","qty":500}]},
+		{"name":"apple_exercise_time","units":"min","data":[
+			{"date":"2026-11-20 00:00:00 +0900","qty":30}]},
+		{"name":"apple_stand_hour","units":"count","data":[
+			{"date":"2026-11-20 00:00:00 +0900","qty":9},
+			{"date":"2026-11-21 00:00:00 +0900","qty":8}]}
+	]}}`
+	batch, err := ParseHealthAutoExport(writeHAE(t, body), "hash", time.UTC)
+	if err != nil {
+		t.Fatalf("ParseHealthAutoExport() failed: %v", err)
+	}
+	wantDays := map[string]bool{
+		"2026-11-20": false,
+		"2026-11-21": false,
+	}
+	for _, summary := range batch.Daily.Summaries {
+		day := summary.Day.Format("2006-01-02")
+		if _, ok := wantDays[day]; !ok {
+			t.Errorf("unexpected summary day %s", day)
+			continue
+		}
+		wantDays[day] = true
+		switch day {
+		case "2026-11-20":
+			if wantMove := 418.4 / kilojoulesPerKilocalorie; math.Abs(summary.MoveKcal-wantMove) > 1e-9 || summary.ExerciseMin != 30 || summary.StandHours != 9 {
+				t.Errorf("2026-11-20 = move %.2f, exercise %.2f, stand %.2f; want %.2f, 30, 9", summary.MoveKcal, summary.ExerciseMin, summary.StandHours, wantMove)
+			}
+			if summary.Missing.Any() {
+				t.Errorf("2026-11-20 missing = %+v, want nothing missing", summary.Missing)
+			}
+		case "2026-11-21":
+			// HAE sent no exercise point that day, so the summary carries zero
+			// and says the value is absent rather than measured.
+			if wantMove := 500 / kilojoulesPerKilocalorie; math.Abs(summary.MoveKcal-wantMove) > 1e-9 || summary.StandHours != 8 {
+				t.Errorf("2026-11-21 = move %.2f, stand %.2f; want %.2f, 8", summary.MoveKcal, summary.StandHours, wantMove)
+			}
+			if summary.ExerciseMin != 0 || !summary.Missing.Exercise || summary.Missing.Move || summary.Missing.Stand {
+				t.Errorf("2026-11-21 = exercise %.2f missing %+v, want 0 exercise marked missing and move/stand present", summary.ExerciseMin, summary.Missing)
+			}
+		}
+	}
+	for day, seen := range wantDays {
+		if !seen {
+			t.Errorf("missing daily summary for %s: HAE emitted no apple_exercise_time point that day (no exercise minutes), and the parser dropped the whole day's ring instead of keeping the observed move/stand values", day)
+		}
 	}
 }
 
@@ -511,8 +579,18 @@ func TestParseHealthAutoExportReportsUnsupportedMetrics(t *testing.T) {
 	if len(batch.Daily.Metrics) != 1 {
 		t.Fatalf("got %d metrics, want only the supported step count", len(batch.Daily.Metrics))
 	}
-	if len(batch.Daily.Summaries) != 0 {
-		t.Fatalf("got %d daily summaries, want none without all three ring metrics", len(batch.Daily.Summaries))
+	if len(batch.Daily.Summaries) != 2 {
+		t.Fatalf("got %d daily summaries, want one per stand-hour day", len(batch.Daily.Summaries))
+	}
+	// HAE sent stand hours without move or exercise: both days keep their ring
+	// and say which values the payload did not carry.
+	if batch.Daily.Summaries[0].StandHours != 9 || batch.Daily.Summaries[1].StandHours != 8 {
+		t.Errorf("stand hours = %v, %v; want 9, 8", batch.Daily.Summaries[0].StandHours, batch.Daily.Summaries[1].StandHours)
+	}
+	for _, summary := range batch.Daily.Summaries {
+		if summary.Missing != (observations.RingMetricsMissing{Move: true, Exercise: true}) {
+			t.Errorf("%s missing = %+v, want move and exercise missing", summary.Day.Format("2006-01-02"), summary.Missing)
+		}
 	}
 	cov := batch.Coverage[0]
 	if cov.Completeness != "partial" {
@@ -525,8 +603,8 @@ func TestParseHealthAutoExportReportsUnsupportedMetrics(t *testing.T) {
 	if err := json.Unmarshal(cov.ScopeJSON, &scope); err != nil {
 		t.Fatal(err)
 	}
-	if scope.Unsupported["apple_stand_hour"] != 2 || scope.Unsupported["time_in_daylight"] != 1 || len(scope.Unsupported) != 2 {
-		t.Errorf("unsupported = %v", scope.Unsupported)
+	if scope.Unsupported["time_in_daylight"] != 1 || len(scope.Unsupported) != 1 {
+		t.Errorf("unsupported = %v, want only the unmapped daylight metric", scope.Unsupported)
 	}
 	if scope.Observed["apple_stand_hour"] != 2 || scope.Observed["time_in_daylight"] != 1 || len(scope.Observed) != 3 {
 		t.Errorf("observed = %v", scope.Observed)

@@ -42,6 +42,16 @@ func hasDailySummaryGoals(summary observations.DailySummary) bool {
 	return summary.MoveGoalKcal > 0 || summary.ExerciseGoalMin > 0 || summary.StandGoalHours > 0
 }
 
+// nullableRingValue keeps a ring value the source omitted out of the observation
+// as NULL, so an observation never claims a measured zero it did not measure and
+// a restore can keep the canonical value instead (see restoreSelectedDailySummary).
+func nullableRingValue(value float64, missing bool) *float64 {
+	if missing {
+		return nil
+	}
+	return &value
+}
+
 func dailyMetricSourceKey(metric observations.DailyMetric) string {
 	return strings.Join([]string{metric.Day.Format("2006-01-02"), metric.Metric}, "|")
 }
@@ -81,15 +91,25 @@ func (s *Service) persistDailySummary(tx *gorm.DB, rawFile models.RawFile, summa
 	return nil
 }
 
+// upsertDailySummary writes the canonical day. A ring value the source omitted
+// keeps the stored value: zero is a measurement, absence is not.
 func upsertDailySummary(tx *gorm.DB, rawFile models.RawFile, summaryID uuid.UUID, parsed observations.DailySummary) error {
 	now := time.Now().UTC()
 	updates := map[string]any{
-		"day":          parsed.Day,
-		"move_kcal":    parsed.MoveKcal,
-		"exercise_min": parsed.ExerciseMin,
-		"stand_hours":  parsed.StandHours,
-		"source":       parsed.Source,
-		"updated_at":   now,
+		"day":        parsed.Day,
+		"source":     parsed.Source,
+		"updated_at": now,
+	}
+	// A ring value the source omitted is not a zero: keep the stored value for
+	// that metric, whatever a full export or an earlier upload wrote.
+	if !parsed.Missing.Move {
+		updates["move_kcal"] = parsed.MoveKcal
+	}
+	if !parsed.Missing.Exercise {
+		updates["exercise_min"] = parsed.ExerciseMin
+	}
+	if !parsed.Missing.Stand {
+		updates["stand_hours"] = parsed.StandHours
 	}
 	if hasDailySummaryGoals(parsed) {
 		updates["move_goal_kcal"] = parsed.MoveGoalKcal
@@ -102,6 +122,8 @@ func upsertDailySummary(tx *gorm.DB, rawFile models.RawFile, summaryID uuid.UUID
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
+	// A new day has no stored value to keep, so a metric the source omitted
+	// starts at zero.
 	return tx.Create(&models.DailySummary{
 		ID:              summaryID,
 		Day:             parsed.Day,
@@ -124,7 +146,13 @@ func (s *Service) persistDailySummaryObservation(tx *gorm.DB, rawFile models.Raw
 		return err
 	}
 	now := time.Now().UTC()
-	row := models.DailySummaryObservation{ID: observationID, DailySummaryID: summaryID, Day: summary.Day, MoveKcal: summary.MoveKcal, MoveGoalKcal: summary.MoveGoalKcal, ExerciseMin: summary.ExerciseMin, ExerciseGoalMin: summary.ExerciseGoalMin, StandHours: summary.StandHours, StandGoalHours: summary.StandGoalHours, Source: summary.Source, MatchStatus: "canonical", CreatedAt: now, UpdatedAt: now}
+	row := models.DailySummaryObservation{
+		ID: observationID, DailySummaryID: summaryID, Day: summary.Day,
+		MoveKcal: nullableRingValue(summary.MoveKcal, summary.Missing.Move), MoveGoalKcal: summary.MoveGoalKcal,
+		ExerciseMin: nullableRingValue(summary.ExerciseMin, summary.Missing.Exercise), ExerciseGoalMin: summary.ExerciseGoalMin,
+		StandHours: nullableRingValue(summary.StandHours, summary.Missing.Stand), StandGoalHours: summary.StandGoalHours,
+		Source: summary.Source, MatchStatus: "canonical", CreatedAt: now, UpdatedAt: now,
+	}
 	var existing models.DailySummaryObservation
 	if err := tx.First(&existing, "id = ?", observationID).Error; errors.Is(err, gorm.ErrRecordNotFound) {
 		if err := tx.Create(&row).Error; err != nil {
@@ -133,8 +161,8 @@ func (s *Service) persistDailySummaryObservation(tx *gorm.DB, rawFile models.Raw
 	} else if err != nil {
 		return err
 	} else if err := tx.Model(&models.DailySummaryObservation{}).Where("id = ?", observationID).Updates(map[string]any{
-		"daily_summary_id": summaryID, "day": summary.Day, "move_kcal": summary.MoveKcal, "move_goal_kcal": summary.MoveGoalKcal,
-		"exercise_min": summary.ExerciseMin, "exercise_goal_min": summary.ExerciseGoalMin, "stand_hours": summary.StandHours,
+		"daily_summary_id": summaryID, "day": summary.Day, "move_kcal": row.MoveKcal, "move_goal_kcal": summary.MoveGoalKcal,
+		"exercise_min": row.ExerciseMin, "exercise_goal_min": summary.ExerciseGoalMin, "stand_hours": row.StandHours,
 		"stand_goal_hours": summary.StandGoalHours, "source": summary.Source, "updated_at": now,
 	}).Error; err != nil {
 		return err
