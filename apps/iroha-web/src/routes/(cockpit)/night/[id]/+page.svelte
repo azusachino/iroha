@@ -11,12 +11,14 @@
   import RouteIntro from "$lib/components/RouteIntro.svelte";
   import LoadingBoundary from "$lib/components/LoadingBoundary.svelte";
   import { formatDate, formatDateOnly, formatDuration } from "$lib/format";
-  import {
-    sleepStageLabel,
-    sleepStageColor,
-  } from "@iroha/shared/domain/sleep-stages";
   import SourceBadge from "@iroha/shared/components/SourceBadge.svelte";
   import { createAsyncResource } from "$lib/asyncResource.svelte";
+  import StageEvidence from "./StageEvidence.svelte";
+  import {
+    observedSecondsFor,
+    stageRowsFor,
+    stageTotalsFor,
+  } from "./stage-rows";
 
   import RetryNotice from "@iroha/shared/theme-ui/components/RetryNotice.svelte";
   import { untrack } from "svelte";
@@ -49,40 +51,9 @@
     }));
   }
 
-  function segmentDuration(segment: SleepSegment): number {
-    const seconds =
-      (new Date(segment.ended_at).getTime() -
-        new Date(segment.started_at).getTime()) /
-      1000;
-    return Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
-  }
-
-  const stageRows = $derived(
-    segments.map((segment, index) => ({
-      number: index + 1,
-      stage: sleepStageLabel(segment.stage),
-      rawStage: segment.stage,
-      startedAt: segment.started_at,
-      endedAt: segment.ended_at,
-      duration: segmentDuration(segment),
-    })),
-  );
-  const observedSeconds = $derived(
-    stageRows.reduce((total, row) => total + row.duration, 0),
-  );
-  const stageTotals = $derived.by(() => {
-    const totals = new Map<string, number>();
-    for (const row of stageRows) {
-      totals.set(row.stage, (totals.get(row.stage) ?? 0) + row.duration);
-    }
-    return [...totals.entries()]
-      .sort((left, right) => right[1] - left[1])
-      .map(([stage, duration]) => ({
-        stage,
-        duration,
-        share: observedSeconds > 0 ? (duration / observedSeconds) * 100 : 0,
-      }));
-  });
+  const stageRows = $derived(stageRowsFor(segments));
+  const observedSeconds = $derived(observedSecondsFor(stageRows));
+  const stageTotals = $derived(stageTotalsFor(stageRows, observedSeconds));
 
   $effect(() => {
     const selected = id;
@@ -211,85 +182,11 @@
             </article>
           </section>
 
-          {#if stagesReady}<section
-              class="tile evidence-card"
-              aria-labelledby="stage-evidence-title"
-            >
-              <div class="section-heading">
-                <div>
-                  <p class="eyebrow">Stage evidence</p>
-                  <h2 id="stage-evidence-title">Every recorded interval</h2>
-                </div>
-                <span class="section-note">
-                  {stageRows.length} intervals · {formatDuration(
-                    observedSeconds,
-                  )} observed
-                </span>
-              </div>
-
-              {#if stageTotals.length}
-                <div class="stage-summary" aria-label="Stage totals">
-                  {#each stageTotals as item (item.stage)}
-                    <div>
-                      <span>{item.stage}</span>
-                      <strong>{formatDuration(item.duration)}</strong>
-                      <small>
-                        {Math.round(item.share)}% of observed stages
-                      </small>
-                    </div>
-                  {/each}
-                </div>
-              {/if}
-
-              {#if stageRows.length}
-                <div class="segment-table">
-                  <table>
-                    <caption>
-                      Canonical sleep stage intervals in source order
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th>#</th>
-                        <th>Stage</th>
-                        <th>Started</th>
-                        <th>Ended</th>
-                        <th>Duration</th>
-                        <th>Share</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {#each stageRows as row (row.number)}
-                        <tr>
-                          <td>{row.number}</td>
-                          <td>
-                            <span
-                              class="stage-dot"
-                              style={`background: ${sleepStageColor(row.rawStage)}`}
-                            ></span>
-                            {row.stage}
-                          </td>
-                          <td>{formatDate(row.startedAt)}</td>
-                          <td>{formatDate(row.endedAt)}</td>
-                          <td>{formatDuration(row.duration)}</td>
-                          <td>
-                            {observedSeconds > 0
-                              ? `${Math.round((row.duration / observedSeconds) * 100)}%`
-                              : "—"}
-                          </td>
-                        </tr>
-                      {/each}
-                    </tbody>
-                  </table>
-                </div>
-                <p class="evidence-note">
-                  Intervals are the canonical stage records returned by Iroha.
-                  The stacked chart summarizes them; this table preserves their
-                  order and exact canonical timestamps.
-                </p>
-              {:else}
-                <p class="muted">This session has no stage samples.</p>
-              {/if}
-            </section>{/if}
+          {#if stagesReady}<StageEvidence
+              rows={stageRows}
+              totals={stageTotals}
+              {observedSeconds}
+            />{/if}
         {/if}
       {/snippet}
     </LoadingBoundary>
@@ -326,8 +223,7 @@
     gap: 1rem;
   }
   .hero-card,
-  .architecture-card,
-  .evidence-card {
+  .architecture-card {
     padding: clamp(1.15rem, 3vw, 2rem);
   }
   h2 {
@@ -378,71 +274,6 @@
     font-size: 0.82rem;
     line-height: 1.5;
   }
-  .stage-summary {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-    gap: 0.6rem;
-    margin-bottom: 1.15rem;
-  }
-  .stage-summary div {
-    display: grid;
-    gap: 0.25rem;
-    padding: 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: calc(var(--radius) - 3px);
-    background: color-mix(in srgb, var(--surface-2) 70%, transparent);
-  }
-  .stage-summary span,
-  .stage-summary small {
-    color: var(--text-muted);
-    font-size: 0.72rem;
-  }
-  .stage-summary strong {
-    font-size: 1.05rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .segment-table {
-    overflow-x: auto;
-  }
-  table {
-    width: 100%;
-    min-width: 48rem;
-    border-collapse: collapse;
-    font-size: 0.78rem;
-  }
-  caption {
-    margin-bottom: 0.6rem;
-    color: var(--text-muted);
-    font-size: 0.72rem;
-    text-align: left;
-  }
-  th,
-  td {
-    border-top: 1px solid var(--border);
-    padding: 0.65rem 0.45rem;
-    text-align: left;
-    white-space: nowrap;
-  }
-  th {
-    color: var(--text-muted);
-    font-size: 0.66rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-  td {
-    font-variant-numeric: tabular-nums;
-  }
-  td:nth-child(2) {
-    font-weight: 700;
-  }
-  .stage-dot {
-    display: inline-block;
-    width: 0.55rem;
-    height: 0.55rem;
-    margin-right: 0.35rem;
-    border-radius: 50%;
-    background: var(--text-muted);
-  }
   .session-kind {
     width: fit-content;
     padding: 0.25rem 0.5rem;
@@ -452,12 +283,6 @@
   .session-kind.nap {
     color: #8b6fd1;
     border-color: color-mix(in srgb, #8b6fd1 48%, var(--border));
-  }
-  .evidence-note {
-    margin: 0.85rem 0 0;
-    color: var(--text-muted);
-    font-size: 0.78rem;
-    line-height: 1.5;
   }
   @media (max-width: 768px) {
     .detail-grid {
