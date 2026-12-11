@@ -50,7 +50,7 @@
         label="Running count"
         value={formatMetricValue(state.selectedYearRunningCount, "count")}
         context={state.selectedYear
-          ? `$e.selectedYear={state.selectedYear} · All running records`
+          ? `${state.selectedYear} · All running records`
           : "No records"}
       />
     </div>

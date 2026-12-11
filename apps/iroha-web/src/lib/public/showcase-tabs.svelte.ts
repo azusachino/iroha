@@ -28,9 +28,9 @@ export function createShowcaseTabs(options: {
     archiveSectionsFor(mediaSections, options.meta()),
   );
   const archiveTabIds = $derived(archiveSections.map((section) => section.id));
-  const activeMedia = $derived(
-    mediaSections.find((section) => section.id === archiveTab),
-  );
+  // A read-time lookup, so a tab click is seen by the panel in the same turn.
+  const activeMedia = () =>
+    mediaSections.find((section) => section.id === archiveTab);
 
   // A family that leaves the index must not keep the selected tab: the tablist
   // would render no selected tab and the panel nothing.
@@ -38,7 +38,7 @@ export function createShowcaseTabs(options: {
     if (!archiveTabIds.includes(archiveTab)) archiveTab = "run";
   });
   $effect(() => {
-    activeMedia?.part.ensure();
+    activeMedia()?.part.ensure();
   });
 
   function navigateArchiveTabs(event: KeyboardEvent) {
@@ -64,7 +64,7 @@ export function createShowcaseTabs(options: {
   }
 
   $effect(() => {
-    const section = activeMedia;
+    const section = activeMedia();
     if (!section || !undatedStartsOpen(section.id)) return;
     section.undated.ensure();
   });
@@ -108,7 +108,9 @@ export function createShowcaseTabs(options: {
     booksUndated,
     archiveSections,
     archiveTabIds,
-    activeMedia,
+    get activeMedia() {
+      return activeMedia();
+    },
     navigateArchiveTabs,
     undatedCount,
     undatedStartsOpen,

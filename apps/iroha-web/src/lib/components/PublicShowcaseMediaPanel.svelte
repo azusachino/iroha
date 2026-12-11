@@ -29,7 +29,7 @@
   {:else if section.part.items.length === 0}
     <p class="muted">
       {state.undatedCount(section.id) > 0
-        ? `No ${section.label.toLowerCase()} records in $e.scope={state.scope}.`
+        ? `No ${section.label.toLowerCase()} records in ${state.scope}.`
         : section.empty}
     </p>
   {:else}
