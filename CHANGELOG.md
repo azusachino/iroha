@@ -7,6 +7,8 @@ contract between minor versions.
 
 ## [Unreleased]
 
+## [0.7.0-rc4] - 2026-12-11
+
 ### Fixed
 
 - **The archive's undated and per-year counts now match the parts they index.** `meta.undated` and `meta.years[].<family>` bucketed every stored media type outside books, games and the manga list into `anime` (`else 'anime'`), while the anime part serves only `anime_season`, `movie`, `ona`, `ova` and `special`. Bangumi subjects stored as `music`, `real` or `unknown` — 13 of them on the live `v0.7.0-rc3` — were therefore counted as undated anime the part never returned: the archive showed `Date unavailable (53)` above 40 rows, and the same catch-all inflated `meta.years[].anime`. Both indexes now run one query (`media.publicFamilyCounts`) over the family map the parts filter by (`publicFamilies`, built from `familyMediaTypes`) and the one public-record predicate the parts, the cover route and both indexes share (`publicMediaSQL`), so a family is counted by the types its part serves and a type no part publishes is counted nowhere. `TestIntegrationPublicMetaCountsMatchParts` asserts, per family, `meta.undated[f] == len(<part>?year=undated)` and `meta.years[y][f] == len(<part>?year=y)` across completed, in-progress, paused, planned, started-only and undated records.
