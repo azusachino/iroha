@@ -23,7 +23,7 @@ This does not reject BookOrbit as a reader. Its cross-device reliability, actual
 | App platform manifest digest | `sha256:7f92fca7d924c0c82f902ec87658ec96e367405b32da2f996ce35f8206e0b23f` |
 | App image ID | `f840c217268c51d0bb522258ac8eb7085d70e7abc150bfbd7060595258c0bf1f` |
 | DB image | `docker.io/pgvector/pgvector:pg18`, platform manifest `sha256:ad249f9fb9572979643a47694e59b9a8cdcdf6abc6accebf49bb80ad5f20ff9b` |
-| Runtime | Podman 5.8.7; Python standard-library HTTP/ZIP/subprocess probe through `uv run --no-project` |
+| Runtime | Podman 5.8.7; the probe was a Python one-off (`docs/integrations/evidence/2026-10-12-weread-bookorbit-probe.py`), removed on 2026-12-11 when iroha moved its scripts to Bun. The findings below stand. |
 | Network | Dedicated internal container network; app published only on loopback port 18943; DB port not published |
 | Storage/data | New per-run scratch directories, separate DB; one authored synthetic DRM-free EPUB; synthetic admin and library-viewer accounts |
 | Observed version | `/api/v1/app-info` returned `v3.3.0`; optional Swagger JSON captured successfully |
@@ -57,15 +57,11 @@ No WeRead text extraction, DRM transfer, fake historical session creation or fab
 
 ## Evidence and reproducibility
 
-- [Executed probe](evidence/2026-10-12-weread-bookorbit-probe.py): throwaway standard-library test code, not an operational companion. SHA-256 `60dac26edfe8ad00853f351e5bc8c4d7f4f07c71a44e54795e96eb228f37c34e`.
+- Executed probe: throwaway standard-library test code, not an operational companion, removed from the repository on 2026-12-11 when iroha moved its scripts to Bun. Original artifact SHA-256 `60dac26edfe8ad00853f351e5bc8c4d7f4f07c71a44e54795e96eb228f37c34e`.
 - [Complete synthetic results](evidence/2026-10-12-weread-bookorbit-results.json): includes statuses, errors, timestamps, image identity and teardown exits. Original capture SHA-256 `6a7eb01c22256a09d5b862f5e1c8490913dca1c16e3be83e9b845c3356b3171c` before any documentation JSON formatting.
 - Swagger capture SHA-256 `876731e541b31b67c1540156af8105a12828ac3dba807847391663d662685492`; the large generated schema is scratch, not the sole record of relevant API claims. Its selected book routes are preserved in the result, and source references below identify their semantics.
 
-For an owner-authorized repeat from the workstation root, copy the probe into `.tmp/bookorbit-companion/spike.py` so all generated state stays in scratch. Obtain `source/` over SSH at the recorded release commit and load the recorded image digests under the two tags used by the probe. Verify `podman image inspect` platform digests before execution; moving tags are not a reproducible pin. Run:
-
-```sh
-uv run --no-project python .tmp/bookorbit-companion/spike.py
-```
+An owner-authorized repeat means writing a new probe in `.tmp/bookorbit-companion/` so all generated state stays in scratch: the executed one is no longer in the repository. Obtain `source/` over SSH at the recorded release commit and load the recorded image digests under the two tags the results name. Verify `podman image inspect` platform digests before execution; moving tags are not a reproducible pin. Compare the new run against the retained `results.json` rather than editing it.
 
 The probe refuses existing containers/network names and a busy loopback port; it creates fresh storage, scans the synthetic EPUB, calls the APIs, creates a second viewer and reports capabilities. It always attempts teardown. Review `completed`, each capability and every cleanup exit in `results.json`; exit 0 alone is not GO. It has no real WeRead network client. Do not run the evidence file in place under `docs/`, because it deliberately uses its containing directory as the scratch root.
 

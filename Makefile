@@ -63,10 +63,8 @@ test-integration-ci: ## Migrate and test the disposable CI PostGIS service
 	$(TOOL_ENV) bun scripts/db.ts apply-test
 	$(TOOL_ENV) bun scripts/go_tasks.ts test-integration
 
-scripts-test: ## Run script unit tests (Bun; the Python suite is removed script by script)
+scripts-test: ## Run the Bun script suite and enforce its coverage floor
 	$(TOOL_ENV) bun scripts/scripts_coverage_check.ts
-	$(TOOL_ENV) uv run coverage run --branch --source=scripts --omit='*_test.py' -m unittest discover -s scripts -p '*_test.py'
-	$(TOOL_ENV) uv run coverage report -m
 
 tools-test: ## Run Bun TypeScript checker unit tests
 	$(TOOL_ENV) bun test tools/tests
@@ -170,7 +168,7 @@ check: quality-floor-check fmt-check vet lint test contract-check scripts-test t
 validate: check build web-bundle-report ## Pre-PR gate: check + full server, and web builds
 
 release-candidate: ## Isolated DB integration + seeded production runtime/browser gate
-	$(TOOL_ENV) uv run python scripts/release_candidate.py
+	$(TOOL_ENV) bun scripts/release_candidate.ts
 
 ## --- Dev stack (Podman Compose via uv scripts) ---
 dev-up: ## Start the complete local stack and apply migrations
@@ -196,11 +194,11 @@ db-reset: ## Reset the local dev database stack and apply migrations
 
 smoke-real-import: ## Upload/import a real local file through the HTTP API (FILE=...)
 	@test -n "$(FILE)" || (echo "FILE is required, e.g. make smoke-real-import FILE=.iroha-data/imports/export.zip" >&2; exit 2)
-	$(TOOL_ENV) uv run python scripts/real_import_smoke.py "$(FILE)" --api-base "$(or $(API_BASE),http://127.0.0.1:8080)"
+	$(TOOL_ENV) bun scripts/real_import_smoke.ts "$(FILE)" --api-base "$(or $(API_BASE),http://127.0.0.1:8080)"
 
 smoke-local: ## Run real import smoke against the Podman Compose server and worker
 	@test -n "$(FILE)" || (echo "FILE is required, e.g. make smoke-local FILE=.iroha-data/imports/export.zip" >&2; exit 2)
-	$(TOOL_ENV) uv run python scripts/real_import_smoke.py "$(FILE)" --assert --allow-owner-setup --api-base "$(or $(API_BASE),http://127.0.0.1:8080)"
+	$(TOOL_ENV) bun scripts/real_import_smoke.ts "$(FILE)" --assert --allow-owner-setup --api-base "$(or $(API_BASE),http://127.0.0.1:8080)"
 
 soak-local: ## Run non-mutating HTTP soak checks against the Podman Compose stack
 	$(TOOL_ENV) bun scripts/local_stack_soak.ts --allow-owner-setup $(SOAK_ARGS)

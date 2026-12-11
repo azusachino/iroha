@@ -14,7 +14,7 @@ mise install
 `make` targets run through `mise exec --`, so the normal workflow is just `make <target>` after `mise install`. CI (`ci.yml`, `public-site.yml`) provisions the same `.mise.toml` tools via
 `jdx/mise-action`. Floating selectors share a policy, not necessarily identical installation-date versions. Application dependencies use frozen lockfiles. See `docs/dev-runtime.md` for the runtime contract.
 
-`uv` manages the Python used only by dev scripts.
+`bun` runs the repo scripts; `mise` supplies the toolchain, so no separate runtime setup is needed.
 
 ## Common tasks
 

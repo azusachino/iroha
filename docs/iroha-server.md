@@ -229,9 +229,9 @@ The large-file flow is deferred until direct multipart upload becomes painful.
 The local client exposes the same agent-facing recovery and resolution contracts without requiring database access:
 
 ```text
-uv run python scripts/iroha_cli.py connection list
-uv run python scripts/iroha_cli.py connection action /api/v1/imports --input retry.json
-uv run python scripts/iroha_cli.py media-write decide bangumi <external-id> <media-id> attach
+bun scripts/iroha_cli.ts connection list
+bun scripts/iroha_cli.ts connection action /api/v1/imports --input retry.json
+bun scripts/iroha_cli.ts media-write decide bangumi <external-id> <media-id> attach
 ```
 
 The `connection action` path must come from the server's `next_actions` response and is restricted to `/api/v1/`. Public publishing remains a separate sanitized projection: `make export-public` or

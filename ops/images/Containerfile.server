@@ -66,7 +66,7 @@ RUN apk add --no-cache musl-dev \
 
 # Standalone migration runner image: run as a k8s Job/initContainer ahead of
 # the server rollout. Reads DATABASE_URL or IROHA_DATABASE_URL, same as
-# scripts/db.py, and defaults to the "up" action. The sqlx-cli builder stays
+# scripts/db.ts, and defaults to the "up" action. The sqlx-cli builder stays
 # musl/alpine: the static binary it produces runs unchanged on the glibc
 # runtime base.
 FROM azusachino.com/media-base:py3.14-trixie-r2 AS db-migrate

@@ -201,17 +201,17 @@ report aggregation.
 The v0.4 command surface is intentionally small:
 
 ```bash
-uv run python scripts/iroha_cli.py expense create --input draft.json
-uv run python scripts/iroha_cli.py expense list --from 2026-08-01 --to 2026-09-01
-uv run python scripts/iroha_cli.py expense get exp_01k...
-uv run python scripts/iroha_cli.py expense update exp_01k... --input replacement.json
-uv run python scripts/iroha_cli.py expense delete exp_01k...
-uv run python scripts/iroha_cli.py report monthly --month 2026-08
-uv run python scripts/iroha_cli.py import file workout.gpx --kind gpx
-uv run python scripts/iroha_cli.py activity list --sport run
-uv run python scripts/iroha_cli.py sleep list --from 2026-08-01 --to 2026-08-31
-uv run python scripts/iroha_cli.py daily list --from 2026-08-01 --to 2026-08-31
-uv run python scripts/iroha_cli.py media list --family anime
+bun scripts/iroha_cli.ts expense create --input draft.json
+bun scripts/iroha_cli.ts expense list --from 2026-08-01 --to 2026-09-01
+bun scripts/iroha_cli.ts expense get exp_01k...
+bun scripts/iroha_cli.ts expense update exp_01k... --input replacement.json
+bun scripts/iroha_cli.ts expense delete exp_01k...
+bun scripts/iroha_cli.ts report monthly --month 2026-08
+bun scripts/iroha_cli.ts import file workout.gpx --kind gpx
+bun scripts/iroha_cli.ts activity list --sport run
+bun scripts/iroha_cli.ts sleep list --from 2026-08-01 --to 2026-08-31
+bun scripts/iroha_cli.ts daily list --from 2026-08-01 --to 2026-08-31
+bun scripts/iroha_cli.ts media list --family anime
 ```
 
 The supported resources are `import file`, `expense` (read/write), and read-only `activity`, `sleep`, `daily`, `media`, `metric`, and `report monthly`. The CLI uses `IROHA_API_BASE`, inherits the

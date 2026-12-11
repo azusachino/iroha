@@ -49,13 +49,13 @@ make public-site-preview HOST=0.0.0.0 PORT=4173  # production-like build
 
 The private host-process frontend uses the same all-interface binding: `make web-dev`, then open `http://<machine-ip>:5173/motion/<activity-id>`.
 
-The stack is defined in `compose.yaml` and lifecycle/migration behavior is owned by `scripts/dev_stack.py`:
+The stack is defined in `compose.yaml` and lifecycle/migration behavior is owned by `scripts/dev_stack.ts`:
 
 ```bash
-uv run python scripts/dev_stack.py start
-uv run python scripts/dev_stack.py status
-uv run python scripts/dev_stack.py logs
-uv run python scripts/dev_stack.py stop
+bun scripts/dev_stack.ts start
+bun scripts/dev_stack.ts status
+bun scripts/dev_stack.ts logs
+bun scripts/dev_stack.ts stop
 ```
 
 `make db-up` is the preferred dependency entrypoint because it uses the pinned SQLx CLI from the active mise toolchain. The direct `uv` command is useful for diagnosing the runner when the mise
