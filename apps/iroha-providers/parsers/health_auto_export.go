@@ -297,9 +297,11 @@ func ParseHealthAutoExport(path, rawHash string, loc *time.Location) (provider.I
 		}
 	}
 
-	// DailySummary has no per-field presence markers. Emit a day only when all
-	// three ring metrics have a point, rather than writing zero for a missing
-	// one, and report the dropped points as unsupported.
+	// HAE sends no point for a metric with no samples that day, so a day with
+	// move and stand but no exercise minutes has two points. The day still had a
+	// ring: emit it and record which ring values the payload omitted, so the
+	// import keeps whatever is already stored for the omitted metric instead of
+	// writing zero over it.
 	days := make([]string, 0, len(dailySummaries))
 	for day := range dailySummaries {
 		days = append(days, day)
@@ -307,13 +309,13 @@ func ParseHealthAutoExport(path, rawHash string, loc *time.Location) (provider.I
 	sort.Strings(days)
 	for _, day := range days {
 		points := dailySummaryPoints[day]
-		if points["active_energy"] == 0 || points["apple_exercise_time"] == 0 || points["apple_stand_hour"] == 0 {
-			for name, n := range points {
-				unsupported[name] += n
-			}
-			continue
+		summary := dailySummaries[day]
+		summary.Missing = observations.RingMetricsMissing{
+			Move:     points["active_energy"] == 0,
+			Exercise: points["apple_exercise_time"] == 0,
+			Stand:    points["apple_stand_hour"] == 0,
 		}
-		batch.Daily.Summaries = append(batch.Daily.Summaries, dailySummaries[day])
+		batch.Daily.Summaries = append(batch.Daily.Summaries, summary)
 	}
 
 	// 3. Compute Bounded Coverage Assertion

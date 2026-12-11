@@ -71,6 +71,11 @@ func boolPointer(value bool) *bool {
 	return &value
 }
 
+// floatPointer returns a pointer to a local copy of value.
+func floatPointer(value float64) *float64 {
+	return &value
+}
+
 // syncIdentifier returns the WorkoutRoute's HKMetadataKeySyncIdentifier
 // metadata value, if present. This is a stable identity for the route
 // distinct from the workout's own identity, used to detect route
@@ -165,6 +170,9 @@ func ParseAppleHealthExport(path string, rawHash string) ([]ActivityObservation,
 			if err != nil {
 				return nil, err
 			}
+			// Lap distance and pace need the samples pass 2 just attached,
+			// so they are derived here rather than in workoutToActivity.
+			applyLapDistanceMetrics(fileActivities)
 		}
 
 		activities = append(activities, fileActivities...)
@@ -273,11 +281,18 @@ func parseDistanceMeters(value string, unit string) *float64 {
 	if err != nil {
 		return nil
 	}
+	return floatPointer(distanceToMeters(parsed, unit))
+}
+
+// distanceToMeters converts a distance in the given Apple Health unit to
+// meters. Units it does not know ("m", and any unit Apple starts writing
+// later) are treated as already metric.
+func distanceToMeters(value float64, unit string) float64 {
 	switch unit {
 	case "km":
-		parsed *= 1000
+		return value * 1000
 	case "mi":
-		parsed *= 1609.344
+		return value * 1609.344
 	}
-	return &parsed
+	return value
 }

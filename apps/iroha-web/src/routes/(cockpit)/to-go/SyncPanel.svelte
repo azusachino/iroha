@@ -90,6 +90,7 @@
 
 <style>
   .panel-copy {
+    margin: 0;
     color: var(--text-muted);
     font-size: 0.85rem;
     line-height: 1.5;
@@ -99,7 +100,17 @@
     gap: 0.5rem;
   }
   .action-list button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.8rem;
     padding: 0 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px);
+    background: transparent;
+    color: var(--text);
+    text-align: left;
     cursor: pointer;
   }
   .action-list span {
@@ -112,10 +123,6 @@
   /* The icon is rendered inside PanelFrame's slot, so match it globally. */
   :global(.panel-icon) {
     color: var(--accent);
-  }
-  .action-list button {
-    padding: 0 0.9rem;
-    cursor: pointer;
   }
   button:hover {
     border-color: var(--accent);
@@ -130,6 +137,7 @@
     opacity: 0.5;
   }
   .error {
+    margin: 0;
     color: var(--danger);
   }
 </style>

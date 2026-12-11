@@ -161,6 +161,25 @@ type DailySummary struct {
 	StandHours      float64
 	StandGoalHours  float64
 	Source          string
+	// Missing marks ring values the source did not send at all for the day.
+	// A ring value of zero is a real measurement, so absence has to be stated:
+	// an import keeps the value already stored for a missing metric instead of
+	// writing zero over it.
+	Missing RingMetricsMissing
+}
+
+// RingMetricsMissing marks the ring values a daily summary does not carry. The
+// zero value says the source reported all three, which is what a full Apple
+// Health export's ActivitySummary always does.
+type RingMetricsMissing struct {
+	Move     bool
+	Exercise bool
+	Stand    bool
+}
+
+// Any reports whether the source omitted at least one ring value.
+func (m RingMetricsMissing) Any() bool {
+	return m.Move || m.Exercise || m.Stand
 }
 
 type DailyMetric struct {
@@ -346,11 +365,13 @@ type RoutePoint struct {
 }
 
 type Lap struct {
-	LapNo        int
-	StartTs      *time.Time
-	EndTs        *time.Time
-	DurationS    *int
-	CaloriesKcal *float64
+	LapNo         int
+	StartTs       *time.Time
+	EndTs         *time.Time
+	DistanceM     *float64
+	DurationS     *int
+	AvgPaceSPerKM *float64
+	CaloriesKcal  *float64
 }
 
 type SourceIdentity struct {

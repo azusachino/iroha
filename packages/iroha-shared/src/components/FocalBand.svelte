@@ -32,6 +32,12 @@
   } = $props();
 
   const headingId = $props.id();
+  // An empty list means there is nothing to put in the secondary card, so the
+  // card is not rendered at all and the primary takes the whole row. A snippet
+  // decides for itself what it renders and always gets its card.
+  const hasSecondaryCard = $derived(
+    typeof secondary === "function" || secondary.length > 0,
+  );
   const sectionLabel = $derived(
     heading
       ? undefined
@@ -57,7 +63,7 @@
     </div>
   {/if}
   {#if primary}
-    <div class="focal-grid">
+    <div class="focal-grid" class:solo={!hasSecondaryCard}>
       <div class="focal-primary">
         {#if typeof primary === "function"}
           {@render primary()}
@@ -75,34 +81,36 @@
         {/if}
       </div>
 
-      <div class="focal-secondary">
-        {#if typeof secondary === "function"}
-          {@render secondary()}
-        {:else}
-          <dl class="focal-secondary-list">
-            {#each secondary as item}
-              <div class="focal-secondary-item">
-                <dt>{item.label}</dt>
-                <dd>
-                  <span>{item.value}</span>
-                  {#if item.detail}
-                    <span class="focal-secondary-detail">{item.detail}</span>
-                  {/if}
-                  {#if item.href}
-                    <a
-                      class="focal-secondary-link"
-                      href={item.href}
-                      aria-label={item.linkLabel ?? item.label}
-                    >
-                      {item.linkLabel ?? item.label}
-                    </a>
-                  {/if}
-                </dd>
-              </div>
-            {/each}
-          </dl>
-        {/if}
-      </div>
+      {#if hasSecondaryCard}
+        <div class="focal-secondary">
+          {#if typeof secondary === "function"}
+            {@render secondary()}
+          {:else}
+            <dl class="focal-secondary-list">
+              {#each secondary as item}
+                <div class="focal-secondary-item">
+                  <dt>{item.label}</dt>
+                  <dd>
+                    <span>{item.value}</span>
+                    {#if item.detail}
+                      <span class="focal-secondary-detail">{item.detail}</span>
+                    {/if}
+                    {#if item.href}
+                      <a
+                        class="focal-secondary-link"
+                        href={item.href}
+                        aria-label={item.linkLabel ?? item.label}
+                      >
+                        {item.linkLabel ?? item.label}
+                      </a>
+                    {/if}
+                  </dd>
+                </div>
+              {/each}
+            </dl>
+          {/if}
+        </div>
+      {/if}
     </div>
   {/if}
 
@@ -163,6 +171,11 @@
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
     gap: var(--gap-grid);
     align-items: stretch;
+  }
+
+  /* No secondary items: the primary card is the only column. */
+  .focal-grid.solo {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   @media (max-width: 1024px) {
