@@ -4,10 +4,11 @@ Private SvelteKit cockpit for iroha's activity data, sleep history, daily
 summaries, media library, and personal control room. It consumes the
 `iroha-server` API and includes per-activity and per-sleep detail pages.
 
-This is a personal single-user viewer. The private API is unauthenticated; the
-deployment's network boundary is the security control, not an application
-credential. The control room can create/complete personal tasks and queue
-allowlisted media sync jobs.
+This is a personal single-user app. The private API requires the owner's
+session (ADR-0008); network membership is not identity. The same build also
+hosts the public archive (`/showcase`, adapters in `src/lib/public/`), which
+reads only the anonymous `/public/v1` projection. The control room can
+create/complete personal tasks and queue allowlisted media sync jobs.
 
 ## Stack
 
