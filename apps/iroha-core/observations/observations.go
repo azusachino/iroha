@@ -346,11 +346,13 @@ type RoutePoint struct {
 }
 
 type Lap struct {
-	LapNo        int
-	StartTs      *time.Time
-	EndTs        *time.Time
-	DurationS    *int
-	CaloriesKcal *float64
+	LapNo         int
+	StartTs       *time.Time
+	EndTs         *time.Time
+	DistanceM     *float64
+	DurationS     *int
+	AvgPaceSPerKM *float64
+	CaloriesKcal  *float64
 }
 
 type SourceIdentity struct {
