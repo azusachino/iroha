@@ -15,6 +15,7 @@ import (
 	coreimports "github.com/azusachino/iroha/apps/iroha-core/imports"
 	"github.com/azusachino/iroha/apps/iroha-core/observations"
 	provider "github.com/azusachino/iroha/apps/iroha-core/provider/v1"
+	"github.com/azusachino/iroha/apps/iroha-providers/parsers"
 	providerregistry "github.com/azusachino/iroha/apps/iroha-providers/registry"
 	"github.com/azusachino/iroha/apps/iroha-runtime/jobs"
 	"github.com/azusachino/iroha/apps/iroha-runtime/models"
@@ -257,6 +258,141 @@ where o.source_instance_id = ?`, instanceID).Scan(&sourceSegments).Error; err !=
 	if scope.Observed["active_energy"] != 1 || scope.Unsupported["time_in_daylight"] != 1 {
 		t.Errorf("coverage scope observed=%v unsupported=%v", scope.Observed, scope.Unsupported)
 	}
+}
+
+// An HAE upload sends no point for a metric with no samples that day. A day the
+// payload covers only partly must keep the ring value a full export already
+// stored, and a day with nothing stored gets the sent values plus zero for the
+// omitted one. Reprocessing the same payload keeps the stored value too.
+func TestIntegrationHealthAutoExportKeepsStoredRingValueForMissingMetric(t *testing.T) {
+	db := openImportsIntegrationDB(t)
+	now := time.Now().UTC()
+	service := NewServiceWithRegistry(db, nil, DefaultParserVersion, nil, nil, mustProviderRegistry(t))
+	exportDay := time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)
+	freshDay := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
+
+	// Move and stand points only: no apple_exercise_time for either day.
+	haeBody := []byte(`{"data":{"metrics":[
+		{"name":"active_energy","units":"kcal","data":[
+			{"date":"2026-11-21 00:00:00 +0900","qty":420},
+			{"date":"2026-11-22 00:00:00 +0900","qty":380}]},
+		{"name":"apple_stand_hour","units":"count","data":[
+			{"date":"2026-11-21 00:00:00 +0900","qty":8},
+			{"date":"2026-11-22 00:00:00 +0900","qty":11}]}
+	]}}`)
+
+	haeInstanceID := uuid.New()
+	if err := db.Create(&models.SourceInstance{ID: haeInstanceID, Provider: "health_auto_export", InstanceKey: "iphone-hae:ring2:" + haeInstanceID.String(), CreatedAt: now, UpdatedAt: now}).Error; err != nil {
+		t.Fatalf("create hae source instance: %v", err)
+	}
+	exportRawID, exportInstanceID, _, _, exportSnapshotID := createDailySummaryEvidence(t, db, "ring2-export", coreimports.KindAppleHealthExport, now)
+
+	queueIDs := make([]uuid.UUID, 0, 1)
+	rawIDs := []uuid.UUID{exportRawID}
+	instanceIDs := []uuid.UUID{haeInstanceID, exportInstanceID}
+	t.Cleanup(func() {
+		for _, queueID := range queueIDs {
+			_ = db.Exec("delete from tb_jobs where id = ?", queueID).Error
+		}
+		_ = db.Exec("update tb_daily_summaries set selected_observation_id = null where day in ?", []time.Time{exportDay, freshDay}).Error
+		_ = db.Exec("delete from tb_daily_summaries where day in ?", []time.Time{exportDay, freshDay}).Error
+		_ = db.Exec("delete from tb_source_coverage_assertions where source_instance_id in ?", instanceIDs).Error
+		_ = db.Exec("delete from tb_source_observation_receipts where source_instance_id in ?", instanceIDs).Error
+		_ = db.Exec("delete from tb_source_observations where raw_file_id in ?", rawIDs).Error
+		_ = db.Exec("delete from tb_import_snapshots where raw_file_id in ?", rawIDs).Error
+		_ = db.Exec("delete from tb_import_jobs where raw_file_id in ?", rawIDs).Error
+		_ = db.Exec("delete from tb_source_receipts where raw_file_id in ?", rawIDs).Error
+		_ = db.Exec("delete from tb_source_instances where id in ?", instanceIDs).Error
+		_ = db.Exec("delete from tb_raw_files where id in ?", rawIDs).Error
+	})
+
+	persist := func(rawFileID, snapshotID uuid.UUID, summary observations.DailySummary, reprocess bool) {
+		t.Helper()
+		if err := db.Transaction(func(tx *gorm.DB) error {
+			return service.persistDailySummary(tx, models.RawFile{ID: rawFileID}, summary, snapshotID, reprocess)
+		}); err != nil {
+			t.Fatalf("persist daily summary: %v", err)
+		}
+	}
+	// A full Apple Health export stored this day's ring, 30 exercise minutes included.
+	persist(exportRawID, exportSnapshotID, observations.DailySummary{
+		Day: exportDay, MoveKcal: 300, MoveGoalKcal: 500, ExerciseMin: 30, ExerciseGoalMin: 40, StandHours: 10, StandGoalHours: 12, Source: "Apple Watch",
+	}, false)
+
+	haeRawID, haeImportID, haeQueueID := createHaeEvidence(t, db, haeBody, haeInstanceID, now.Add(time.Minute))
+	queueIDs = append(queueIDs, haeQueueID)
+	rawIDs = append(rawIDs, haeRawID)
+	processHaeJob(t, service, db, haeImportID, haeQueueID)
+
+	assertRing := func(stage string, day time.Time, wantMove, wantExercise, wantStand float64) {
+		t.Helper()
+		var got models.DailySummary
+		if err := db.First(&got, "day = ?", day).Error; err != nil {
+			t.Fatalf("%s: load %s daily summary: %v", stage, day.Format("2006-01-02"), err)
+		}
+		if got.MoveKcal != wantMove || got.ExerciseMin != wantExercise || got.StandHours != wantStand {
+			t.Errorf("%s: %s ring = move %.0f, exercise %.0f, stand %.0f; want %.0f, %.0f, %.0f",
+				stage, day.Format("2006-01-02"), got.MoveKcal, got.ExerciseMin, got.StandHours, wantMove, wantExercise, wantStand)
+		}
+	}
+	// HAE replaced move and stand; exercise had no point, so the export's 30 stays.
+	assertRing("after HAE import", exportDay, 420, 30, 8)
+	// Nothing was stored for this day, so the omitted metric starts at zero.
+	assertRing("after HAE import", freshDay, 380, 0, 11)
+	var exportRow models.DailySummary
+	if err := db.First(&exportRow, "day = ?", exportDay).Error; err != nil {
+		t.Fatalf("load export day summary: %v", err)
+	}
+	if exportRow.MoveGoalKcal != 500 || exportRow.ExerciseGoalMin != 40 || exportRow.StandGoalHours != 12 {
+		t.Errorf("goals after HAE import = %.0f, %.0f, %.0f; want the export's 500, 40, 12",
+			exportRow.MoveGoalKcal, exportRow.ExerciseGoalMin, exportRow.StandGoalHours)
+	}
+
+	// Reprocessing the same HAE payload keeps the export's exercise minutes.
+	path := filepath.Join(t.TempDir(), "health-auto-export.json")
+	if err := os.WriteFile(path, haeBody, 0o600); err != nil {
+		t.Fatalf("write hae body: %v", err)
+	}
+	reprocessed, err := parsers.ParseHealthAutoExport(path, "hash", time.UTC)
+	if err != nil {
+		t.Fatalf("parse hae body: %v", err)
+	}
+	reprocessSnapshotID := uuid.New()
+	if err := db.Create(&models.ImportSnapshot{ID: reprocessSnapshotID, ImportJobID: haeImportID, RawFileID: haeRawID, SHA256: "ring2-reprocess", ParserVersion: "reprocess", CreatedAt: now.Add(2 * time.Minute)}).Error; err != nil {
+		t.Fatalf("create reprocess snapshot: %v", err)
+	}
+	for _, summary := range reprocessed.Daily.Summaries {
+		persist(haeRawID, reprocessSnapshotID, summary, true)
+	}
+	assertRing("after HAE reprocess", exportDay, 420, 30, 8)
+	assertRing("after HAE reprocess", freshDay, 380, 0, 11)
+}
+
+// createDailySummaryEvidence stores one raw file with the source instance,
+// receipt, completed import job and snapshot a daily-summary import needs.
+func createDailySummaryEvidence(t *testing.T, db *gorm.DB, name, sourceKind string, createdAt time.Time) (uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) {
+	t.Helper()
+	rawID := uuid.New()
+	if err := db.Create(&models.RawFile{ID: rawID, SHA256: name + "-" + rawID.String(), OriginalFilename: name + ".zip", StoragePath: "/tmp/" + name + ".zip", SourceKind: sourceKind, UploadedVia: "integration", CreatedAt: createdAt}).Error; err != nil {
+		t.Fatalf("create %s raw file: %v", name, err)
+	}
+	instanceID := uuid.New()
+	if err := db.Create(&models.SourceInstance{ID: instanceID, Provider: sourceKind, InstanceKey: name + "-" + instanceID.String(), CreatedAt: createdAt, UpdatedAt: createdAt}).Error; err != nil {
+		t.Fatalf("create %s source instance: %v", name, err)
+	}
+	receiptID := uuid.New()
+	if err := db.Create(&models.SourceReceipt{ID: receiptID, SourceInstanceID: instanceID, RawFileID: rawID, SourceKind: sourceKind, IngestionMode: "full_snapshot", ScopeJSON: []byte(`{}`), ReceivedAt: createdAt, CreatedAt: createdAt}).Error; err != nil {
+		t.Fatalf("create %s source receipt: %v", name, err)
+	}
+	jobID := uuid.New()
+	if err := db.Create(&models.ImportJob{ID: jobID, RawFileID: rawID, Status: StatusCompleted, ParserKind: sourceKind, ParserVersion: DefaultParserVersion, CreatedAt: createdAt}).Error; err != nil {
+		t.Fatalf("create %s import job: %v", name, err)
+	}
+	snapshotID := uuid.New()
+	if err := db.Create(&models.ImportSnapshot{ID: snapshotID, ImportJobID: jobID, RawFileID: rawID, SHA256: name + "-snapshot", ParserVersion: DefaultParserVersion, CreatedAt: createdAt}).Error; err != nil {
+		t.Fatalf("create %s import snapshot: %v", name, err)
+	}
+	return rawID, instanceID, receiptID, jobID, snapshotID
 }
 
 func mustProviderRegistry(t *testing.T) *provider.Registry {

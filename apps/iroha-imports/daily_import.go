@@ -84,12 +84,20 @@ func (s *Service) persistDailySummary(tx *gorm.DB, rawFile models.RawFile, summa
 func upsertDailySummary(tx *gorm.DB, rawFile models.RawFile, summaryID uuid.UUID, parsed observations.DailySummary) error {
 	now := time.Now().UTC()
 	updates := map[string]any{
-		"day":          parsed.Day,
-		"move_kcal":    parsed.MoveKcal,
-		"exercise_min": parsed.ExerciseMin,
-		"stand_hours":  parsed.StandHours,
-		"source":       parsed.Source,
-		"updated_at":   now,
+		"day":        parsed.Day,
+		"source":     parsed.Source,
+		"updated_at": now,
+	}
+	// A ring value the source omitted is not a zero: keep the stored value for
+	// that metric, whatever a full export or an earlier upload wrote.
+	if !parsed.Missing.Move {
+		updates["move_kcal"] = parsed.MoveKcal
+	}
+	if !parsed.Missing.Exercise {
+		updates["exercise_min"] = parsed.ExerciseMin
+	}
+	if !parsed.Missing.Stand {
+		updates["stand_hours"] = parsed.StandHours
 	}
 	if hasDailySummaryGoals(parsed) {
 		updates["move_goal_kcal"] = parsed.MoveGoalKcal
@@ -102,6 +110,8 @@ func upsertDailySummary(tx *gorm.DB, rawFile models.RawFile, summaryID uuid.UUID
 	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err
 	}
+	// A new day has no stored value to keep, so a metric the source omitted
+	// starts at zero.
 	return tx.Create(&models.DailySummary{
 		ID:              summaryID,
 		Day:             parsed.Day,
