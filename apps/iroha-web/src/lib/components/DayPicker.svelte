@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Calendar } from "bits-ui";
+  import { ChevronLeft, ChevronRight } from "@lucide/svelte";
   import { parseDate, type DateValue } from "@internationalized/date";
 
   // A compact month-grid day picker built on bits-ui Calendar. Days that
@@ -48,11 +49,11 @@
   {#snippet children({ months, weekdays })}
     <Calendar.Header class="pk-head">
       <Calendar.PrevButton class="pk-nav" aria-label="Previous month">
-        ‹
+        <ChevronLeft size={16} />
       </Calendar.PrevButton>
       <Calendar.Heading class="pk-heading" />
       <Calendar.NextButton class="pk-nav" aria-label="Next month">
-        ›
+        <ChevronRight size={16} />
       </Calendar.NextButton>
     </Calendar.Header>
     {#each months as month (month.value.toString())}
@@ -108,9 +109,9 @@
     border: 0;
     background: transparent;
     color: var(--text-muted);
-    font-size: 1.1rem;
     width: 1.8rem;
     height: 1.8rem;
+    padding: 0;
     border-radius: var(--radius);
     cursor: pointer;
     display: inline-grid;

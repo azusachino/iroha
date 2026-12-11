@@ -239,3 +239,35 @@ test("record table headers start where their own cells start", async ({
     );
   }
 });
+
+test("the day picker's month chevrons are centred in their round buttons", async ({
+  page,
+}) => {
+  await todayFixtures(page);
+  await page.goto("/today?date=2026-12-10");
+  await page.locator("main button[aria-haspopup='dialog']").click();
+  const dialog = page.getByRole("dialog", { name: "Pick a day", exact: true });
+  await expect(dialog).toBeVisible();
+  // bits-ui's prev/next buttons carry their own aria-label, so address them by
+  // the hooks it exposes rather than by an accessible name of our choosing.
+  for (const [name, selector] of [
+    ["Previous month", "[data-calendar-prev-button]"],
+    ["Next month", "[data-calendar-next-button]"],
+  ] as const) {
+    const button = dialog.locator(selector);
+    await expect(button).toBeVisible();
+    await expect(button.locator("svg"), `${name} renders an icon`).toHaveCount(
+      1,
+    );
+    const buttonBox = (await button.boundingBox())!;
+    const iconBox = (await button.locator("svg").boundingBox())!;
+    const dx = Math.abs(
+      buttonBox.x + buttonBox.width / 2 - (iconBox.x + iconBox.width / 2),
+    );
+    const dy = Math.abs(
+      buttonBox.y + buttonBox.height / 2 - (iconBox.y + iconBox.height / 2),
+    );
+    expect(dx, `${name} icon is centred horizontally: ${dx}`).toBeLessThan(1);
+    expect(dy, `${name} icon is centred vertically: ${dy}`).toBeLessThan(1);
+  }
+});
