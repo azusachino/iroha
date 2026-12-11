@@ -22,10 +22,9 @@ func stringValueOrEmpty(value any) string {
 	return text
 }
 
-// serverYear is the calendar year the integration server's pinned clock reports
-// in its own timezone. The server sets a fixed 2099 date so other tests can use
-// a stable window; scope assertions must use the same clock, not the wall clock.
-func serverYear(t *testing.T, server http.Handler) int {
+// serverLocation is the calendar timezone the integration server is configured
+// with: the zone every calendar date in the public projection is filed in.
+func serverLocation(t *testing.T, server http.Handler) *time.Location {
 	t.Helper()
 	srv, ok := server.(*Server)
 	if !ok {
@@ -35,7 +34,19 @@ func serverYear(t *testing.T, server http.Handler) int {
 	if err != nil {
 		t.Fatalf("load server timezone: %v", err)
 	}
-	return srv.now().In(loc).Year()
+	return loc
+}
+
+// serverYear is the calendar year the integration server's pinned clock reports
+// in its own timezone. The server sets a fixed 2099 date so other tests can use
+// a stable window; scope assertions must use the same clock, not the wall clock.
+func serverYear(t *testing.T, server http.Handler) int {
+	t.Helper()
+	srv, ok := server.(*Server)
+	if !ok {
+		t.Fatalf("server is %T, want *Server", server)
+	}
+	return srv.now().In(serverLocation(t, server)).Year()
 }
 
 func publicRows(t *testing.T, server http.Handler, path string) ([]map[string]any, string) {
@@ -650,6 +661,73 @@ func TestIntegrationPublicMediaDatesResolveCompletionThenStartThenListUpdate(t *
 				t.Fatalf("%s?year=%d returned %d rows, meta says %d", family, year.Year, len(rows), year.of(family))
 			}
 		}
+	}
+}
+
+// TestIntegrationPublicMediaFilesProviderRecordedAtInServerTimezone proves a
+// provider's list-entry instant is filed by its calendar date in the server's
+// configured zone, not by its UTC date: a record recorded at 05:00 on January
+// 1st in the server's zone is still December 31st in UTC, and must belong to the
+// new year -- in its part, in the year index and out of the undated bucket.
+func TestIntegrationPublicMediaFilesProviderRecordedAtInServerTimezone(t *testing.T) {
+	db := openIntegrationDB(t)
+	resetIntegrationDB(t, db)
+	resetMediaTables(t, db)
+	t.Cleanup(func() { resetIntegrationDB(t, db) })
+	server := newIntegrationServer(t, db)
+
+	loc := serverLocation(t, server)
+	thisYear := serverYear(t, server)
+	lastYear := strconv.Itoa(thisYear - 1)
+
+	logged := seedItem(t, db, seedWork(t, db, "anime"), "anime_season", "New Year Logged")
+	seedPartialDates(t, db, logged, "in_progress", nil, nil, "", "")
+	// 05:00 on New Year's Day in the server's zone; the previous year in UTC.
+	seedProviderRecordedAt(t, db, logged, "anilist", time.Date(thisYear, time.January, 1, 5, 0, 0, 0, loc))
+
+	rows := mustPublicRows(t, server, "/public/v1/anime?year="+strconv.Itoa(thisYear))
+	if len(rows) != 1 || stringValueOrEmpty(rows[0]["title"]) != "New Year Logged" {
+		t.Fatalf("anime?year=%d = %v, want the record the server's zone files there", thisYear, rows)
+	}
+	if got, want := stringValueOrEmpty(rows[0]["date"]), strconv.Itoa(thisYear)+"-01-01"; got != want {
+		t.Fatalf("logged date = %q, want %q", got, want)
+	}
+	if got := stringValueOrEmpty(rows[0]["date_basis"]); got != "list_updated" {
+		t.Fatalf("logged date_basis = %q, want list_updated", got)
+	}
+	if rows := mustPublicRows(t, server, "/public/v1/anime?year="+lastYear); len(rows) != 0 {
+		t.Fatalf("anime?year=%s = %v: the UTC calendar date must not pull the record back a year", lastYear, rows)
+	}
+	if rows := mustPublicRows(t, server, "/public/v1/anime?year="+publicScopeUndated); len(rows) != 0 {
+		t.Fatalf("anime?year=undated = %v, want none: the provider recorded a time", rows)
+	}
+
+	rec := publicGet(t, server, "/public/v1/meta")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET meta = %d %s", rec.Code, rec.Body.String())
+	}
+	var meta struct {
+		Undated familyCounts `json:"undated"`
+		Years   []struct {
+			Year int `json:"year"`
+			familyCounts
+		} `json:"years"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
+		t.Fatalf("decode meta: %v", err)
+	}
+	byYear := map[int]familyCounts{}
+	for _, year := range meta.Years {
+		byYear[year.Year] = year.familyCounts
+	}
+	if got := byYear[thisYear].Anime; got != 1 {
+		t.Fatalf("meta.years[%d].anime = %d, want 1: the year index must file the record where its part does", thisYear, got)
+	}
+	if got := byYear[thisYear-1].Anime; got != 0 {
+		t.Fatalf("meta.years[%d].anime = %d, want 0", thisYear-1, got)
+	}
+	if got := meta.Undated.Anime; got != 0 {
+		t.Fatalf("meta.undated.anime = %d, want 0: the record is dated", got)
 	}
 }
 

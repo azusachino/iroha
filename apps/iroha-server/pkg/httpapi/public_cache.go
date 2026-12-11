@@ -69,7 +69,7 @@ func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *
 	if snap.Meta.Years, err = s.publicYearIndex(loc); err != nil {
 		return nil, err
 	}
-	if snap.Meta.Undated, err = s.publicUndatedCounts(); err != nil {
+	if snap.Meta.Undated, err = s.publicUndatedCounts(loc); err != nil {
 		return nil, err
 	}
 	if err = publicexport.ValidateMeta(snap.Meta); err != nil {
@@ -95,12 +95,18 @@ func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *
 // with no usable date. It is the index of the archive's "date unavailable"
 // group: a family absent from the result holds none, so the archive never has
 // to fetch an undated part to find out whether it holds one.
-func (s *Server) publicUndatedCounts() (publicexport.MetaUndated, error) {
+// publicUndatedCounts lists how many public records each media family holds
+// with no usable date. It is the index of the archive's "date unavailable"
+// group: a family absent from the result holds none, so the archive never has
+// to fetch an undated part to find out whether it holds one. loc is the
+// server's calendar timezone, the same one the undated part files its provider
+// instants in.
+func (s *Server) publicUndatedCounts(loc *time.Location) (publicexport.MetaUndated, error) {
 	var undated publicexport.MetaUndated
 	if s.deps.MediaService == nil {
 		return undated, nil
 	}
-	counts, err := s.deps.MediaService.PublicUndatedCounts()
+	counts, err := s.deps.MediaService.PublicUndatedCounts(loc.String())
 	if err != nil {
 		return undated, fmt.Errorf("count undated media: %w", err)
 	}
@@ -139,7 +145,7 @@ func (s *Server) publicYearIndex(loc *time.Location) ([]publicexport.MetaYear, e
 		}
 	}
 	if s.deps.MediaService != nil {
-		counts, err := s.deps.MediaService.PublicYearCounts()
+		counts, err := s.deps.MediaService.PublicYearCounts(loc.String())
 		if err != nil {
 			return nil, fmt.Errorf("count media years: %w", err)
 		}

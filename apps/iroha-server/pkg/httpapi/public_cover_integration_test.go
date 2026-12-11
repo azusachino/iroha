@@ -83,7 +83,7 @@ func TestIntegrationPublicMediaCover(t *testing.T) {
 		t.Fatalf("unknown cover status = %d, want 404", rec.Code)
 	}
 
-	books, err := publicexport.Books(media.NewService(db), media.NewUndatedScope())
+	books, err := publicexport.Books(media.NewService(db), media.NewUndatedScope(time.UTC.String()))
 	if err != nil {
 		t.Fatalf("export books: %v", err)
 	}
