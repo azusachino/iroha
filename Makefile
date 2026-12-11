@@ -96,7 +96,7 @@ export-public: db-up ## Export public data (PRIVACY=1 omits every route trace)
 	$(TOOL_ENV) go -C $(SERVER_DIR) run ./cmd/iroha-export-public --out $(abspath $(OUT)) $(if $(filter 1 true yes,$(PRIVACY)),--privacy,)
 
 media-bridge-build: db-up ## Refresh the Bangumi->MAL->AniList bridge in tb_media_ref_bridge
-	$(TOOL_ENV) env DATABASE_URL=postgres://iroha:iroha_dev@127.0.0.1:5432/iroha?sslmode=disable uv run python scripts/build_media_bridge.py
+	$(TOOL_ENV) env DATABASE_URL=postgres://iroha:iroha_dev@127.0.0.1:5432/iroha?sslmode=disable bun scripts/build_media_bridge.ts
 
 ## --- Frontend workspace (Bun, Node LTS for compatible tooling) ---
 .PHONY: frontend-install
@@ -203,11 +203,11 @@ smoke-local: ## Run real import smoke against the Podman Compose server and work
 	$(TOOL_ENV) uv run python scripts/real_import_smoke.py "$(FILE)" --assert --allow-owner-setup --api-base "$(or $(API_BASE),http://127.0.0.1:8080)"
 
 soak-local: ## Run non-mutating HTTP soak checks against the Podman Compose stack
-	$(TOOL_ENV) uv run python scripts/local_stack_soak.py --allow-owner-setup $(SOAK_ARGS)
+	$(TOOL_ENV) bun scripts/local_stack_soak.ts --allow-owner-setup $(SOAK_ARGS)
 
 smoke-k3s-cache: ## Verify the live k3s Valkey cache (API_BASE=..., MONTH=...)
 	@test "$$(kubectl -n harus-core get configmap iroha-config -o jsonpath='{.data.IROHA_CACHE_BACKEND}')" = "valkey" || (echo "harus-core/iroha-config must select valkey" >&2; exit 1)
-	$(TOOL_ENV) uv run python scripts/k3s_cache_smoke.py --api-base "$(or $(API_BASE),https://iroha.h.azusachino.com)" --month "$(or $(MONTH),2099-01)"
+	$(TOOL_ENV) bun scripts/k3s_cache_smoke.ts --api-base "$(or $(API_BASE),https://iroha.h.azusachino.com)" --month "$(or $(MONTH),2099-01)"
 
 ## --- k3s local images (build with Podman, import straight into containerd; no registry) ---
 # Runtime stages build FROM the workstation's local-only shared base

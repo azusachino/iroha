@@ -81,3 +81,11 @@ Record an exception here only with a named owner, reason, and expiry. The floor 
 | E30 | test-deleted | scripts/quality_floor_guard_test.py | replaced by tools/tests/quality-floor-guard.test.ts, issue #238 cutover | haru | 2026-12-31 |
 | E31 | test-deleted | scripts/web_bundle_report_test.py | replaced by tools/tests/web-bundle-report.test.ts, issue #238 cutover | haru | 2026-12-31 |
 | E32 | assertion-removed | apps/iroha-web/e2e/reports-states.spec.ts | Removed the monthly from→to date-range assertions on .generated and .grapher-heading .period (the single-month from→to range is no longer rendered on /reports; .scope-statement asserts the selected/observed month and .generated asserts the generation timestamp, issue #236) | haru | 2026-12-31 |
+| E33 | test-deleted | scripts/db_test.py | replaced by scripts/db.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E34 | test-deleted | scripts/go_tasks_test.py | replaced by scripts/go_tasks.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E35 | test-deleted | scripts/dev_stack_test.py | replaced by scripts/dev_stack.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E36 | test-deleted | scripts/dev_watch_test.py | replaced by scripts/dev_watch.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E37 | test-deleted | scripts/release_source_check_test.py | replaced by scripts/release_source_check.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E38 | test-deleted | scripts/iroha_auth_test.py | replaced by scripts/iroha_auth.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E39 | test-deleted | scripts/k3s_cache_smoke_test.py | replaced by scripts/k3s_cache_smoke.test.ts, issue #278 cutover | haru | 2027-01-31 |
+| E40 | test-deleted | scripts/build_media_bridge_test.py | replaced by scripts/build_media_bridge.test.ts, issue #278 cutover | haru | 2027-01-31 |
