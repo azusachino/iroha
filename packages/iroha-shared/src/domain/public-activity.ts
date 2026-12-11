@@ -64,6 +64,15 @@ export interface PublicMeta {
    * calendar year, so it can neither name one nor be offered as one.
    */
   undated?: PublicMetaUndated;
+  /**
+   * Score histograms per media family, keyed by year (`"2026"`) or `"all"`.
+   * Each array holds 10 counts; index `i` counts titles whose normalised score
+   * falls in `(i, i+1]` on a 0–10 scale. Optional: a server from before the
+   * field existed omits it, and a chart must show a note, not an error.
+   */
+  score_buckets?: Record<string, Record<string, number[]>>;
+  /** Titles with no score, in the same family and year/`"all"` keys. */
+  score_unrated?: Record<string, Record<string, number>>;
 }
 
 export interface PublicMetaUndated {
