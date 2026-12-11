@@ -23,7 +23,7 @@ MOBILE_DEFAULT_MODES := light,dark
 MOBILE_DEFAULT_MOTION := normal,reduced
 
 .DEFAULT_GOAL := help
-.PHONY: test-integration-ci help fmt fmt-check vet lint test contract-check test-integration scripts-test tools-test quality-floor-check theme-boundary-check responsive-check motion-tokens-check build run run-job export-public media-bridge-build shared-install web-install web-fmt web-fmt-check web-check web-test web-build web-bundle-report web-dev web-visual-install web-visual-check web-mobile-check fmt-docs fmt-docs-check check validate release-candidate dev-up dev-watch db-up db-down db-status db-logs db-reset smoke-real-import smoke-local soak-local smoke-k3s-cache image-server image-job image-db-migrate image-web images
+.PHONY: test-integration-ci help fmt fmt-check vet lint test contract-check test-integration scripts-test tools-test quality-floor-check theme-boundary-check responsive-check motion-tokens-check file-size-check build run run-job export-public media-bridge-build shared-install web-install web-fmt web-fmt-check web-check web-test web-build web-bundle-report web-dev web-visual-install web-visual-check web-mobile-check fmt-docs fmt-docs-check check validate release-candidate dev-up dev-watch db-up db-down db-status db-logs db-reset smoke-real-import smoke-local soak-local smoke-k3s-cache image-server image-job image-db-migrate image-web images
 
 PRETTIER := bun run prettier
 MARKDOWN_FILES = $(shell rg --files -g '*.md' -g '!**/node_modules/**')
@@ -81,6 +81,9 @@ responsive-check: ## Fail if frontend media queries use non-canonical breakpoint
 
 motion-tokens-check: ## Fail if a --motion-* token is referenced but never defined
 	$(TOOL_ENV) bun tools/check-motion-tokens.ts
+
+file-size-check: ## Fail if a tracked source file is longer than 400 lines
+	$(TOOL_ENV) bun tools/check-file-size.ts
 
 build: ## Build all Go modules
 	$(TOOL_ENV) uv run python scripts/go_tasks.py build
