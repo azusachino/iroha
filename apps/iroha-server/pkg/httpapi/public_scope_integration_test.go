@@ -11,6 +11,8 @@ import (
 	"time"
 
 	imports "github.com/azusachino/iroha/apps/iroha-imports"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
 )
 
 // stringValueOrEmpty reads a JSON string field without asserting it exists: the
@@ -18,6 +20,21 @@ import (
 func stringValueOrEmpty(value any) string {
 	text, _ := value.(string)
 	return text
+}
+
+// serverLocation is the calendar timezone the integration server is configured
+// with: the zone every calendar date in the public projection is filed in.
+func serverLocation(t *testing.T, server http.Handler) *time.Location {
+	t.Helper()
+	srv, ok := server.(*Server)
+	if !ok {
+		t.Fatalf("server is %T, want *Server", server)
+	}
+	loc, err := time.LoadLocation(srv.deps.Config.Server.Timezone)
+	if err != nil {
+		t.Fatalf("load server timezone: %v", err)
+	}
+	return loc
 }
 
 // serverYear is the calendar year the integration server's pinned clock reports
@@ -29,11 +46,7 @@ func serverYear(t *testing.T, server http.Handler) int {
 	if !ok {
 		t.Fatalf("server is %T, want *Server", server)
 	}
-	loc, err := time.LoadLocation(srv.deps.Config.Server.Timezone)
-	if err != nil {
-		t.Fatalf("load server timezone: %v", err)
-	}
-	return srv.now().In(loc).Year()
+	return srv.now().In(serverLocation(t, server)).Year()
 }
 
 func publicRows(t *testing.T, server http.Handler, path string) ([]map[string]any, string) {
@@ -487,6 +500,277 @@ func TestIntegrationPublicMetaCountsMatchParts(t *testing.T) {
 				t.Errorf("%s?year=%d returned %d rows, meta.years[%d].%s says %d",
 					family, year, part, year, family, byYear[year].of(family))
 			}
+		}
+	}
+}
+
+// seedProviderRecordedAt writes the provider's own list-entry time for an item,
+// which is what tb_media_state_history.provider_recorded_at records: AniList's
+// MediaList.updatedAt, never an Iroha timestamp.
+func seedProviderRecordedAt(t *testing.T, db *gorm.DB, itemID uuid.UUID, sourceKind string, at time.Time) {
+	t.Helper()
+	if err := db.Exec(`insert into tb_media_state_history (id, media_item_id, source_kind, observed_at,
+		time_basis, change_kind, state_fingerprint, provider_recorded_at, created_at)
+		values (?, ?, ?, ?, 'provider_recorded', 'snapshot', ?, ?, ?)`,
+		uuid.New(), itemID, sourceKind, time.Now().UTC(), uuid.NewString(), at, time.Now().UTC()).Error; err != nil {
+		t.Fatalf("seed provider recorded time: %v", err)
+	}
+}
+
+// prefersDateFields seeds one item whose progress carries the given partial
+// dates. A nil date is undated at that field; precision follows the value.
+func seedPartialDates(t *testing.T, db *gorm.DB, itemID uuid.UUID, status string, startedOn, completedOn *time.Time, startedPrecision, completedPrecision string) {
+	t.Helper()
+	if err := db.Exec(`insert into tb_media_progress (media_item_id, status, started_on_value,
+		started_on_precision, completed_on_value, completed_on_precision, updated_at)
+		values (?, ?, ?, ?, ?, ?, ?)`,
+		itemID, status, startedOn, startedPrecision, completedOn, completedPrecision, time.Now().UTC()).Error; err != nil {
+		t.Fatalf("seed partial dates: %v", err)
+	}
+}
+
+// TestIntegrationPublicMediaDatesResolveCompletionThenStartThenListUpdate proves
+// the archive's resolution order: a completion date wins at any precision, then
+// a start date, then the provider's own list-entry time, published as a logged
+// date so a reader can tell it from a finished one. Only a record with none of
+// the three is undated, and each of the three is filed in the year its date
+// falls in.
+func TestIntegrationPublicMediaDatesResolveCompletionThenStartThenListUpdate(t *testing.T) {
+	db := openIntegrationDB(t)
+	resetIntegrationDB(t, db)
+	resetMediaTables(t, db)
+	t.Cleanup(func() { resetIntegrationDB(t, db) })
+	server := newIntegrationServer(t, db)
+
+	thisYear := serverYear(t, server)
+	lastYear := thisYear - 1
+	at := func(year int, month time.Month, day int) *time.Time {
+		value := time.Date(year, month, day, 0, 0, 0, 0, time.UTC)
+		return &value
+	}
+
+	coarse := seedItem(t, db, seedWork(t, db, "anime"), "anime_season", "Coarse Finish")
+	seedPartialDates(t, db, coarse, "completed", nil, at(thisYear, time.May, 1), "", "month")
+	startOnly := seedItem(t, db, seedWork(t, db, "manga"), "manga", "Coarse Start")
+	seedPartialDates(t, db, startOnly, "completed", at(lastYear, time.January, 1), nil, "year", "")
+	logged := seedItem(t, db, seedWork(t, db, "anime"), "anime_season", "Logged Only")
+	seedPartialDates(t, db, logged, "in_progress", nil, nil, "", "")
+	seedProviderRecordedAt(t, db, logged, "anilist", time.Date(thisYear, time.April, 2, 10, 0, 0, 0, time.UTC))
+	truly := seedItem(t, db, seedWork(t, db, "game"), "game", "Truly Undated")
+	seedPartialDates(t, db, truly, "completed", nil, nil, "", "")
+
+	rowOf := func(t *testing.T, path, title string) map[string]any {
+		t.Helper()
+		for _, row := range mustPublicRows(t, server, path) {
+			if stringValueOrEmpty(row["title"]) == title {
+				return row
+			}
+		}
+		t.Fatalf("%s returned no row %q", path, title)
+		return nil
+	}
+
+	finished := rowOf(t, "/public/v1/anime?year="+strconv.Itoa(thisYear), "Coarse Finish")
+	if got := stringValueOrEmpty(finished["date_precision"]); got != "month" {
+		t.Fatalf("coarse finish date_precision = %q, want month", got)
+	}
+	if got := stringValueOrEmpty(finished["date_basis"]); got != "completed" {
+		t.Fatalf("coarse finish date_basis = %q, want completed", got)
+	}
+	if got := stringValueOrEmpty(finished["date"]); got != time.Date(thisYear, time.May, 1, 0, 0, 0, 0, time.UTC).Format("2006-01-02") {
+		t.Fatalf("coarse finish date = %q", got)
+	}
+	if _, present := finished["finished_at"]; present {
+		t.Fatalf("a month-precision date must not publish a finished_at: %v", finished)
+	}
+
+	started := rowOf(t, "/public/v1/manga?year="+strconv.Itoa(lastYear), "Coarse Start")
+	if got := stringValueOrEmpty(started["date_precision"]); got != "year" {
+		t.Fatalf("coarse start date_precision = %q, want year", got)
+	}
+	if got := stringValueOrEmpty(started["date_basis"]); got != "started" {
+		t.Fatalf("coarse start date_basis = %q, want started", got)
+	}
+
+	providerLogged := rowOf(t, "/public/v1/anime?year="+strconv.Itoa(thisYear), "Logged Only")
+	if got := stringValueOrEmpty(providerLogged["date_basis"]); got != "list_updated" {
+		t.Fatalf("logged date_basis = %q, want list_updated", got)
+	}
+	if got := stringValueOrEmpty(providerLogged["date_precision"]); got != "day" {
+		t.Fatalf("logged date_precision = %q, want day", got)
+	}
+	if got := stringValueOrEmpty(providerLogged["date"]); got != time.Date(thisYear, time.April, 2, 0, 0, 0, 0, time.UTC).Format("2006-01-02") {
+		t.Fatalf("logged date = %q, want the provider's record day", got)
+	}
+
+	undated := mustPublicRows(t, server, "/public/v1/games?year=undated")
+	if len(undated) != 1 || stringValueOrEmpty(undated[0]["title"]) != "Truly Undated" {
+		t.Fatalf("undated games = %v, want only the record with no date at all", undated)
+	}
+	if _, present := undated[0]["date"]; present {
+		t.Fatalf("an undated row must publish no date: %v", undated[0])
+	}
+	for _, part := range []string{"anime", "manga"} {
+		if rows := mustPublicRows(t, server, "/public/v1/"+part+"?year=undated"); len(rows) != 0 {
+			t.Fatalf("%s?year=undated = %v, want none: every %s record has a date now", part, rows, part)
+		}
+	}
+
+	// The counts must keep describing the parts they index: meta counts the same
+	// rows the new resolution order files.
+	rec := publicGet(t, server, "/public/v1/meta")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET meta = %d %s", rec.Code, rec.Body.String())
+	}
+	var meta struct {
+		Undated familyCounts `json:"undated"`
+		Years   []struct {
+			Year int `json:"year"`
+			familyCounts
+		} `json:"years"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
+		t.Fatalf("decode meta: %v", err)
+	}
+	byYear := map[int]familyCounts{}
+	for _, year := range meta.Years {
+		byYear[year.Year] = year.familyCounts
+	}
+	if got := byYear[thisYear]; got.Anime != 2 || got.Manga != 0 {
+		t.Fatalf("meta.years[%d] = %+v, want the coarse and logged anime only", thisYear, got)
+	}
+	if got := byYear[lastYear]; got.Manga != 1 || got.Anime != 0 {
+		t.Fatalf("meta.years[%d] = %+v, want the coarse start manga only", lastYear, got)
+	}
+	if meta.Undated.Games != 1 || meta.Undated.Anime != 0 || meta.Undated.Manga != 0 {
+		t.Fatalf("meta.undated = %+v, want one game and nothing else", meta.Undated)
+	}
+	// Every count must equal the part it indexes, for every family, every year
+	// the index lists and the undated bucket: the new resolution order must not
+	// file a row under a year its part does not serve.
+	families := []string{"books", "anime", "games", "manga"}
+	for _, family := range families {
+		undatedRows := mustPublicRows(t, server, "/public/v1/"+family+"?year="+publicScopeUndated)
+		if len(undatedRows) != meta.Undated.of(family) {
+			t.Fatalf("%s?year=undated returned %d rows, meta.undated.%s says %d",
+				family, len(undatedRows), family, meta.Undated.of(family))
+		}
+		for _, year := range meta.Years {
+			rows := mustPublicRows(t, server, "/public/v1/"+family+"?year="+strconv.Itoa(year.Year))
+			if len(rows) != year.of(family) {
+				t.Fatalf("%s?year=%d returned %d rows, meta says %d", family, year.Year, len(rows), year.of(family))
+			}
+		}
+	}
+}
+
+// TestIntegrationPublicMediaFilesProviderRecordedAtInServerTimezone proves a
+// provider's list-entry instant is filed by its calendar date in the server's
+// configured zone, not by its UTC date: a record recorded at 05:00 on January
+// 1st in the server's zone is still December 31st in UTC, and must belong to the
+// new year -- in its part, in the year index and out of the undated bucket.
+func TestIntegrationPublicMediaFilesProviderRecordedAtInServerTimezone(t *testing.T) {
+	db := openIntegrationDB(t)
+	resetIntegrationDB(t, db)
+	resetMediaTables(t, db)
+	t.Cleanup(func() { resetIntegrationDB(t, db) })
+	server := newIntegrationServer(t, db)
+
+	loc := serverLocation(t, server)
+	thisYear := serverYear(t, server)
+	lastYear := strconv.Itoa(thisYear - 1)
+
+	logged := seedItem(t, db, seedWork(t, db, "anime"), "anime_season", "New Year Logged")
+	seedPartialDates(t, db, logged, "in_progress", nil, nil, "", "")
+	// 05:00 on New Year's Day in the server's zone; the previous year in UTC.
+	seedProviderRecordedAt(t, db, logged, "anilist", time.Date(thisYear, time.January, 1, 5, 0, 0, 0, loc))
+
+	rows := mustPublicRows(t, server, "/public/v1/anime?year="+strconv.Itoa(thisYear))
+	if len(rows) != 1 || stringValueOrEmpty(rows[0]["title"]) != "New Year Logged" {
+		t.Fatalf("anime?year=%d = %v, want the record the server's zone files there", thisYear, rows)
+	}
+	if got, want := stringValueOrEmpty(rows[0]["date"]), strconv.Itoa(thisYear)+"-01-01"; got != want {
+		t.Fatalf("logged date = %q, want %q", got, want)
+	}
+	if got := stringValueOrEmpty(rows[0]["date_basis"]); got != "list_updated" {
+		t.Fatalf("logged date_basis = %q, want list_updated", got)
+	}
+	if rows := mustPublicRows(t, server, "/public/v1/anime?year="+lastYear); len(rows) != 0 {
+		t.Fatalf("anime?year=%s = %v: the UTC calendar date must not pull the record back a year", lastYear, rows)
+	}
+	if rows := mustPublicRows(t, server, "/public/v1/anime?year="+publicScopeUndated); len(rows) != 0 {
+		t.Fatalf("anime?year=undated = %v, want none: the provider recorded a time", rows)
+	}
+
+	rec := publicGet(t, server, "/public/v1/meta")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET meta = %d %s", rec.Code, rec.Body.String())
+	}
+	var meta struct {
+		Undated familyCounts `json:"undated"`
+		Years   []struct {
+			Year int `json:"year"`
+			familyCounts
+		} `json:"years"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &meta); err != nil {
+		t.Fatalf("decode meta: %v", err)
+	}
+	byYear := map[int]familyCounts{}
+	for _, year := range meta.Years {
+		byYear[year.Year] = year.familyCounts
+	}
+	if got := byYear[thisYear].Anime; got != 1 {
+		t.Fatalf("meta.years[%d].anime = %d, want 1: the year index must file the record where its part does", thisYear, got)
+	}
+	if got := byYear[thisYear-1].Anime; got != 0 {
+		t.Fatalf("meta.years[%d].anime = %d, want 0", thisYear-1, got)
+	}
+	if got := meta.Undated.Anime; got != 0 {
+		t.Fatalf("meta.undated.anime = %d, want 0: the record is dated", got)
+	}
+}
+
+// mustPublicRows is publicRows with the status check already applied.
+func mustPublicRows(t *testing.T, server http.Handler, path string) []map[string]any {
+	t.Helper()
+	rows, _ := publicRows(t, server, path)
+	return rows
+}
+
+// TestIntegrationPublicMediaOrdersCoarseDatesLastInTheirPeriod proves a coarse
+// date sorts at the end of its own month or year: newest first, so a record
+// dated only "May 2024" reads after a day-dated May record, and one dated only
+// "2024" reads before every other 2024 record.
+func TestIntegrationPublicMediaOrdersCoarseDatesLastInTheirPeriod(t *testing.T) {
+	db := openIntegrationDB(t)
+	resetIntegrationDB(t, db)
+	resetMediaTables(t, db)
+	t.Cleanup(func() { resetIntegrationDB(t, db) })
+	server := newIntegrationServer(t, db)
+
+	thisYear := serverYear(t, server)
+	entered := func(title string, value time.Time, precision string) {
+		item := seedItem(t, db, seedWork(t, db, "anime"), "anime_season", title)
+		seedPartialDates(t, db, item, "completed", nil, &value, "", precision)
+	}
+	entered("Day Early May", time.Date(thisYear, time.May, 3, 0, 0, 0, 0, time.UTC), "day")
+	entered("Day Late May", time.Date(thisYear, time.May, 24, 0, 0, 0, 0, time.UTC), "day")
+	entered("Month Only", time.Date(thisYear, time.May, 1, 0, 0, 0, 0, time.UTC), "month")
+	entered("Year Only", time.Date(thisYear, time.January, 1, 0, 0, 0, 0, time.UTC), "year")
+
+	rows := mustPublicRows(t, server, "/public/v1/anime?year="+strconv.Itoa(thisYear))
+	got := make([]string, 0, len(rows))
+	for _, row := range rows {
+		got = append(got, stringValueOrEmpty(row["title"]))
+	}
+	want := []string{"Year Only", "Month Only", "Day Late May", "Day Early May"}
+	if len(got) != len(want) {
+		t.Fatalf("anime order = %v, want %v", got, want)
+	}
+	for index := range want {
+		if got[index] != want[index] {
+			t.Fatalf("anime order = %v, want %v", got, want)
 		}
 	}
 }

@@ -64,15 +64,16 @@ func (s Scope) Bounds(loc *time.Location) (time.Time, time.Time, bool) {
 	return from, from.AddDate(1, 0, 0), true
 }
 
-// MediaScope converts the public scope to the media query's export scope.
-func (s Scope) MediaScope() media.ExportScope {
+// MediaScope converts the public scope to the media query's export scope,
+// filing provider instants in the server's calendar zone (zone).
+func (s Scope) MediaScope(zone string) media.ExportScope {
 	switch {
 	case s.Undated:
-		return media.NewUndatedScope()
+		return media.NewUndatedScope(zone)
 	case s.All || s.Year == 0:
-		return media.AllYears()
+		return media.AllYears(zone)
 	default:
-		return media.NewYearScope(s.Year)
+		return media.NewYearScope(s.Year, zone)
 	}
 }
 

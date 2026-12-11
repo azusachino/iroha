@@ -126,7 +126,7 @@ func (s *Server) servePublic(part string) http.HandlerFunc {
 		}
 		var snap map[string]publicRepresentation
 		if publicMediaParts[part] {
-			snap, err = s.publicMediaSnapshot(r, scope)
+			snap, err = s.publicMediaSnapshot(r, scope, loc)
 		} else {
 			snap, err = s.publicSnapshot(r, scope, loc)
 		}

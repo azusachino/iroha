@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	readcache "github.com/azusachino/iroha/apps/iroha-runtime/cache"
 	"github.com/azusachino/iroha/apps/iroha-runtime/ids"
@@ -27,7 +28,7 @@ func encodePublicPart(value any) (publicRepresentation, error) {
 // publicMediaSnapshot builds every validated media part for one scope in one
 // pass, so the books, anime, games and manga parts share one revision check
 // and one cache entry.
-func (s *Server) publicMediaSnapshot(r *http.Request, scope publicexport.Scope) (map[string]publicRepresentation, error) {
+func (s *Server) publicMediaSnapshot(r *http.Request, scope publicexport.Scope, loc *time.Location) (map[string]publicRepresentation, error) {
 	cache := s.publicMediaCache
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
@@ -40,7 +41,7 @@ func (s *Server) publicMediaSnapshot(r *http.Request, scope publicexport.Scope) 
 	if entry, ok := cache.entries[scope.Key()]; ok && !entry.builtAt.IsZero() && now.Sub(entry.builtAt) < publicSnapshotTTL && revision == entry.revision {
 		return entry.encoded, nil
 	}
-	mediaScope := scope.MediaScope()
+	mediaScope := scope.MediaScope(loc.String())
 	books, err := publicexport.Books(s.deps.MediaService, mediaScope)
 	if err != nil {
 		return nil, err

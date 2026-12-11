@@ -3,9 +3,11 @@ package publicexport
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/azusachino/iroha/apps/iroha-runtime/ids"
 	"github.com/azusachino/iroha/apps/iroha-server/pkg/activities"
+	"github.com/azusachino/iroha/apps/iroha-server/pkg/media"
 )
 
 // Validate checks the sanitized export for schema and privacy invariants
@@ -32,7 +34,10 @@ func Validate(summary activities.Summary, activityList []Activity, routes RouteF
 
 // ValidateMeta checks the archive index the meta part publishes. A negative
 // count is a counting bug, not an archive that lost records, so it must fail
-// here rather than reach the site as a nonsense number.
+// here rather than reach the site as a nonsense number. The score buckets are
+// held to their own contract: every published family answers every scope with
+// ten buckets and the matching unrated count, so a chart cannot read a missing
+// key as an empty one.
 func ValidateMeta(meta Meta) error {
 	for _, count := range []struct {
 		family string
@@ -45,6 +50,49 @@ func ValidateMeta(meta Meta) error {
 	} {
 		if count.n < 0 {
 			return fmt.Errorf("undated %s count %d must not be negative", count.family, count.n)
+		}
+	}
+	return validateScoreDistribution(meta)
+}
+
+// validateScoreDistribution checks the published score buckets against the
+// contract slice 28 builds the chart from: a key per published family, a scope
+// per year the archive offers plus "all", ten buckets in every array, a
+// non-negative count everywhere, and an unrated count for exactly the scopes
+// that have buckets.
+func validateScoreDistribution(meta Meta) error {
+	for _, family := range media.PublicFamilyNames() {
+		buckets, ok := meta.ScoreBuckets[family]
+		if !ok {
+			return fmt.Errorf("score_buckets is missing family %q", family)
+		}
+		unrated, ok := meta.ScoreUnrated[family]
+		if !ok {
+			return fmt.Errorf("score_unrated is missing family %q", family)
+		}
+		if _, ok := buckets[media.ScoreScopeAll]; !ok {
+			return fmt.Errorf("score_buckets.%s is missing the %q scope", family, media.ScoreScopeAll)
+		}
+		for scope, counts := range buckets {
+			if len(counts) != media.ScoreBucketCount {
+				return fmt.Errorf("score_buckets.%s.%s holds %d buckets, want %d", family, scope, len(counts), media.ScoreBucketCount)
+			}
+			for index, count := range counts {
+				if count < 0 {
+					return fmt.Errorf("score_buckets.%s.%s[%d] = %d must not be negative", family, scope, index, count)
+				}
+			}
+			if _, ok := unrated[scope]; !ok {
+				return fmt.Errorf("score_unrated.%s is missing scope %q", family, scope)
+			}
+		}
+		for scope, count := range unrated {
+			if count < 0 {
+				return fmt.Errorf("score_unrated.%s.%s = %d must not be negative", family, scope, count)
+			}
+			if _, ok := buckets[scope]; !ok {
+				return fmt.Errorf("score_buckets.%s is missing scope %q", family, scope)
+			}
 		}
 	}
 	return nil
@@ -76,6 +124,9 @@ func validateBook(book Book) error {
 		return fmt.Errorf("field too long")
 	}
 	if err := validateCoverURL(book.CoverURL); err != nil {
+		return err
+	}
+	if err := rejectPrivateEntryKeys(book); err != nil {
 		return err
 	}
 	if book.Status != StatusCompleted {
@@ -131,13 +182,60 @@ func validateMediaEntry(entry MediaEntry) error {
 	if err := validateCoverURL(entry.CoverURL); err != nil {
 		return err
 	}
+	if err := rejectPrivateEntryKeys(entry); err != nil {
+		return err
+	}
 	if entry.Status != StatusCompleted && entry.Status != StatusInProgress {
 		return fmt.Errorf("status %q is not public; only %q and %q are", entry.Status, StatusCompleted, StatusInProgress)
+	}
+	if err := validateMediaDate(entry); err != nil {
+		return err
 	}
 	for _, v := range []*float64{entry.ProgressUnits, entry.ProgressTotal} {
 		if v != nil && *v < 0 {
 			return fmt.Errorf("negative progress")
 		}
+	}
+	return nil
+}
+
+// validateMediaDate checks the archive date's contract: a row states both the
+// basis and the precision of the date it is filed under, or states neither. A
+// coarse date carries a representative first day, so it must sit exactly there:
+// any other day would be a day the source never supplied, and the client renders
+// it through the precision instead.
+func validateMediaDate(entry MediaEntry) error {
+	if entry.Date == "" {
+		if entry.DateBasis != "" || entry.DatePrecision != "" {
+			return fmt.Errorf("date_basis %q without a date", entry.DateBasis)
+		}
+		return nil
+	}
+	date, err := time.Parse(dateLayout, entry.Date)
+	if err != nil {
+		return fmt.Errorf("date %q is not a calendar date", entry.Date)
+	}
+	switch entry.DateBasis {
+	case media.DateBasisCompleted, media.DateBasisStarted:
+	case media.DateBasisListUpdated:
+		if entry.DatePrecision != media.DatePrecisionDay {
+			return fmt.Errorf("a logged date is the provider's record time, not %q precision", entry.DatePrecision)
+		}
+	default:
+		return fmt.Errorf("date_basis %q is not a published basis", entry.DateBasis)
+	}
+	switch entry.DatePrecision {
+	case media.DatePrecisionDay:
+	case media.DatePrecisionMonth:
+		if date.Day() != 1 {
+			return fmt.Errorf("month-precision date %q must sit on the first of its month", entry.Date)
+		}
+	case media.DatePrecisionYear:
+		if date.Day() != 1 || date.Month() != time.January {
+			return fmt.Errorf("year-precision date %q must sit on January 1st", entry.Date)
+		}
+	default:
+		return fmt.Errorf("date_precision %q is not a published precision", entry.DatePrecision)
 	}
 	return nil
 }
