@@ -336,6 +336,43 @@ func TestParseHealthAutoExportMapsMoveExerciseAndStandSummaries(t *testing.T) {
 	}
 }
 
+// A day whose ring data is complete except for one metric HAE omitted (a day
+// with no exercise minutes has no apple_exercise_time point) still had move
+// and stand activity: the day must keep its ring, not lose it entirely.
+func TestParseHealthAutoExportKeepsDayWhenHAMissingOneRingMetric(t *testing.T) {
+	body := `{"data":{"metrics":[
+		{"name":"active_energy","units":"kJ","data":[
+			{"date":"2026-11-20 00:00:00 +0900","qty":418.4},
+			{"date":"2026-11-21 00:00:00 +0900","qty":500}]},
+		{"name":"apple_exercise_time","units":"min","data":[
+			{"date":"2026-11-20 00:00:00 +0900","qty":30}]},
+		{"name":"apple_stand_hour","units":"count","data":[
+			{"date":"2026-11-20 00:00:00 +0900","qty":9},
+			{"date":"2026-11-21 00:00:00 +0900","qty":8}]}
+	]}}`
+	batch, err := ParseHealthAutoExport(writeHAE(t, body), "hash", time.UTC)
+	if err != nil {
+		t.Fatalf("ParseHealthAutoExport() failed: %v", err)
+	}
+	wantDays := map[string]bool{
+		"2026-11-20": false,
+		"2026-11-21": false,
+	}
+	for _, summary := range batch.Daily.Summaries {
+		day := summary.Day.Format("2006-01-02")
+		if _, ok := wantDays[day]; !ok {
+			t.Errorf("unexpected summary day %s", day)
+			continue
+		}
+		wantDays[day] = true
+	}
+	for day, seen := range wantDays {
+		if !seen {
+			t.Errorf("missing daily summary for %s: HAE emitted no apple_exercise_time point that day (no exercise minutes), and the parser dropped the whole day's ring instead of keeping the observed move/stand values", day)
+		}
+	}
+}
+
 func TestParseHealthAutoExportMapsDocumentedBloodOxygenName(t *testing.T) {
 	body := `{"data":{"metrics":[{"name":"blood_oxygen_saturation","units":"percent","data":[{"date":"2026-09-20 00:00:00 +0900","qty":98.5}]}]}}`
 	batch, err := ParseHealthAutoExport(writeHAE(t, body), "hash", time.UTC)
