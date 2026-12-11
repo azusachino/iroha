@@ -167,13 +167,13 @@ fmt-docs-check: ## Check all Markdown with rumdl and docs/config YAML and JSON w
 local-check: ## Reuse unchanged local module checks (ARGS='--force' for a fresh run)
 	$(TOOL_ENV) bun scripts/local_checks.ts $(ARGS)
 
-check: quality-floor-check fmt-check vet lint test contract-check scripts-test tools-test theme-boundary-check responsive-check motion-tokens-check web-fmt-check web-check web-test ## Pre-commit gate: quality floor + fmt-check + vet + lint + test + contract route check + script/tool tests + theme/responsive/motion boundaries + web checks
+check: quality-floor-check file-size-check fmt-check vet lint test contract-check scripts-test tools-test theme-boundary-check responsive-check motion-tokens-check web-fmt-check web-check web-test ## Pre-commit gate: quality floor + file-size-check + fmt-check + vet + lint + test + contract route check + script/tool tests + theme/responsive/motion boundaries + web checks
 validate: check build web-bundle-report ## Pre-PR gate: check + full server, and web builds
 
 release-candidate: ## Isolated DB integration + seeded production runtime/browser gate
 	$(TOOL_ENV) bun scripts/release_candidate.ts
 
-## --- Dev stack (Podman Compose via uv scripts) ---
+## --- Dev stack (Podman Compose via bun scripts) ---
 dev-up: ## Start the complete local stack and apply migrations
 	$(TOOL_ENV) bun scripts/dev_stack.ts start
 
