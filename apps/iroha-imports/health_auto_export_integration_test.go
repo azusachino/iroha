@@ -366,6 +366,34 @@ func TestIntegrationHealthAutoExportKeepsStoredRingValueForMissingMetric(t *test
 	}
 	assertRing("after HAE reprocess", exportDay, 420, 30, 8)
 	assertRing("after HAE reprocess", freshDay, 380, 0, 11)
+
+	// The HAE observation stores the metric the payload omitted as NULL, so a
+	// restore from it keeps the canonical value instead of writing 0.
+	var selectedRing struct {
+		MoveKcal    *float64
+		ExerciseMin *float64
+		StandHours  *float64
+	}
+	if err := db.Table("tb_daily_summary_observations o").
+		Select("o.move_kcal, o.exercise_min, o.stand_hours").
+		Joins("join tb_daily_summaries d on d.selected_observation_id = o.id").
+		Where("d.day = ?", exportDay).
+		Scan(&selectedRing).Error; err != nil {
+		t.Fatalf("load selected observation ring: %v", err)
+	}
+	if selectedRing.ExerciseMin != nil {
+		t.Errorf("selected observation exercise_min = %v, want NULL for the metric HAE omitted", *selectedRing.ExerciseMin)
+	}
+	if selectedRing.MoveKcal == nil || *selectedRing.MoveKcal != 420 || selectedRing.StandHours == nil || *selectedRing.StandHours != 8 {
+		t.Errorf("selected observation ring = %v, %v, %v; want 420, NULL, 8", selectedRing.MoveKcal, selectedRing.ExerciseMin, selectedRing.StandHours)
+	}
+
+	if err := restoreSelectedDailySummary(db, exportRow.ID); err != nil {
+		t.Fatalf("restore selected daily summary: %v", err)
+	}
+	assertRing("after restore", exportDay, 420, 30, 8)
+	// The day HAE alone covers restores its zero: NULL with nothing stored is 0.
+	assertRing("after restore", freshDay, 380, 0, 11)
 }
 
 // createDailySummaryEvidence stores one raw file with the source instance,
