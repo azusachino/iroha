@@ -21,7 +21,7 @@
     onFamily: (value: string) => void;
     onStatus: (value: string) => void;
     onYear: (value: string) => void;
-    onRefresh?: () => Promise<void>;
+    onRefresh?: () => void | Promise<void>;
   } = $props();
 
   let selectedYear = $state("");
