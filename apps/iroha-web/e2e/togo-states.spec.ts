@@ -619,6 +619,39 @@ for (const mode of ["light", "dark"] as const) {
     expect(fixture.unknown).toEqual([]);
   });
 
+  test(`To-go ${mode} focal band drops the empty secondary card`, async ({
+    page,
+  }) => {
+    const fixture = await installTogoFixtures(page);
+    // One open task that is not due today, nothing completed, no jobs: the band
+    // has a primary metric and no secondary items at all.
+    fixture.tasks = [{ ...fixture.tasks[0], due_date: "2026-10-09" }];
+    fixture.jobs = [];
+    await page.emulateMedia({ colorScheme: mode });
+    await page.goto("/to-go");
+    const band = page.getByRole("region", {
+      name: "Control room summary",
+      exact: true,
+    });
+    await expect(band.locator(".focal-primary-value")).toHaveText("1");
+    // An empty secondary list used to leave a blank bordered card beside the
+    // primary; with nothing to put in it the band renders the primary alone.
+    await expect(band.locator(".focal-secondary")).toHaveCount(0);
+    await expect(band.locator(".focal-secondary-list")).toHaveCount(0);
+    const spans = await band.locator(".focal-grid").evaluate((grid) => {
+      const primary = grid.querySelector(".focal-primary");
+      if (!primary) {
+        throw new Error("focal band lost its primary card");
+      }
+      return {
+        grid: grid.getBoundingClientRect().width,
+        primary: primary.getBoundingClientRect().width,
+      };
+    });
+    expect(spans.grid - spans.primary).toBeLessThan(1);
+    expect(fixture.unknown).toEqual([]);
+  });
+
   test(`To-go ${mode} action buttons keep the bordered flex row the route owned`, async ({
     page,
   }) => {
