@@ -1,6 +1,10 @@
 import { formatSport } from "$lib/format";
-import { isDistanceSport } from "@iroha/shared/domain/sport";
-import type { Activity } from "./types";
+import {
+  canonicalSport,
+  isDistanceSport,
+  sportLabel,
+} from "@iroha/shared/domain/sport";
+import type { Activity, Meta } from "./types";
 
 export type PublicSortKey =
   "started_at" | "sport_type" | "distance_m" | "avg_pace_s_per_km";
@@ -13,7 +17,9 @@ export type PublicActivityTotals = {
   distance_known_count: number;
   distance_unknown_count: number;
   duration_s: number;
+  duration_known_count: number;
   moving_time_s: number;
+  moving_time_known_count: number;
 };
 
 export type PublicSportBucket = {
@@ -43,12 +49,77 @@ export function isNonDistanceSport(
   sport?: string,
   distanceM?: number,
 ): boolean {
-  if (!sport) return true;
   if (distanceM == null || distanceM <= 0) return true;
-  const s = sport.toLowerCase();
-  return !["run", "walk", "hike", "ride", "cycl", "swim"].some((k) =>
-    s.includes(k),
-  );
+  // One distance-sport list, the shared taxonomy's, so a second guess here
+  // cannot disagree with the pill, the badge or the table columns.
+  return !isDistanceSport(sport);
+}
+
+// The words a provider stores when its workout title only names the sport
+// Apple Health calls it ("Running" for run, "CardioDance" for cardio_dance).
+const SYSTEM_SPORT_TITLES: Record<string, readonly string[]> = {
+  run: ["run", "running"],
+  walk: ["walk", "walking"],
+  hike: ["hike", "hiking"],
+  ride: ["ride", "riding", "cycle", "cycling", "bike", "biking"],
+  swim: ["swim", "swimming"],
+};
+
+/** True when a stored title is only the provider's own name for the sport. */
+export function isSystemSportTitle(title: string, sport?: string): boolean {
+  const normalized = formatSport(title).toLowerCase();
+  if (!normalized || normalized === "—") return true;
+  if (normalized === formatSport(sport).toLowerCase()) return true;
+  const words = SYSTEM_SPORT_TITLES[canonicalSport(sport)] ?? [];
+  return words.includes(normalized);
+}
+
+/**
+ * The name a public surface shows for an activity: the shared taxonomy's human
+ * label when the stored title is only the provider's name for the sport, and
+ * the custom title verbatim ("Sunday loop") when it says something else.
+ */
+export function displayActivityTitle(activity: Activity): string {
+  const title = activity.title?.trim() ?? "";
+  return isSystemSportTitle(title, activity.sport_type)
+    ? sportLabel(activity.sport_type)
+    : title;
+}
+
+/**
+ * Every family the index reports a public record for, in at least one year or
+ * with no usable date. An empty index reports none. A family missing here has
+ * no tab: its panel could only ever be empty, and its part would be a request
+ * for nothing. An undated record counts as a record here, or an archive whose
+ * whole family is undated (every game, on the live site) would lose its tab.
+ */
+export function familiesWithRecords(
+  meta?: Pick<Meta, "years" | "undated">,
+): Set<string> {
+  const families = new Set<string>();
+  for (const year of meta?.years ?? []) {
+    for (const [family, count] of Object.entries(year)) {
+      if (family !== "year" && typeof count === "number" && count > 0)
+        families.add(family);
+    }
+  }
+  for (const [family, count] of Object.entries(meta?.undated ?? {})) {
+    if (typeof count === "number" && count > 0) families.add(family);
+  }
+  return families;
+}
+
+/**
+ * Names which records a total covers, when it is not every record: a moving
+ * time that only some activities recorded must not read as the year's total.
+ */
+export function populationCaption(
+  known: number,
+  total: number,
+  noun: string,
+): string | undefined {
+  if (total === 0 || known >= total) return undefined;
+  return `${noun} for ${known} of ${total} activities`;
 }
 
 export function isCycling(sport?: string): boolean {
@@ -58,18 +129,6 @@ export function isCycling(sport?: string): boolean {
 
 export function isSwimming(sport?: string): boolean {
   return (sport?.toLowerCase() ?? "").includes("swim");
-}
-
-export function hasMeaningfulActivityTitle(activity: Activity): boolean {
-  const title = formatSport(activity.title);
-  const sport = formatSport(activity.sport_type);
-  const genericTitles: Record<string, string[]> = {
-    Run: ["Run", "Running"],
-    Walk: ["Walk", "Walking"],
-    Ride: ["Ride", "Riding", "Cycling"],
-    Swim: ["Swim", "Swimming"],
-  };
-  return title !== "—" && !(genericTitles[sport] ?? [sport]).includes(title);
 }
 
 export function formatCyclingSpeed(
@@ -103,8 +162,12 @@ export function summarizePublicActivities(
   return scoped.reduce(
     (acc, activity) => {
       const hasDistance = activity.distance_m != null;
+      const hasDuration = activity.duration_s != null;
+      const hasMovingTime = activity.moving_time_s != null;
       const isUnknownDistance =
         !hasDistance && isDistanceSport(activity.sport_type);
+      // One field per total: moving time never falls back to full duration, or
+      // one tile would quietly mean two different quantities.
       return {
         activity_count: acc.activity_count + 1,
         distance_m: acc.distance_m + (activity.distance_m ?? 0),
@@ -112,7 +175,10 @@ export function summarizePublicActivities(
         distance_unknown_count:
           acc.distance_unknown_count + (isUnknownDistance ? 1 : 0),
         duration_s: acc.duration_s + (activity.duration_s ?? 0),
+        duration_known_count: acc.duration_known_count + (hasDuration ? 1 : 0),
         moving_time_s: acc.moving_time_s + (activity.moving_time_s ?? 0),
+        moving_time_known_count:
+          acc.moving_time_known_count + (hasMovingTime ? 1 : 0),
       };
     },
     {
@@ -121,7 +187,9 @@ export function summarizePublicActivities(
       distance_known_count: 0,
       distance_unknown_count: 0,
       duration_s: 0,
+      duration_known_count: 0,
       moving_time_s: 0,
+      moving_time_known_count: 0,
     },
   );
 }

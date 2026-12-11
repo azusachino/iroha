@@ -132,8 +132,11 @@ func TestParseSnapshotMapsCreatorsFinishAndRefs(t *testing.T) {
 	if media.Creators[1].Name != "赵松" || media.Creators[1].Role != observations.MediaCreatorRoleTranslator {
 		t.Fatalf("translator = %#v", media.Creators[1])
 	}
-	if len(media.Titles) != 1 || !media.Titles[0].IsPrimary || media.Titles[0].Language != "zh" || media.Titles[0].TitleKind != "original" {
-		t.Fatalf("titles = %#v", media.Titles)
+	if len(media.Titles) != 2 || !media.Titles[0].IsPrimary || media.Titles[0].Language != "zh" || media.Titles[0].TitleKind != "localized" {
+		t.Fatalf("edition title claim = %#v, want a primary localized zh claim", media.Titles)
+	}
+	if media.Titles[1].Title != "Klara and the Sun" || media.Titles[1].TitleKind != "original" || media.Titles[1].Provider != sourceProviderHardcover {
+		t.Fatalf("work title claim = %#v, want hardcover's original title", media.Titles[1])
 	}
 
 	refs := make(map[string]string, len(media.ExternalRefs))

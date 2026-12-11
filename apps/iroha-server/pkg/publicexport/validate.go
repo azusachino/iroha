@@ -30,6 +30,26 @@ func Validate(summary activities.Summary, activityList []Activity, routes RouteF
 	return ValidateBooks(books)
 }
 
+// ValidateMeta checks the archive index the meta part publishes. A negative
+// count is a counting bug, not an archive that lost records, so it must fail
+// here rather than reach the site as a nonsense number.
+func ValidateMeta(meta Meta) error {
+	for _, count := range []struct {
+		family string
+		n      int
+	}{
+		{"books", meta.Undated.Books},
+		{"anime", meta.Undated.Anime},
+		{"games", meta.Undated.Games},
+		{"manga", meta.Undated.Manga},
+	} {
+		if count.n < 0 {
+			return fmt.Errorf("undated %s count %d must not be negative", count.family, count.n)
+		}
+	}
+	return nil
+}
+
 // ValidateBooks checks the independently served reading list.
 func ValidateBooks(books []Book) error {
 	for _, book := range books {
@@ -54,6 +74,9 @@ func validateBook(book Book) error {
 	}
 	if len(book.Title) > maxMediaFieldLen || len(book.OriginalTitle) > maxMediaFieldLen || len(book.OriginalLanguage) > maxMediaFieldLen {
 		return fmt.Errorf("field too long")
+	}
+	if err := validateCoverURL(book.CoverURL); err != nil {
+		return err
 	}
 	if book.Status != StatusCompleted {
 		return fmt.Errorf("status %q is not public; only %q books are", book.Status, StatusCompleted)
@@ -105,6 +128,9 @@ func validateMediaEntry(entry MediaEntry) error {
 	if len(entry.OriginalTitle) > maxMediaFieldLen || len(entry.OriginalLanguage) > maxMediaFieldLen {
 		return fmt.Errorf("original title field too long")
 	}
+	if err := validateCoverURL(entry.CoverURL); err != nil {
+		return err
+	}
 	if entry.Status != StatusCompleted && entry.Status != StatusInProgress {
 		return fmt.Errorf("status %q is not public; only %q and %q are", entry.Status, StatusCompleted, StatusInProgress)
 	}
@@ -112,6 +138,22 @@ func validateMediaEntry(entry MediaEntry) error {
 		if v != nil && *v < 0 {
 			return fmt.Errorf("negative progress")
 		}
+	}
+	return nil
+}
+
+// validateCoverURL keeps every published cover on iroha's own route: a provider
+// CDN URL here would send a visitor's browser to that provider, which is the
+// thing this projection exists to prevent.
+func validateCoverURL(value string) error {
+	if value == "" {
+		return nil
+	}
+	if len(value) > maxMediaFieldLen {
+		return fmt.Errorf("cover_url too long")
+	}
+	if !strings.HasPrefix(value, publicCoverPathPrefix) || !strings.Contains(value, "/cover?v=") {
+		return fmt.Errorf("cover_url %q is not a public cover path", value)
 	}
 	return nil
 }

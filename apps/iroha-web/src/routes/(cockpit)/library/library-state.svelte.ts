@@ -9,7 +9,10 @@ import {
 import { progressPercent } from "$lib/format";
 import { mediaTypeFamily } from "$lib/media";
 import { createAsyncResource } from "$lib/asyncResource.svelte";
-import type { MediaPage } from "@iroha/shared/domain/media";
+import {
+  secondaryOriginalTitle,
+  type MediaPage,
+} from "@iroha/shared/domain/media";
 
 type Filters = { family?: string; status?: string; completed_year?: number };
 type Scoped<T> = { scope: Filters; value: T };
@@ -242,15 +245,13 @@ export function createLibraryState() {
     );
   }
 
-  // Default to the native (Japanese) title; keep the English/romaji as a
-  // secondary line when it differs.
+  // The item title is what the row shows; the work's original title is the
+  // native one and earns a secondary line only when it says something new.
   function primaryTitle(item: MediaRow): string {
-    return item.native_title || item.title;
+    return item.title;
   }
   function altTitle(item: MediaRow): string {
-    return item.native_title && item.native_title !== item.title
-      ? item.title
-      : "";
+    return secondaryOriginalTitle(item.title, item.original_title);
   }
   function initial(item: MediaRow): string {
     return primaryTitle(item).slice(0, 1);

@@ -27,7 +27,10 @@ flowchart LR
 - **Route traces are public with privacy protections.** By owner decision (2026-09-28), public routes and details apply endpoint privacy trimming (the first and last 200m are dropped to prevent pinpointing home/work locations; tracks under 400m are omitted) and coordinate rounding to 5 decimal places (~1.1m precision) to remove micro-precision tracking.
 - **Caching.** The server keeps each snapshot for up to 24 hours. The activity snapshot is keyed on the activity revision and the media snapshot on the media revision, so a new or changed item is visible on
   the next request and anonymous traffic cannot force a rebuild. Responses send `Cache-Control: public, max-age=86400`, so a browser that already loaded the site may show data up to a day old.
-- **Limits.** 120 requests/minute per client; GET only; any origin may read.
+- **Limits.** Two per-client budgets, both per minute: the JSON parts share 120, and `/public/v1/media/{id}/cover` has its own 1200, because one media panel opens dozens of
+  covers at once and a shared budget answered those covers `429` while the parts still had room. Covers are not unlimited: each cover URL is versioned and immutable, its upstream
+  fetch is bounded by the finite public item set behind the cover cache and singleflight, and a client past 1200 cover requests in a minute gets `429 rate_limited` like any other
+  public route. GET only; any origin may read.
 - **Isolation.** The site's Caddy proxies only `/public/v1/*`. The private `/api/v1` is not reachable through it.
 
 ## What is public
@@ -44,13 +47,14 @@ Each part serves only the rows below. Every other row, in any media type, stays 
 | `anime` | `anime_season`, `movie`, `ona`, `ova`, `special`. | `completed`, and `in_progress` not hidden from the continue shelf. |
 | `games` | `game`. | `completed`, and `in_progress` not hidden from the continue shelf. |
 | `manga` | `manga`, `one_shot`, `light_novel`. | `completed`, and `in_progress` not hidden from the continue shelf. |
-| `meta` | Snapshot generation time, route flag, and activity count. | Not applicable. |
+| `meta` | Snapshot generation time, route flag, activity count, the year index and the undated counts. | Not applicable. |
 
 Planning, abandoned, and paused rows are not public. A paused row is an `in_progress` item hidden from the continue shelf.
 
-Book entries carry a title, an original title, authors, a status, and dates. Anime, game, and manga entries carry a title, an original title, a format, a status, progress, and dates. Dates are published only at day precision, and are omitted when unknown.
+Book entries carry a title, an original title, authors, a status, dates, and an optional cover. Anime, game, and manga entries carry a title, an original title, a format, a status, progress, dates, and an optional cover. Dates are published only at day precision, and are omitted when unknown.
 
-- `original_title` is the work's own title in its own language (`原作の題名`, `潜水员戴夫`), with `original_language` beside it. It comes from the item row, then from its work row; when neither records one the field is omitted rather than filled in from the resolved title. The resolved `title` still ships, so the archive can show a name the reader can search for. This replaced an earlier rule that never published native titles.
+- `original_title` is the work's own title in its own language (`原作の題名`, `潜水员戴夫`), with `original_language` beside it. It comes only from the work projection over the work's `title_kind = 'original'` claims (ADR-0012); when the work records no original claim the field is omitted rather than filled in from the resolved title. The resolved `title` still ships, so the archive can show a name the reader can search for.
+- `cover_url` is the same-origin path `/public/v1/media/{id}/cover?v=<hash>` for a row whose item records a cover; the field is omitted otherwise. iroha fetches and caches that image itself, so a visitor's browser never contacts a provider CDN. The hash is the upstream cover URL's `imagefetch.Key`, so a replaced cover is a new URL and the response can be `immutable`.
 - `progress_units` and `progress_total` are null when the title has no counted unit.
 - Manga progress counts volumes. The unit name is not published.
 - Scores, ratings, provider ids, external refs, matching metadata, notes and reading time are never published.
@@ -67,6 +71,8 @@ Every part takes `?year=`, so a visitor downloads one year instead of the whole 
 | anything else | `400 invalid_year`. There is no "every year" request: the archive browses one year at a time, so no single request can pull the whole catalog. |
 
 `meta` carries `years`, newest first, each with the public record count of every part (`activities`, `books`, `anime`, `games`, `manga`). That index is how the archive offers a year without fetching it first, and it replaces what an "every year" request used to be for.
+
+`meta` also carries `undated`, a separate object counting the public records per family that hold no usable date (`books`, `anime`, `games`, `manga`). It is never a row in `years`: an undated record belongs to no calendar year, so it cannot name one or be offered as one. The archive's Year control therefore lists calendar years only; each media panel ends with its own "Date unavailable (n)" group, which fetches `?year=undated` for that part when it is first opened (or immediately, when the selected year holds none of that family). Every count is present, and a family with no undated record reads `0`.
 
 Each `(part, year)` representation has its own ETag, so a year change is never served another year's cached body, and a changed row only re-downloads the year it belongs to.
 

@@ -126,9 +126,11 @@ function fixtureYears(activityCount: number) {
       year,
       activities: year === current ? activityCount : 0,
       books: counts.get(year) ?? 0,
-      anime: 0,
-      games: 0,
-      manga: 0,
+      // The media parts these specs route hold records in the current year, so
+      // the index must offer those families a tab (an empty family has none).
+      anime: year === current ? 2 : 0,
+      games: year === current ? 1 : 0,
+      manga: year === current ? 2 : 0,
     }));
 }
 
@@ -308,7 +310,19 @@ export async function installPilotFixtures(
   page: Page,
   pilot: Pilot,
   scenario: Scenario = "populated",
+  // How many public records each media family holds with no usable date. The
+  // default mirrors the live archive's shape (and its zero books): every count
+  // present, so a family tab and a panel group are a test's deliberate choice.
+  options: {
+    undated?: Partial<Record<"books" | "anime" | "games" | "manga", number>>;
+  } = {},
 ) {
+  const undated = {
+    books: options.undated?.books ?? 0,
+    anime: options.undated?.anime ?? 0,
+    games: options.undated?.games ?? 0,
+    manga: options.undated?.manga ?? 0,
+  };
   const requests: string[] = [];
   const unknown: string[] = [];
   const distanceMissing =
@@ -386,12 +400,19 @@ export async function installPilotFixtures(
       activities: records,
       routes,
       books: scenario === "empty" ? [] : books,
+      // A year change refetches every media part, so all four must be known.
+      anime: [],
+      manga: [],
+      games: [],
       meta: {
         generated_at: instant,
         activity_count: records.length,
         // Mirrors the server: one entry per year that holds a record, newest
         // first. The archive offers exactly these years.
         years: fixtureYears(records.length),
+        // Mirrors the server: undated counts are a separate object, never a row
+        // in years, and a family with none reads zero rather than being absent.
+        undated,
       },
     };
     const key = path.split("/").pop()!;

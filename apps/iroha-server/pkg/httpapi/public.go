@@ -20,8 +20,15 @@ import (
 )
 
 const (
-	// publicRateLimitPerMin bounds anonymous reads per client.
+	// publicRateLimitPerMin bounds anonymous JSON part reads per client.
 	publicRateLimitPerMin = 120
+	// publicCoverRateLimitPerMin bounds anonymous cover reads per client. One
+	// media panel opens dozens of covers at once and the archive opens several
+	// panels, so the parts' budget rejected covers with 429 while it still had
+	// room. A cover URL is versioned and immutable and its upstream fetch is
+	// bounded by the finite public item set behind the imagefetch cache and
+	// singleflight, so covers get their own, wider budget instead of none.
+	publicCoverRateLimitPerMin = 1200
 	// publicSnapshotTTL caps how long one projection is served. It is also
 	// keyed on the activity revision, so a new or changed activity rebuilds
 	// it at once and anonymous traffic never triggers more than that.
@@ -85,11 +92,19 @@ func (s *Server) publicRoutes(r chi.Router) {
 		AllowedMethods: []string{http.MethodGet, http.MethodHead, http.MethodOptions},
 		MaxAge:         300,
 	}))
-	r.Use(s.limitByClient(publicRateLimitPerMin, time.Minute))
-	for _, part := range []string{"summary", "activities", "routes", "books", "anime", "games", "manga", "meta"} {
-		r.Get("/"+part, s.servePublic(part))
-	}
-	r.Get("/activities/{activityId}", s.handlePublicActivityDetail)
+	// The JSON parts share one per-client budget, and only they do: a cover
+	// request must not spend it. The group's middleware is chained into these
+	// routes alone, so the cover route below keeps its own budget.
+	r.Group(func(r chi.Router) {
+		r.Use(s.limitByClient(publicRateLimitPerMin, time.Minute))
+		for _, part := range []string{"summary", "activities", "routes", "books", "anime", "games", "manga", "meta"} {
+			r.Get("/"+part, s.servePublic(part))
+		}
+		r.Get("/activities/{activityId}", s.handlePublicActivityDetail)
+	})
+	// Covers open dozens at a time per panel, so they carry their own budget.
+	r.With(s.limitByClient(publicCoverRateLimitPerMin, time.Minute)).
+		Get("/media/{mediaId}/cover", s.handlePublicMediaCover)
 }
 
 type publicRepresentation struct {
@@ -184,6 +199,12 @@ func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *
 	if snap.Meta.Years, err = s.publicYearIndex(loc); err != nil {
 		return nil, err
 	}
+	if snap.Meta.Undated, err = s.publicUndatedCounts(); err != nil {
+		return nil, err
+	}
+	if err = publicexport.ValidateMeta(snap.Meta); err != nil {
+		return nil, err
+	}
 	encoded, err := encodePublicSnapshot(snap)
 	if err != nil {
 		return nil, err
@@ -200,6 +221,34 @@ func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *
 // answers with the same index, so the archive never has to fetch a year to find
 // out whether it exists. The current year is always present, because that is
 // what a bare request serves.
+// publicUndatedCounts lists how many public records each media family holds
+// with no usable date. It is the index of the archive's "date unavailable"
+// group: a family absent from the result holds none, so the archive never has
+// to fetch an undated part to find out whether it holds one.
+func (s *Server) publicUndatedCounts() (publicexport.MetaUndated, error) {
+	var undated publicexport.MetaUndated
+	if s.deps.MediaService == nil {
+		return undated, nil
+	}
+	counts, err := s.deps.MediaService.PublicUndatedCounts()
+	if err != nil {
+		return undated, fmt.Errorf("count undated media: %w", err)
+	}
+	for _, count := range counts {
+		switch count.Family {
+		case "books":
+			undated.Books = count.Count
+		case "anime":
+			undated.Anime = count.Count
+		case "games":
+			undated.Games = count.Count
+		case "manga":
+			undated.Manga = count.Count
+		}
+	}
+	return undated, nil
+}
+
 func (s *Server) publicYearIndex(loc *time.Location) ([]publicexport.MetaYear, error) {
 	index := map[int]*publicexport.MetaYear{}
 	row := func(year int) *publicexport.MetaYear {
@@ -319,6 +368,31 @@ func (s *Server) publicMediaSnapshot(r *http.Request, scope publicexport.Scope) 
 	}
 	cache.entries[scope.Key()] = publicCacheEntry{encoded: encoded, builtAt: now, revision: revision}
 	return encoded, nil
+}
+
+// publicCoverCacheControl marks a public cover immutable: the URL carries the
+// cover URL's hash, so a replaced cover is a new URL, never a stale one.
+const publicCoverCacheControl = "public, max-age=31536000, immutable"
+
+// handlePublicMediaCover serves one published item's cover. Anything the public
+// export would not publish answers 404, so the route cannot confirm that an id
+// exists outside the archive.
+func (s *Server) handlePublicMediaCover(w http.ResponseWriter, r *http.Request) {
+	id, err := ids.Decode(ids.MediaPrefix, chi.URLParam(r, "mediaId"))
+	if err != nil {
+		writeContractError(w, http.StatusNotFound, "not_found", "cover not found")
+		return
+	}
+	coverURL, found, err := s.deps.MediaService.PublicCover(id)
+	switch {
+	case err != nil:
+		s.deps.Logger.Error("lookup public cover", "error", err)
+		writeContractError(w, http.StatusInternalServerError, "public_unavailable", "public data is unavailable")
+	case !found:
+		writeContractError(w, http.StatusNotFound, "not_found", "cover not found")
+	default:
+		s.serveCover(w, r, coverURL, publicCoverCacheControl)
+	}
 }
 
 func (s *Server) handlePublicActivityDetail(w http.ResponseWriter, r *http.Request) {

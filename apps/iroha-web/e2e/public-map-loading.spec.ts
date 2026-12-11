@@ -1,34 +1,16 @@
-import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { PUBLIC_BASE_URL } from "../playwright.config";
+import {
+  deferredFiles,
+  detailLibraryFiles,
+  installDetailModuleRoute,
+  isDetailLibrary,
+  isMapLibrary,
+  mapLibraryFiles,
+  routeNodeKey,
+  staticFiles,
+} from "./manifest-helpers";
 import { installPilotFixtures } from "./pilot-fixtures";
-
-const manifestUrl = new URL(
-  "../.svelte-kit/output/client/.vite/manifest.json",
-  import.meta.url,
-);
-const manifest = existsSync(manifestUrl)
-  ? JSON.parse(readFileSync(manifestUrl, "utf8"))
-  : {};
-const productionMapFiles = Object.entries(manifest)
-  .filter(([key]) => key.endsWith("src/lib/maplibre.ts"))
-  .map(([, entry]) => (entry as { file: string }).file);
-function isMapLibrary(url: string) {
-  const path = new URL(url).pathname;
-  return (
-    /\/src\/lib\/maplibre\.ts$/.test(path) ||
-    productionMapFiles.some((file) => path.endsWith(`/${file}`))
-  );
-}
-
-function isDetailLibrary(url: string) {
-  const path = new URL(url).pathname;
-  const entry = manifest["src/lib/components/ActivityDetailView.svelte"];
-  return (
-    path.endsWith("/src/lib/components/ActivityDetailView.svelte") ||
-    (entry?.file && path.endsWith(`/${entry.file}`))
-  );
-}
 
 const routes = {
   type: "FeatureCollection",
@@ -90,33 +72,18 @@ test("public no-route landing does not request the map engine", async ({
 }) => {
   const fixture = await installPilotFixtures(page, "public");
   if (process.env.E2E_PUBLIC_BASE_URL) {
-    const entry = manifest["src/lib/maplibre.ts"];
-    expect(entry?.isDynamicEntry).toBe(true);
-    const landingEntry =
-      manifest[".svelte-kit/generated/client-optimized/nodes/2.js"];
-    const staticKeys = new Set<string>();
-    function visit(key: string) {
-      if (staticKeys.has(key)) return;
-      staticKeys.add(key);
-      for (const child of manifest[key]?.imports ?? []) visit(child);
+    const landingKey = routeNodeKey("/(public)");
+    expect(landingKey).toBeDefined();
+    const loadedWithPage = staticFiles(landingKey as string);
+    // Deferred edges can live in shared chunks, not just in the page node.
+    const loadedOnDemand = deferredFiles(landingKey as string);
+    expect(mapLibraryFiles).toHaveLength(1);
+    expect(detailLibraryFiles).toHaveLength(1);
+    expect(loadedOnDemand.length).toBeGreaterThan(0);
+    for (const file of [...mapLibraryFiles, ...detailLibraryFiles]) {
+      expect(loadedWithPage).not.toContain(file);
+      expect(loadedOnDemand).toContain(file);
     }
-    visit(".svelte-kit/generated/client-optimized/nodes/2.js");
-    // Deferred edges can live in shared chunks, not just the route entry.
-    const landing = {
-      ...landingEntry,
-      dynamicImports: [...staticKeys].flatMap(
-        (key) => manifest[key]?.dynamicImports ?? [],
-      ),
-    };
-    expect(landing?.dynamicImports).toContain("src/lib/maplibre.ts");
-    expect(landing?.imports ?? []).not.toContain("src/lib/maplibre.ts");
-    expect([...staticKeys]).not.toContain("src/lib/maplibre.ts");
-    expect([...staticKeys]).not.toContain(
-      "src/lib/components/ActivityDetailView.svelte",
-    );
-    expect(landing?.dynamicImports).toContain(
-      "src/lib/components/ActivityDetailView.svelte",
-    );
   }
   const engineRequests: string[] = [];
   const detailRequests: string[] = [];
@@ -245,7 +212,7 @@ test("public detail deep link loads its map and back navigation destroys the old
   ).toBeVisible();
   await expect(page.locator(".maplibregl-canvas")).toHaveCount(1);
   await expect(page.locator(".map")).toHaveAttribute("aria-busy", "false");
-  await page.getByRole("button", { name: "2026", exact: true }).focus();
+  await page.getByLabel("Archive year").focus();
 });
 
 test("public single raster tile failure is partial and leaves the route map usable", async ({
@@ -292,10 +259,9 @@ for (const leavePending of [false, true]) {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route("**/*", async (route) => {
-      if (!isDetailLibrary(route.request().url())) return route.fallback();
+    await installDetailModuleRoute(page, async () => {
       await gate;
-      await route.continue();
+      return "pass";
     });
     try {
       await page.goto(`${PUBLIC_BASE_URL}/?activity=map-record`);
@@ -349,15 +315,7 @@ test("public detail module failure retains the record and recovers by keyboard r
   const exceptions: string[] = [];
   page.on("pageerror", (error) => exceptions.push(error.message));
   let fail = true;
-  await page.route("**/*", (route) =>
-    !isDetailLibrary(route.request().url()) || !fail
-      ? route.fallback()
-      : route.fulfill({
-          status: 503,
-          contentType: "text/javascript",
-          body: "",
-        }),
-  );
+  await installDetailModuleRoute(page, () => (fail ? "refuse" : "pass"));
   await page.goto(`${PUBLIC_BASE_URL}/?activity=map-record`);
   await expect(page.getByRole("alert")).toContainText(
     "Activity detail view unavailable. Record summary remains.",

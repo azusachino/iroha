@@ -14,7 +14,7 @@ for (const mode of ["light", "dark"] as const) {
     await page.goto(PUBLIC_BASE_URL);
 
     for (const year of ["2026", "2025", "2026", "2025"]) {
-      await page.getByRole("button", { name: year, exact: true }).click();
+      await page.getByLabel("Archive year").selectOption(year);
       const label = `Cumulative distance for ${year}`;
       await expect(
         page.getByRole("img", { name: label, exact: true }),

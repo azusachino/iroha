@@ -42,6 +42,12 @@ describe("formatSport", () => {
       "Functional Strength Training",
     );
   });
+
+  it("keeps a minor word lowercase inside a sport label", () => {
+    expect(formatSport("preparation_and_recovery")).toBe(
+      "Preparation and Recovery",
+    );
+  });
 });
 
 describe("formatDate", () => {

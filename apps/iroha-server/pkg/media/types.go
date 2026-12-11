@@ -62,7 +62,7 @@ type Item struct {
 	Rating               *float64
 	RatingScale          *float64
 	HiddenFromContinue   bool
-	NativeTitle          *string
+	OriginalTitle        string
 	EpisodeCount         *int
 	ChapterCount         *int
 	StartedOnValue       *time.Time
@@ -79,6 +79,50 @@ type Page struct {
 	ActiveCount  int
 }
 
+// Public visibility rules. The public export and the public cover route decide
+// what is public from these two predicates, so they cannot drift apart: a book
+// is public once completed, and any other published family includes active
+// in-progress items but never paused, planned or abandoned ones.
+const (
+	publicBookSQL   = "item.media_type = 'book' AND progress.status = 'completed'"
+	publicFamilySQL = "(progress.status = 'completed' OR (progress.status = 'in_progress' AND NOT coalesce(progress.hidden_from_continue, false)))"
+)
+
+// publicMediaSQL is the one definition of "this row is a public media record":
+// a completed book, or a published non-book type that is completed or actively
+// in progress. The parts, the public cover route and the archive's year and
+// undated indexes all apply it, so a count cannot describe a different set of
+// rows than the part it indexes. publicMediaArgs binds its single placeholder.
+const publicMediaSQL = "((" + publicBookSQL + ") OR (item.media_type IN (?) AND " + publicFamilySQL + "))"
+
+// publicFamilies pairs every published archive family with the media_type list
+// the part of that name serves, so a family has one definition of which types
+// it holds: the parts filter by this list and the year/undated indexes group by
+// it, instead of each restating its own.
+var publicFamilies = []struct {
+	name  string
+	types []string
+}{
+	{name: "books", types: familyMediaTypes["book"]},
+	{name: "anime", types: familyMediaTypes["anime"]},
+	{name: "manga", types: familyMediaTypes["manga_book"]},
+	{name: "games", types: familyMediaTypes["game"]},
+}
+
+func publicMediaArgs() []any {
+	return []any{publicCoverMediaTypes()}
+}
+
+// publicCoverMediaTypes lists every non-book media_type the public media parts
+// publish; books have their own completed-only rule.
+func publicCoverMediaTypes() []string {
+	types := make([]string, 0, 16)
+	for _, family := range []string{"anime", "manga_book", "game"} {
+		types = append(types, familyMediaTypes[family]...)
+	}
+	return types
+}
+
 // BookExport is the minimal read model behind the public books projection:
 // identity and reading dates only. It deliberately carries no source ids,
 // notes, ratings, reading time or progress detail, so nothing private can
@@ -88,6 +132,7 @@ type BookExport struct {
 	Title            string     `gorm:"column:title"`
 	OriginalTitle    string     `gorm:"column:original_title"`
 	OriginalLanguage string     `gorm:"column:original_language"`
+	CoverImageURL    string     `gorm:"column:cover_image_url"`
 	AuthorsJSON      string     `gorm:"column:authors_json"`
 	Status           string     `gorm:"column:status"`
 	StartedOn        *time.Time `gorm:"column:started_on"`
@@ -103,6 +148,7 @@ type MediaExport struct {
 	OriginalTitle    string     `gorm:"column:original_title"`
 	OriginalLanguage string     `gorm:"column:original_language"`
 	MediaType        string     `gorm:"column:media_type"`
+	CoverImageURL    string     `gorm:"column:cover_image_url"`
 	Status           string     `gorm:"column:status"`
 	Unit             string     `gorm:"column:unit"`
 	Position         *float64   `gorm:"column:position"`
@@ -252,7 +298,7 @@ type Event struct {
 	ID              uuid.UUID `gorm:"column:id"`
 	MediaItemID     uuid.UUID `gorm:"column:media_item_id"`
 	Title           string    `gorm:"column:title"`
-	NativeTitle     *string   `gorm:"column:native_title"`
+	OriginalTitle   string    `gorm:"column:original_title"`
 	CoverImageURL   string    `gorm:"column:cover_image_url"`
 	EventType       string    `gorm:"column:event_type"`
 	OccurredAt      time.Time `gorm:"column:occurred_at"`
@@ -305,7 +351,7 @@ type Change struct {
 	ID                   uuid.UUID
 	MediaItemID          uuid.UUID
 	Title                string
-	NativeTitle          *string
+	OriginalTitle        string
 	CoverImageURL        string
 	SourceKind           string
 	ChangeKind           string

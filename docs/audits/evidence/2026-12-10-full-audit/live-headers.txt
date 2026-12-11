@@ -1,0 +1,48 @@
+# Live responses, 2026-12-10, read-only GET/HEAD through the port-forward
+
+## curl -sSI http://127.0.0.1:18080/
+HTTP/1.1 200 OK
+Accept-Ranges: bytes
+Cache-Control: no-cache
+Content-Length: 8679
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Content-Type: text/html; charset=utf-8
+Etag: "dnbqd27m4phc-6p3"
+Last-Modified: Fri, 04 Dec 2026 06:22:06 GMT
+Referrer-Policy: strict-origin-when-cross-origin
+Vary: Accept-Encoding
+X-Content-Type-Options: nosniff
+Date: Thu, 10 Dec 2026 12:38:17 GMT
+
+## curl -sSI http://127.0.0.1:18080/public/v1/books?date=2026
+HTTP/1.1 405 Method Not Allowed
+Allow: GET
+Cache-Control: no-cache
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Date: Thu, 10 Dec 2026 12:38:17 GMT
+Referrer-Policy: strict-origin-when-cross-origin
+Vary: Origin
+Via: 1.1 Caddy
+X-Content-Type-Options: nosniff
+X-Ratelimit-Limit: 120
+X-Ratelimit-Remaining: 109
+X-Ratelimit-Reset: 1796906316
+X-Request-Id: iroha-server-8d87f85fc-lc925/FUtehOSxXG-054285
+
+## OPTIONS /public/v1/meta (CORS probe)
+HTTP/1.1 200 OK
+Access-Control-Allow-Methods: GET
+Access-Control-Allow-Origin: *
+Access-Control-Max-Age: 300
+Cache-Control: no-cache
+Content-Length: 0
+Content-Security-Policy: frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Date: Thu, 10 Dec 2026 12:38:17 GMT
+Referrer-Policy: strict-origin-when-cross-origin
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Via: 1.1 Caddy
+X-Content-Type-Options: nosniff
+X-Request-Id: iroha-server-8d87f85fc-lc925/FUtehOSxXG-054286
+

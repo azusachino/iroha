@@ -7,7 +7,31 @@ import { fakeSession } from "./session";
 test("public reading section renders the sanitized book list", async ({
   page,
 }) => {
-  await installPilotFixtures(page, "public");
+  await installPilotFixtures(page, "public", "populated", {
+    undated: { books: 2 },
+  });
+  // The undated books are their own part, as the server serves them: one
+  // undated, one whose recorded date is not a calendar date.
+  const undatedBooks = [
+    {
+      id: "media-synthetic-undated",
+      title: "An Undated Book",
+      authors: [],
+      status: "completed",
+    },
+    {
+      id: "media-synthetic-invalid-date",
+      title: "A Book With an Invalid Date",
+      authors: [],
+      status: "completed",
+      finished_at: "2026-02-31T00:00:00Z",
+    },
+  ];
+  await page.route("**/public/v1/books*", (route) =>
+    new URL(route.request().url()).searchParams.get("year") === "undated"
+      ? route.fulfill({ json: undatedBooks })
+      : route.fallback(),
+  );
   await page.goto(PUBLIC_BASE_URL);
 
   await expect(
@@ -58,14 +82,20 @@ test("public reading section renders the sanitized book list", async ({
   await expect(
     section.getByRole("img", { name: /November 0, December 1/ }),
   ).toBeVisible();
-  await section
-    .getByRole("combobox", { name: "Reading year" })
-    .selectOption("undated");
+  // A record with no usable date is not a year: the Year control offers
+  // calendar years only, and the panel's own group holds the rest.
+  await expect(
+    section
+      .getByRole("combobox", { name: "Reading year" })
+      .locator("option", { hasText: "Date unavailable" }),
+  ).toHaveCount(0);
+  const undatedGroup = section.locator("details.undated-group");
+  await expect(undatedGroup.locator("summary")).toHaveText(
+    "Date unavailable (2)",
+  );
+  await undatedGroup.locator("summary").click();
   await expect(section.getByText("An Undated Book")).toBeVisible();
   await expect(section.getByText("A Book With an Invalid Date")).toBeVisible();
-  await expect(
-    section.getByRole("img", { name: /Books finished each month/ }),
-  ).toHaveCount(0);
 });
 
 // The archive offers the years the server reports, so a spec that injects its
@@ -232,9 +262,10 @@ test("signed-in owners can open and navigate the public archive", async ({
   await expect(
     page.getByRole("heading", { name: "Miles & Margins" }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: "Today", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+    "href",
+    "/today",
+  );
 });
 
 test("public tabs fit and switch at a narrow viewport", async ({ page }) => {

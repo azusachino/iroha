@@ -6,7 +6,7 @@
   import TodaySkeleton from "$lib/components/TodaySkeleton.svelte";
   import RetryNotice from "@iroha/shared/theme-ui/components/RetryNotice.svelte";
   import { createTodayState } from "./today-state.svelte";
-  import { RefreshCw } from "@lucide/svelte";
+  import { RefreshCw, ChevronLeft, ChevronRight } from "@lucide/svelte";
 
   const t = createTodayState();
   let briefingPanel = $state<HTMLElement>();
@@ -34,7 +34,7 @@
         focusTarget={calendarPanel}
       />{/if}
     <button class="nav" aria-label="Previous day" onclick={() => t.shift(-1)}>
-      ‹
+      <ChevronLeft size={18} />
     </button>
     <button
       class="scrub-center"
@@ -50,7 +50,7 @@
       disabled={!t.canMoveNext}
       onclick={() => t.shift(1)}
     >
-      ›
+      <ChevronRight size={18} />
     </button>
     <button
       type="button"
@@ -274,14 +274,16 @@
   }
   .nav {
     flex: 0 0 2.2rem;
+    display: inline-grid;
+    place-items: center;
     appearance: none;
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text);
     width: 2.2rem;
     height: 2.2rem;
+    padding: 0;
     border-radius: 50%;
-    font-size: 1.2rem;
     line-height: 1;
     cursor: pointer;
   }

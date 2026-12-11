@@ -18,7 +18,33 @@ const categories = [
   "work",
   "other",
 ];
-const sports = ["run", "walk", "hike", "ride", "swim", "other"];
+// Every sport identity the taxonomy can produce: a sport missing here is a
+// --sport-<slug> token nobody measures for contrast or distinctness.
+const sports = [
+  "run",
+  "walk",
+  "hike",
+  "ride",
+  "swim",
+  "other",
+  "elliptical",
+  "rowing",
+  "cardio_dance",
+  "snow_sports",
+  "snowboarding",
+  "stair_climbing",
+  "step_training",
+  "mixed_cardio",
+  "core_training",
+  "cross_training",
+  "flexibility",
+  "cooldown",
+  "pilates",
+  "jump_rope",
+  "kickboxing",
+  "boxing",
+  "preparation_and_recovery",
+];
 const publicBase = PUBLIC_BASE_URL;
 for (const mode of ["light", "dark"] as const) {
   test(`Shared palette ${mode} has distinct readable identities on both hosts`, async ({

@@ -230,8 +230,9 @@ func ensureMediaItem(tx *gorm.DB, media observations.Media, bridge MediaRefBridg
 				return uuid.Nil, err
 			}
 			isNewWork = true
-			// Native First: the authored title claim wins at creation, with the
-			// provider's display title as the fallback when no claim resolves.
+			// Native First: the authored title claim wins at creation. The work's
+			// original title is a projection over title claims only, so a display
+			// title never fills it.
 			// media.Language is the provider's declaration about the work itself; a
 			// provider that only knows the consumed edition's language must leave it
 			// empty, because the projection never guesses a language from script.
@@ -244,19 +245,11 @@ func ensureMediaItem(tx *gorm.DB, media observations.Media, bridge MediaRefBridg
 					primaryTitle = media.Title
 				}
 			}
-			originalTitle := titleResolution.OriginalTitle
-			if originalTitle == "" {
-				if media.WorkTitle != "" {
-					originalTitle = media.WorkTitle
-				} else {
-					originalTitle = media.Title
-				}
-			}
 			work := models.MediaWork{
 				ID:               workID,
 				WorkKind:         mediaWorkKind,
 				PrimaryTitle:     primaryTitle,
-				OriginalTitle:    originalTitle,
+				OriginalTitle:    titleResolution.OriginalTitle,
 				OriginalLanguage: titleResolution.OriginalLanguage,
 				Description:      media.Description,
 				CreatedAt:        now,
@@ -296,7 +289,6 @@ func ensureMediaItem(tx *gorm.DB, media observations.Media, bridge MediaRefBridg
 			MediaType:            media.MediaType,
 			ItemRole:             itemRoleOrDefault(media.ItemRole),
 			Title:                media.Title,
-			OriginalTitle:        media.Title,
 			ReleaseDate:          releaseDate,
 			ReleaseDatePrecision: releasePrecision,
 			SeasonNumber:         media.SeasonNumber,
@@ -922,12 +914,10 @@ func refreshMediaItemFields(tx *gorm.DB, itemID uuid.UUID, media observations.Me
 	// Edition preserved: an item is one consumed edition (a Chinese WeRead book,
 	// an English Hardcover edition), so its title follows the same ownership rule
 	// as every other column. Script ranking used to let any Japanese or English
-	// sync replace a Chinese edition's title.
+	// sync replace a Chinese edition's title. The edition title is the only item
+	// title: the work projection owns the authored title.
 	if media.Title != "" && media.Title != item.Title && (owned || item.Title == "") {
 		updates["title"] = media.Title
-		if item.OriginalTitle == "" {
-			updates["original_title"] = media.Title
-		}
 	}
 
 	if media.MediaType != "" && media.MediaType != mediaUnknownValue {

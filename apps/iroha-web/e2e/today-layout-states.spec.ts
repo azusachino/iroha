@@ -342,7 +342,7 @@ for (const mode of ["light", "dark"] as const) {
       const fixture = await dateControlsFixture(page, state);
       await page.setViewportSize({ width: 768, height: 900 });
       await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
-      await page.goto("/?date=2020-08-15");
+      await page.goto("/today?date=2020-08-15");
       await expectDateControlUsable(page, 768);
       if (state === "initial-503" || state === "partial-calendar-503") {
         await expectCalendarErrorContained(page, 768);
@@ -401,7 +401,7 @@ for (const mode of ["light", "dark"] as const) {
       const fixture = await dateControlsFixture(page, state);
       await page.setViewportSize({ width: 1280, height: 900 });
       await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
-      await page.goto("/?date=2020-08-15");
+      await page.goto("/today?date=2020-08-15");
       await expectDateControlUsable(page, 1280);
       await expectCalendarErrorContained(page, 1280);
       expect(fixture.unknown).toEqual([]);
@@ -415,7 +415,7 @@ for (const mode of ["light", "dark"] as const) {
       const fixture = await dateControlsFixture(page, "populated");
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
-      await page.goto("/?date=2020-08-15");
+      await page.goto("/today?date=2020-08-15");
       await expectDateControlUsable(page, width);
       expect(fixture.unknown).toEqual([]);
     });
@@ -427,7 +427,7 @@ for (const mode of ["light", "dark"] as const) {
     await dateControlsFixture(page, "populated");
     await page.setViewportSize({ width: 768, height: 900 });
     await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
-    await page.goto("/?date=2020-08-15");
+    await page.goto("/today?date=2020-08-15");
     await expectDateControlUsable(page, 768);
     const previous = page.getByRole("button", {
       name: "Previous day",

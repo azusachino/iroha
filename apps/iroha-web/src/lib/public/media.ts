@@ -33,6 +33,15 @@ export function formatMediaProgress(
   return units > 0 ? String(units) : null;
 }
 
+/** A recorded BCP 47 language tag, or null when it is absent or malformed. */
+export function languageTagOf(
+  language: string | null | undefined,
+): string | null {
+  const value = language?.trim();
+  if (!value) return null;
+  return /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value) ? value : null;
+}
+
 /** The work's own title, or null when it is absent or is the resolved title. */
 export function originalTitleOf(
   original: string | null | undefined,
@@ -48,10 +57,17 @@ export function toMediaRows(entries: PublicMediaEntry[]): PublicMediaRow[] {
   return entries.map((entry) => {
     const finished = parseCalendarDate(entry.finished_at);
     const started = parseCalendarDate(entry.started_at);
+    const originalTitle = originalTitleOf(entry.original_title, entry.title);
     return {
       id: entry.id,
       title: entry.title,
-      originalTitle: originalTitleOf(entry.original_title, entry.title),
+      originalTitle,
+      // The language describes the original title, so it is only carried when
+      // that title is actually rendered.
+      originalLanguage: originalTitle
+        ? languageTagOf(entry.original_language)
+        : null,
+      coverUrl: entry.cover_url?.trim() || null,
       format: FORMAT_LABELS[entry.format] ?? titleCase(entry.format),
       status: STATUS_LABELS[entry.status] ?? titleCase(entry.status),
       progress: formatMediaProgress(entry.progress_units, entry.progress_total),

@@ -10,7 +10,7 @@
     formatPace,
   } from "../../format/format";
   import { sportColor, sportLabel } from "../../domain/sport";
-  import { mediaEventVerb } from "../../domain/media";
+  import { mediaEventVerb, secondaryOriginalTitle } from "../../domain/media";
   import FocalBand, {
     type FocalSecondaryItem,
   } from "../../components/FocalBand.svelte";
@@ -251,7 +251,9 @@
                     type="button"
                     onclick={() => onOpenMedia(event.media_id)}
                   >
-                    {event.native_title || event.title}
+                    {event.title}{#if secondaryOriginalTitle(event.title, event.original_title)}<small class="muted">
+                        · {secondaryOriginalTitle(event.title, event.original_title)}</small
+                      >{/if}
                   </button>
                 </td>
                 <td>{mediaEventVerb(event)}</td>
@@ -359,6 +361,11 @@
   .session-link {
     padding-left: var(--space-2);
     border-left: 4px solid var(--sport);
+    /* The sport mark is a 4px rule. A --radius-sm (8px) corner rounds its two
+       ends past each other, so the rule degenerated into a crescent the owner
+       read as a stray "(". Cap the radius at half the rule's width and the
+       mark stays a whole rule. */
+    border-radius: 2px;
   }
 
   .session-link:hover,

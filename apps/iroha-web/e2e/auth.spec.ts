@@ -55,7 +55,7 @@ async function openSignIn(page: Page) {
 
 test("a signed-out visitor is asked to sign in", async ({ page }) => {
   await fakeSession(page, signedOut);
-  await page.goto("/");
+  await page.goto("/today");
   await openSignIn(page);
 
   const dialog = page.getByRole("dialog");
@@ -66,7 +66,7 @@ test("a signed-out visitor is asked to sign in", async ({ page }) => {
 
 test("a fresh install asks for the owner account", async ({ page }) => {
   await fakeSession(page, firstRun);
-  await page.goto("/");
+  await page.goto("/today");
 
   await expect(page.getByRole("heading", { name: "Welcome" })).toBeVisible();
   await expect(page.getByLabel("Confirm password")).toBeVisible();
@@ -83,7 +83,7 @@ test("a rejected sign-in says so and keeps the form", async ({ page }) => {
       json: { code: "invalid_credentials", message: "invalid credentials" },
     }),
   );
-  await page.goto("/");
+  await page.goto("/today");
   await openSignIn(page);
 
   const dialog = page.getByRole("dialog");
@@ -106,7 +106,7 @@ test("an unreachable backend offers a retry that recovers", async ({
       ? route.fulfill({ status: 502, body: "Bad Gateway" })
       : route.fulfill({ json: signedOut }),
   );
-  await page.goto("/");
+  await page.goto("/today");
   await openSignIn(page);
 
   const dialog = page.getByRole("dialog");
@@ -123,7 +123,7 @@ test("passkeys are offered on sign-in when enabled on server and supported by br
     authenticated: false,
     passkeys_enabled: true,
   });
-  await page.goto("/");
+  await page.goto("/today");
   await openSignIn(page);
 
   const dialog = page.getByRole("dialog");
@@ -138,7 +138,7 @@ test("passkeys are omitted when disabled on server", async ({ page }) => {
     authenticated: false,
     passkeys_enabled: false,
   });
-  await page.goto("/");
+  await page.goto("/today");
   await openSignIn(page);
 
   const dialog = page.getByRole("dialog");
@@ -155,7 +155,7 @@ test("passkeys are omitted during first-run owner setup even if enabled", async 
     authenticated: false,
     passkeys_enabled: true,
   });
-  await page.goto("/");
+  await page.goto("/today");
 
   await expect(
     page.getByRole("button", { name: "Sign in with a passkey" }),
@@ -185,7 +185,7 @@ test("passkey login cancellation clears error and retains form", async ({
       json: { publicKey: { challenge: "synthetic-challenge" } },
     }),
   );
-  await page.goto("/");
+  await page.goto("/today");
   await openSignIn(page);
 
   const dialog = page.getByRole("dialog");
@@ -218,7 +218,7 @@ test("passkey login failure displays error alert and retains form", async ({
       },
     }),
   );
-  await page.goto("/");
+  await page.goto("/today");
   await openSignIn(page);
 
   const dialog = page.getByRole("dialog");
@@ -281,7 +281,7 @@ test("successful passkey login transitions to authenticated cockpit", async ({
     route.fulfill({ json: [] }),
   );
 
-  await page.goto("/");
+  await page.goto("/today");
   await openSignIn(page);
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Sign in with a passkey" }).click();
@@ -295,7 +295,7 @@ test("session state observer: unauthenticated event expires active session and d
   page,
 }) => {
   await fakeAuthenticatedCockpit(page);
-  await page.goto("/");
+  await page.goto("/today");
 
   await expect(
     page.getByRole("navigation", { name: "Primary navigation" }),
@@ -306,7 +306,9 @@ test("session state observer: unauthenticated event expires active session and d
     window.dispatchEvent(new CustomEvent("iroha:unauthenticated"));
   });
 
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("button", { name: "Sign in" }),
+  ).toBeVisible();
 });
 
 test("session state observer: signing out from user menu returns to sign in", async ({
@@ -316,13 +318,15 @@ test("session state observer: signing out from user menu returns to sign in", as
   await page.route("**/api/v1/auth/logout", (route) =>
     route.fulfill({ json: { ok: true } }),
   );
-  await page.goto("/");
+  await page.goto("/today");
 
   const userMenu = page.locator("button[aria-label*='Account menu for']");
   await userMenu.click();
   await page.getByRole("menuitem", { name: "Log out" }).click();
 
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(
+    page.getByRole("main").getByRole("button", { name: "Sign in" }),
+  ).toBeVisible();
 });
 
 test("passkey settings in account dialog reflects server passkeys disabled state", async ({
@@ -332,7 +336,7 @@ test("passkey settings in account dialog reflects server passkeys disabled state
   await page.route("**/api/v1/account/passkeys", (route) =>
     route.fulfill({ json: { items: [] } }),
   );
-  await page.goto("/");
+  await page.goto("/today");
 
   const userMenu = page.locator("button[aria-label*='Account menu for']");
   await userMenu.click();
@@ -380,7 +384,7 @@ test("passkey settings in account dialog lists passkeys and supports renaming an
     route.fulfill({ json: { ok: true } }),
   );
 
-  await page.goto("/");
+  await page.goto("/today");
 
   const userMenu = page.locator("button[aria-label*='Account menu for']");
   await userMenu.click();

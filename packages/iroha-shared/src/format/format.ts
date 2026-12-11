@@ -163,6 +163,10 @@ export function formatDateShort(iso?: string, timezone?: string): string {
   }
 }
 
+// Words that stay lowercase inside a sport label, so a multi-word Apple title
+// such as "Preparation and Recovery" reads the way Apple writes it.
+const minorWords = new Set(["and", "of", "the"]);
+
 export function formatSport(sport?: string): string {
   if (!sport) return DASH;
   return sport
@@ -171,6 +175,10 @@ export function formatSport(sport?: string): string {
     .trim()
     .toLowerCase()
     .split(/\s+/)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .map((word, index) =>
+      index > 0 && minorWords.has(word)
+        ? word
+        : word.charAt(0).toUpperCase() + word.slice(1),
+    )
     .join(" ");
 }

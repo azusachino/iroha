@@ -58,6 +58,19 @@ export interface PublicMeta {
    * fetching the year's part first: there is no "every year" request.
    */
   years?: PublicMetaYear[];
+  /**
+   * How many public records each family holds with no usable date. It is a
+   * separate object, never a row in `years`: an undated record belongs to no
+   * calendar year, so it can neither name one nor be offered as one.
+   */
+  undated?: PublicMetaUndated;
+}
+
+export interface PublicMetaUndated {
+  books: number;
+  anime: number;
+  games: number;
+  manga: number;
 }
 
 export interface PublicMetaYear {

@@ -620,7 +620,7 @@ func TestIntegrationDrifterCrossEditionWorkLinking(t *testing.T) {
 	englishItemID := uuid.New()
 	if err := db.Create(&models.MediaItem{
 		ID: englishItemID, WorkID: &workID, MediaType: "book", ItemRole: "book",
-		Title: "Klara and the Sun", OriginalTitle: "Klara and the Sun", Language: "en",
+		Title: "Klara and the Sun", Language: "en",
 		Publisher: "Faber & Faber", CreatedAt: now, UpdatedAt: now,
 	}).Error; err != nil {
 		t.Fatalf("create english edition item: %v", err)

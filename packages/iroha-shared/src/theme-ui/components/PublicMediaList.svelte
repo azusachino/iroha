@@ -1,5 +1,6 @@
 <script lang="ts">
   import PanelFrame from "../../components/PanelFrame.svelte";
+  import { publicCoverImage } from "../../domain/public-media";
   import type { PublicMediaRow } from "../../domain/public-media";
 
   let { label, rows }: { label: string; rows: PublicMediaRow[] } = $props();
@@ -49,10 +50,28 @@
     {#each groups as group (group.key)}
       <li class="month-heading"><h3>{group.label}</h3></li>
       {#each group.rows as row (row.id)}
+      {@const cover = publicCoverImage(row.coverUrl)}
       <li class="media-row">
+        <span class="media-cover">
+          {#if cover}
+            <img
+              src={cover.src}
+              width={cover.width}
+              height={cover.height}
+              loading={cover.loading}
+              decoding={cover.decoding}
+              alt={cover.alt}
+              referrerpolicy="no-referrer"
+            />
+          {:else}
+            <span class="media-cover-empty"></span>
+          {/if}
+        </span>
         <div class="media-main">
           {#if row.originalTitle}
-            <span class="media-title">{row.originalTitle}</span>
+            <span class="media-title" lang={row.originalLanguage ?? undefined}
+              >{row.originalTitle}</span
+            >
             <span class="media-resolved">{row.title}</span>
           {:else}
             <span class="media-title">{row.title}</span>
@@ -85,7 +104,7 @@
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 0.35rem 1rem;
-    align-items: baseline;
+    align-items: center;
     padding: 0.8rem 0;
     border-bottom: 1px solid var(--border);
   }
@@ -109,8 +128,28 @@
     color: var(--text-muted);
   }
   .media-main {
+    flex: 1 1 auto;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+  .media-cover {
+    flex: 0 0 auto;
+    width: 60px;
+    height: 80px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  }
+  .media-cover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .media-cover-empty {
+    display: block;
+    width: 100%;
+    height: 100%;
   }
   .media-title {
     display: block;

@@ -47,10 +47,8 @@ for (const pilot of ["overview", "public"] as const) {
         page.getByRole("group", { name: "Distance chart range" }),
       ).toBeVisible();
     } else {
-      await expect(
-        header.getByRole("navigation", { name: "Select year" }),
-      ).toHaveCount(1);
-      await header.getByRole("button", { name: "2025", exact: true }).click();
+      await expect(header.getByLabel("Archive year")).toHaveCount(1);
+      await header.getByLabel("Archive year").selectOption("2025");
       await expect(header).toContainText("Observed year: 2025");
       await expect(
         page.getByText("8.00 km", { exact: true }).first(),

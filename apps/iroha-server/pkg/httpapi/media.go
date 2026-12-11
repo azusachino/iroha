@@ -38,7 +38,7 @@ type mediaResponse struct {
 	LastUpdateAt       time.Time `json:"last_update_at"`
 	Rating             *float64  `json:"rating,omitempty"`
 	HiddenFromContinue bool      `json:"hidden_from_continue"`
-	NativeTitle        *string   `json:"native_title,omitempty"`
+	OriginalTitle      string    `json:"original_title,omitempty"`
 	EpisodeCount       *int      `json:"episode_count,omitempty"`
 	ChapterCount       *int      `json:"chapter_count,omitempty"`
 	Publisher          string    `json:"publisher,omitempty"`
@@ -143,7 +143,7 @@ type mediaChangeResponse struct {
 	ID                 string     `json:"id"`
 	MediaID            string     `json:"media_id"`
 	Title              string     `json:"title"`
-	NativeTitle        *string    `json:"native_title,omitempty"`
+	OriginalTitle      string     `json:"original_title,omitempty"`
 	CoverImageURL      string     `json:"cover_image_url,omitempty"`
 	SourceKind         string     `json:"source_kind"`
 	ChangeKind         string     `json:"change_kind"`
@@ -175,7 +175,7 @@ type mediaHomeEventResponse struct {
 	ID              string    `json:"id"`
 	MediaID         string    `json:"media_id"`
 	Title           string    `json:"title"`
-	NativeTitle     *string   `json:"native_title,omitempty"`
+	OriginalTitle   string    `json:"original_title,omitempty"`
 	CoverImageURL   string    `json:"cover_image_url,omitempty"`
 	EventType       string    `json:"event_type"`
 	OccurredAt      time.Time `json:"occurred_at"`
@@ -243,7 +243,7 @@ func (s *Server) handleListMediaEvents(w http.ResponseWriter, r *http.Request) {
 	for _, event := range page.Items {
 		items = append(items, mediaHomeEventResponse{
 			ID: mediaEventID(event.ID), MediaID: ids.Encode(ids.MediaPrefix, event.MediaItemID),
-			Title: event.Title, NativeTitle: event.NativeTitle, CoverImageURL: mediaCoverURL(event.MediaItemID, event.CoverImageURL), EventType: event.EventType,
+			Title: event.Title, OriginalTitle: event.OriginalTitle, CoverImageURL: mediaCoverURL(event.MediaItemID, event.CoverImageURL), EventType: event.EventType,
 			OccurredAt: event.OccurredAt, Unit: event.Unit, Position: event.Position, Total: event.Total,
 			ProgressPercent: event.ProgressPercent, Rating: normalizedRating(event.Rating, event.RatingScale),
 		})
@@ -407,6 +407,10 @@ func (s *Server) handleGetMedia(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// privateCoverCacheControl lets a browser keep a private cover a week: the
+// owner may change it, and a changed URL arrives under a new ETag.
+const privateCoverCacheControl = "public, max-age=604800, stale-while-revalidate=86400"
+
 func (s *Server) handleGetMediaCover(w http.ResponseWriter, r *http.Request) {
 	id, err := ids.Decode(ids.MediaPrefix, chi.URLParam(r, "mediaId"))
 	if err != nil {
@@ -424,12 +428,12 @@ func (s *Server) handleGetMediaCover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	s.serveCover(w, r, strings.TrimSpace(detail.Item.CoverImageURL))
+	s.serveCover(w, r, strings.TrimSpace(detail.Item.CoverImageURL), privateCoverCacheControl)
 }
 
 // serveCover serves the image at coverURL. The ETag is keyed by the URL, so a
 // changed cover URL is fetched again.
-func (s *Server) serveCover(w http.ResponseWriter, r *http.Request, coverURL string) {
+func (s *Server) serveCover(w http.ResponseWriter, r *http.Request, coverURL, cacheControl string) {
 	etag := `"` + imagefetch.Key(coverURL) + `"`
 	if r.Header.Get("If-None-Match") == etag {
 		w.WriteHeader(http.StatusNotModified)
@@ -453,7 +457,7 @@ func (s *Server) serveCover(w http.ResponseWriter, r *http.Request, coverURL str
 	w.Header().Set("Content-Type", img.ContentType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "sandbox")
-	w.Header().Set("Cache-Control", "public, max-age=604800, stale-while-revalidate=86400")
+	w.Header().Set("Cache-Control", cacheControl)
 	w.Header().Set("ETag", etag)
 	w.Header().Set("Content-Length", strconv.Itoa(len(img.Data)))
 	_, _ = w.Write(img.Data)
@@ -548,7 +552,7 @@ func toMediaResponse(row media.Item) mediaResponse {
 		LastUpdateAt:       row.LastUpdateAt,
 		Rating:             normalizedRating(row.Rating, row.RatingScale),
 		HiddenFromContinue: row.HiddenFromContinue,
-		NativeTitle:        row.NativeTitle,
+		OriginalTitle:      row.OriginalTitle,
 		Publisher:          row.Publisher,
 		ReadingTimeSeconds: row.ReadingTimeSeconds,
 		EpisodeCount:       row.EpisodeCount,
@@ -565,7 +569,7 @@ func toMediaChangeResponse(change media.Change) mediaChangeResponse {
 	}
 	return mediaChangeResponse{
 		ID: ids.Encode(ids.MediaChangePrefix, change.ID), MediaID: ids.Encode(ids.MediaPrefix, change.MediaItemID),
-		Title: change.Title, NativeTitle: change.NativeTitle, CoverImageURL: mediaCoverURL(change.MediaItemID, change.CoverImageURL),
+		Title: change.Title, OriginalTitle: change.OriginalTitle, CoverImageURL: mediaCoverURL(change.MediaItemID, change.CoverImageURL),
 		SourceKind: change.SourceKind, ChangeKind: change.ChangeKind, TimeBasis: change.TimeBasis,
 		ObservedAt: change.ObservedAt, EffectiveAt: change.EffectiveAt,
 		EffectiveOn:   partialDateString(change.EffectiveOnValue, change.EffectiveOnPrecision),

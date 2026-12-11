@@ -413,7 +413,6 @@ type MediaItem struct {
 	ItemRole             string
 	Title                string
 	SortTitle            string
-	OriginalTitle        string
 	Description          string
 	ReleaseDate          *time.Time `gorm:"type:date"`
 	ReleaseDatePrecision string

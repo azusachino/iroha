@@ -38,9 +38,8 @@ func (s *Service) List(filters ListFilters) (Page, error) {
 			rating.rating,
 			rating.rating_scale,
 			coalesce(progress.hidden_from_continue, false) AS hidden_from_continue,
-			(SELECT t.title FROM tb_media_titles t
-			 WHERE t.scope_type = 'item' AND t.scope_id = item.id AND t.title_kind = 'original'
-			 ORDER BY t.is_primary DESC, t.created_at ASC LIMIT 1) AS native_title`).
+			coalesce(work.original_title, '') AS original_title`).
+		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
 		Joins("LEFT JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
 		Joins(`LEFT JOIN LATERAL (
 			SELECT state.rating, state.rating_scale, state.observed_at AS rated_at
@@ -112,19 +111,19 @@ func (s *Service) ExportBooks(scope ExportScope) ([]BookExport, error) {
 	var rows []BookExport
 	query := s.db.Table("tb_media_items AS item").
 		Select(`item.id, item.title,
-			coalesce(nullif(item.original_title, ''), work.original_title, '') AS original_title,
+			coalesce(work.original_title, '') AS original_title,
 			coalesce(work.original_language, '') AS original_language,
 			progress.status AS status,
 			CASE WHEN progress.started_on_precision = 'day' THEN progress.started_on_value END AS started_on,
 			CASE WHEN progress.completed_on_precision = 'day' THEN progress.completed_on_value END AS completed_on,
+			coalesce(item.cover_image_url, '') AS cover_image_url,
 			coalesce((SELECT json_agg(creator.name ORDER BY creator.sort_name, creator.name)
 				FROM tb_media_creator_roles AS role
 				JOIN tb_media_creators AS creator ON creator.id = role.creator_id
 				WHERE role.scope_type = 'item' AND role.scope_id = item.id AND role.role = 'author'), '[]') AS authors_json`).
 		Joins("JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
 		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
-		Where("item.media_type = 'book'").
-		Where("progress.status = 'completed'")
+		Where(publicBookSQL)
 	if err := scope.apply(query).
 		Order(scope.order()).
 		Scan(&rows).Error; err != nil {
@@ -146,9 +145,10 @@ func (s *Service) ExportFamily(family string, scope ExportScope) ([]MediaExport,
 	var rows []MediaExport
 	query := s.db.Table("tb_media_items AS item").
 		Select(`item.id, item.title,
-			coalesce(nullif(item.original_title, ''), work.original_title, '') AS original_title,
+			coalesce(work.original_title, '') AS original_title,
 			coalesce(work.original_language, '') AS original_language,
 			item.media_type,
+			coalesce(item.cover_image_url, '') AS cover_image_url,
 			progress.status AS status,
 			progress.unit AS unit, progress.position AS position, progress.total AS total,
 			CASE WHEN progress.started_on_precision = 'day' THEN progress.started_on_value END AS started_on,
@@ -156,7 +156,7 @@ func (s *Service) ExportFamily(family string, scope ExportScope) ([]MediaExport,
 		Joins("JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
 		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
 		Where("item.media_type IN ?", types).
-		Where("(progress.status = 'completed' OR (progress.status = 'in_progress' AND NOT coalesce(progress.hidden_from_continue, false)))")
+		Where(publicFamilySQL)
 	if err := scope.apply(query).
 		Order(scope.order()).
 		Scan(&rows).Error; err != nil {
@@ -228,7 +228,6 @@ func (s *Service) Get(id uuid.UUID) (Detail, bool, error) {
 		Rating               *float64   `gorm:"column:rating"`
 		RatingScale          *float64   `gorm:"column:rating_scale"`
 		HiddenFromContinue   bool       `gorm:"column:hidden_from_continue"`
-		NativeTitle          *string    `gorm:"column:native_title"`
 		EpisodeCount         *int       `gorm:"column:episode_count"`
 		ChapterCount         *int       `gorm:"column:chapter_count"`
 		Publisher            string     `gorm:"column:publisher"`
@@ -250,11 +249,11 @@ func (s *Service) Get(id uuid.UUID) (Detail, bool, error) {
 			coalesce(progress.last_update_at, item.updated_at) AS last_update_at,
 			rating.rating, rating.rating_scale,
 			coalesce(progress.hidden_from_continue, false) AS hidden_from_continue,
-			(SELECT t.title FROM tb_media_titles t
-			 WHERE t.scope_type = 'item' AND t.scope_id = item.id AND t.title_kind = 'original'
-			 ORDER BY t.is_primary DESC, t.created_at ASC LIMIT 1) AS native_title,
-			work.id AS work_id, work.work_kind, work.primary_title, work.original_title,
-			work.original_language, work.first_release_date, work.description`).
+
+			work.id AS work_id, work.work_kind, work.primary_title,
+			coalesce(work.original_title, '') AS original_title,
+			coalesce(work.original_language, '') AS original_language,
+			work.first_release_date, work.description`).
 		Joins("LEFT JOIN tb_media_progress AS progress ON progress.media_item_id = item.id").
 		Joins("LEFT JOIN tb_media_works AS work ON work.id = item.work_id").
 		Joins(`LEFT JOIN LATERAL (
@@ -283,7 +282,7 @@ func (s *Service) Get(id uuid.UUID) (Detail, bool, error) {
 			CoverImageURL: row.CoverImageURL, Publisher: row.Publisher, ReadingTimeSeconds: row.ReadingTimeSeconds, Status: row.Status, Position: row.Position,
 			Total: row.Total, ProgressPercent: row.ProgressPercent, LastUpdateAt: row.LastUpdateAt,
 			Rating: row.Rating, RatingScale: row.RatingScale, HiddenFromContinue: row.HiddenFromContinue,
-			NativeTitle: row.NativeTitle, EpisodeCount: row.EpisodeCount, ChapterCount: row.ChapterCount,
+			OriginalTitle: row.OriginalTitle, EpisodeCount: row.EpisodeCount, ChapterCount: row.ChapterCount,
 			StartedOnValue: row.StartedOnValue, StartedOnPrecision: row.StartedOnPrecision,
 			CompletedOnValue: row.CompletedOnValue, CompletedOnPrecision: row.CompletedOnPrecision,
 		},

@@ -130,24 +130,36 @@
     font-size: var(--type-label);
   }
   table.dense { font-size: var(--type-caption); }
+  /* Route compositions render their own <thead>/<tbody> markup into this
+     table, so those cells carry the caller's scope class and not this
+     component's. The cell rules have to hang off the table element -- which
+     is this component's own -- to reach them; scoped `th, td` selectors
+     never matched, which left every header on the UA's centred <th> default
+     while its cells stayed left-aligned. */
   th, td {
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 1px solid var(--border, #d6dbe3);
+  }
+  table :global(th),
+  table :global(td) {
     padding: var(--space-2) var(--space-3);
     border-bottom: 1px solid var(--border, #d6dbe3);
     text-align: left;
   }
-  table.nowrap :is(th, td) { white-space: nowrap; }
-  table.numeric-align :is(th, td):not(:first-child) {
+  table.nowrap :global(:is(th, td)) { white-space: nowrap; }
+  table.numeric-align :global(th):not(:first-child),
+  table.numeric-align :global(td):not(:first-child) {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
-  thead th {
+  thead :global(th) {
     color: var(--text-muted, #778090);
     font-size: var(--type-caption);
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
-  tbody th { font-weight: 650; }
-  td.danger { color: var(--danger, #c0392b); font-weight: 650; }
+  tbody :global(th) { font-weight: 650; }
+  table :global(td.danger) { color: var(--danger, #c0392b); font-weight: 650; }
   .metric-table-empty {
     margin: 0;
     color: var(--text-muted, #778090);

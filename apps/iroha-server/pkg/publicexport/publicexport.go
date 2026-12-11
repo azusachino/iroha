@@ -14,7 +14,9 @@ import (
 	"github.com/azusachino/iroha/apps/iroha-runtime/models"
 	"github.com/azusachino/iroha/apps/iroha-server/pkg/activities"
 	"github.com/azusachino/iroha/apps/iroha-server/pkg/geocode"
+	"github.com/azusachino/iroha/apps/iroha-server/pkg/imagefetch"
 	"github.com/azusachino/iroha/apps/iroha-server/pkg/media"
+	"github.com/google/uuid"
 )
 
 // Activity is the sanitized public view of an activity. It is a deliberate,
@@ -87,6 +89,20 @@ func Activities(svc *activities.Service, filters activities.ListFilters) (Activi
 	return out, nil
 }
 
+// publicCoverPathPrefix is where the server serves a published item's cover,
+// relative so the archive works from any origin that proxies /public/v1.
+const publicCoverPathPrefix = "/public/v1/media/"
+
+// publicCoverURL is the same-origin cover this entry should show, versioned by
+// the upstream URL's hash: a replaced cover changes the URL, so the immutable
+// cache response can never go stale. Empty when the item records no cover.
+func publicCoverURL(mediaID uuid.UUID, coverImageURL string) string {
+	if coverImageURL == "" {
+		return ""
+	}
+	return publicCoverPathPrefix + ids.Encode(ids.MediaPrefix, mediaID) + "/cover?v=" + imagefetch.Key(coverImageURL)
+}
+
 // Book is the sanitized public view of one book's reading record. Like
 // Activity above it is a deliberate, separate type: it MUST NOT carry
 // source-provider ids, external refs, notes, ratings, reading time or
@@ -96,6 +112,7 @@ type Book struct {
 	Title            string     `json:"title"`
 	OriginalTitle    string     `json:"original_title,omitempty"`
 	OriginalLanguage string     `json:"original_language,omitempty"`
+	CoverURL         string     `json:"cover_url,omitempty"`
 	Authors          []string   `json:"authors"`
 	Status           string     `json:"status"`
 	StartedAt        *time.Time `json:"started_at,omitempty"`
@@ -118,6 +135,7 @@ func ToBook(row media.BookExport) (Book, error) {
 		Title:            row.Title,
 		OriginalTitle:    row.OriginalTitle,
 		OriginalLanguage: row.OriginalLanguage,
+		CoverURL:         publicCoverURL(row.ID, row.CoverImageURL),
 		Authors:          authors,
 		Status:           row.Status,
 		StartedAt:        row.StartedOn,
@@ -154,6 +172,7 @@ type MediaEntry struct {
 	Title            string     `json:"title"`
 	OriginalTitle    string     `json:"original_title,omitempty"`
 	OriginalLanguage string     `json:"original_language,omitempty"`
+	CoverURL         string     `json:"cover_url,omitempty"`
 	Format           string     `json:"format"`
 	Status           string     `json:"status"`
 	ProgressUnits    *float64   `json:"progress_units"`
@@ -170,6 +189,7 @@ func ToMediaEntry(row media.MediaExport) MediaEntry {
 		Title:            row.Title,
 		OriginalTitle:    row.OriginalTitle,
 		OriginalLanguage: row.OriginalLanguage,
+		CoverURL:         publicCoverURL(row.ID, row.CoverImageURL),
 		Format:           row.MediaType,
 		Status:           row.Status,
 		StartedAt:        row.StartedOn,
@@ -227,10 +247,22 @@ func SummaryInTimezone(svc *activities.Service, year, sport, timezone string) (a
 // Meta carries when a static snapshot was generated, so the public site can
 // show a freshness indicator instead of implying its data is live.
 type Meta struct {
-	GeneratedAt    time.Time  `json:"generated_at"`
-	RoutesIncluded bool       `json:"routes_included"`
-	ActivityCount  int        `json:"activity_count"`
-	Years          []MetaYear `json:"years"`
+	GeneratedAt    time.Time   `json:"generated_at"`
+	RoutesIncluded bool        `json:"routes_included"`
+	ActivityCount  int         `json:"activity_count"`
+	Years          []MetaYear  `json:"years"`
+	Undated        MetaUndated `json:"undated"`
+}
+
+// MetaUndated is the number of public records per family that carry no usable
+// date. It is a separate object, never a row in Years: an undated record
+// belongs to no calendar year, and offering it as one would put a non-year in
+// a list of years.
+type MetaUndated struct {
+	Books int `json:"books"`
+	Anime int `json:"anime"`
+	Games int `json:"games"`
+	Manga int `json:"manga"`
 }
 
 // MetaYear is one year the archive can browse, with the public record count of

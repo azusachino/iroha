@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { isMapLibrary, mapLibraryFiles } from "./manifest-helpers";
 import { installPilotFixtures } from "./pilot-fixtures";
 
 const routes = {
@@ -24,28 +24,6 @@ const routes = {
     },
   ],
 };
-const manifestUrl = new URL(
-  "../.svelte-kit/output/client/.vite/manifest.json",
-  import.meta.url,
-);
-const manifest = existsSync(manifestUrl)
-  ? JSON.parse(readFileSync(manifestUrl, "utf8"))
-  : {};
-const productionMapFiles = Object.entries(manifest)
-  .filter(
-    ([key, entry]) =>
-      key.endsWith("src/lib/maplibre.ts") ||
-      (entry as { name?: string }).name === "maplibre",
-  )
-  .map(([, entry]) => (entry as { file: string }).file);
-function isMapLibrary(url: string) {
-  const path = new URL(url).pathname;
-  return (
-    /\/src\/lib\/maplibre\.ts$/.test(path) ||
-    productionMapFiles.some((file) => path.endsWith(`/${file}`))
-  );
-}
-
 function isWorker(url: string) {
   const parsed = new URL(url);
   return (
@@ -101,7 +79,7 @@ test("private no-route overview does not request the map engine", async ({
   page,
 }) => {
   const fixture = await installPilotFixtures(page, "overview");
-  if (process.env.E2E_BASE_URL) expect(productionMapFiles).toHaveLength(1);
+  if (process.env.E2E_BASE_URL) expect(mapLibraryFiles).toHaveLength(1);
   const engines: string[] = [];
   page.on("request", (request) => {
     if (isMapLibrary(request.url())) engines.push(request.url());

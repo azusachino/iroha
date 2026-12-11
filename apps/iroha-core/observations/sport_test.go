@@ -272,3 +272,190 @@ func TestSportAliases(t *testing.T) {
 		t.Errorf("SportAliases('户外跑步') = %v, want ['run', 'running']", localizedAliases)
 	}
 }
+
+// TestGymWorkoutTypesResolveFromEveryProviderLabel pins the gym and snow sports
+// the owner records, plus the HealthKit workout types they are likely to record
+// next, to one canonical key and one sport slug. Every label the two Apple
+// ingestion paths can send must land on the same row: the native export's
+// HKWorkoutActivityType enum, its bare PascalCase name, and the Health Auto
+// Export label as the device localizes it.
+//
+// The slug column is the identity already stored in production, so it is the
+// value that must not move.
+func TestGymWorkoutTypesResolveFromEveryProviderLabel(t *testing.T) {
+	tests := []struct {
+		enum      string
+		pascal    string
+		wantKey   string
+		wantSport string
+		// Health Auto Export labels, in the order en, zh, ja. A language the
+		// catalog does not declare yet is an empty column, not a guessed label.
+		en []string
+		zh []string
+		ja []string
+	}{
+		{
+			enum:      "HKWorkoutActivityTypeElliptical",
+			pascal:    "Elliptical",
+			wantKey:   i18n.ActivityKeyElliptical,
+			wantSport: "elliptical",
+			en:        []string{"Elliptical"},
+			zh:        []string{"椭圆机"},
+			ja:        []string{"エリプティカル"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeRowing",
+			pascal:    "Rowing",
+			wantKey:   i18n.ActivityKeyRowing,
+			wantSport: "rowing",
+			en:        []string{"Rowing"},
+			zh:        []string{"划船"},
+			ja:        []string{"ローイング"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeCardioDance",
+			pascal:    "CardioDance",
+			wantKey:   i18n.ActivityKeyCardioDance,
+			wantSport: "cardio_dance",
+			en:        []string{"Cardio Dance"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeSnowSports",
+			pascal:    "SnowSports",
+			wantKey:   i18n.ActivityKeySnowSports,
+			wantSport: "snow_sports",
+			en:        []string{"Snow Sports"},
+			zh:        []string{"雪上运动"},
+			ja:        []string{"スノースポーツ"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeSnowboarding",
+			pascal:    "Snowboarding",
+			wantKey:   i18n.ActivityKeySnowboarding,
+			wantSport: "snowboarding",
+			en:        []string{"Snowboarding"},
+			zh:        []string{"单板滑雪"},
+			ja:        []string{"スノーボード"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeStairClimbing",
+			pascal:    "StairClimbing",
+			wantKey:   i18n.ActivityKeyStairClimbing,
+			wantSport: "stair_climbing",
+			en:        []string{"Stair Climbing"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeStepTraining",
+			pascal:    "StepTraining",
+			wantKey:   i18n.ActivityKeyStepTraining,
+			wantSport: "step_training",
+			en:        []string{"Step Training"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeMixedCardio",
+			pascal:    "MixedCardio",
+			wantKey:   i18n.ActivityKeyMixedCardio,
+			wantSport: "mixed_cardio",
+			en:        []string{"Mixed Cardio"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeCoreTraining",
+			pascal:    "CoreTraining",
+			wantKey:   i18n.ActivityKeyCoreTraining,
+			wantSport: "core_training",
+			en:        []string{"Core Training"},
+			zh:        []string{"核心训练"},
+			ja:        []string{"コアトレーニング"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeCrossTraining",
+			pascal:    "CrossTraining",
+			wantKey:   i18n.ActivityKeyCrossTraining,
+			wantSport: "cross_training",
+			en:        []string{"Cross Training"},
+			zh:        []string{"交叉训练"},
+			ja:        []string{"クロストレーニング"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeFlexibility",
+			pascal:    "Flexibility",
+			wantKey:   i18n.ActivityKeyFlexibility,
+			wantSport: "flexibility",
+			en:        []string{"Flexibility"},
+			zh:        []string{"柔韧度"},
+			ja:        []string{"柔軟性"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeCooldown",
+			pascal:    "Cooldown",
+			wantKey:   i18n.ActivityKeyCooldown,
+			wantSport: "cooldown",
+			en:        []string{"Cooldown"},
+			zh:        []string{"放松"},
+			ja:        []string{"クールダウン"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypePilates",
+			pascal:    "Pilates",
+			wantKey:   i18n.ActivityKeyPilates,
+			wantSport: "pilates",
+			en:        []string{"Pilates"},
+			zh:        []string{"普拉提"},
+			ja:        []string{"ピラティス"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeJumpRope",
+			pascal:    "JumpRope",
+			wantKey:   i18n.ActivityKeyJumpRope,
+			wantSport: "jump_rope",
+			en:        []string{"Jump Rope"},
+			zh:        []string{"跳绳"},
+			ja:        []string{"なわとび"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeKickboxing",
+			pascal:    "Kickboxing",
+			wantKey:   i18n.ActivityKeyKickboxing,
+			wantSport: "kickboxing",
+			en:        []string{"Kickboxing"},
+			zh:        []string{"踢拳"},
+			ja:        []string{"キックボクシング"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypeBoxing",
+			pascal:    "Boxing",
+			wantKey:   i18n.ActivityKeyBoxing,
+			wantSport: "boxing",
+			en:        []string{"Boxing"},
+			zh:        []string{"拳击"},
+			ja:        []string{"ボクシング"},
+		},
+		{
+			enum:      "HKWorkoutActivityTypePreparationAndRecovery",
+			pascal:    "PreparationAndRecovery",
+			wantKey:   i18n.ActivityKeyPreparationAndRecovery,
+			wantSport: "preparation_and_recovery",
+			en:        []string{"Preparation and Recovery"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.wantSport, func(t *testing.T) {
+			labels := append([]string{tt.enum, tt.pascal}, tt.en...)
+			labels = append(labels, tt.zh...)
+			labels = append(labels, tt.ja...)
+			for _, label := range labels {
+				got := i18n.ResolveActivity(label, i18n.ActivityContext{})
+				if got.CanonicalKey != tt.wantKey {
+					t.Errorf("ResolveActivity(%q).CanonicalKey = %q, want %q", label, got.CanonicalKey, tt.wantKey)
+				}
+				if !got.IsSystemLabel {
+					t.Errorf("ResolveActivity(%q).IsSystemLabel = false, want true", label)
+				}
+				if sport := NormalizeSport(label); sport != tt.wantSport {
+					t.Errorf("NormalizeSport(%q) = %q, want %q", label, sport, tt.wantSport)
+				}
+			}
+		})
+	}
+}
