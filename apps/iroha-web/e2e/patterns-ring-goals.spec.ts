@@ -58,9 +58,9 @@ test("Patterns draws a carried goal and names the day it was recorded", async ({
       nodes.map((node) => parseFloat(getComputedStyle(node).strokeDasharray)),
     );
   expect(arcs.every((value) => value > 0)).toBe(true);
-  // The label says when the goal was recorded, so a carried value never looks
-  // like a goal measured on this day.
-  await expect(page.getByText(/set Sep 10/)).toHaveCount(3);
+  // The label says the goal was carried from the day it was recorded, so a
+  // carried value never looks like a goal measured on this day.
+  await expect(page.getByText(/goal from Sep 10/)).toHaveCount(3);
   await expect(page.getByText(/Missing goals last recorded/)).toHaveCount(0);
 });
 
