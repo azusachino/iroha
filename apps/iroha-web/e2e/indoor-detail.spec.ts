@@ -9,6 +9,9 @@ const outdoorId = "00000000-0000-4000-8000-00000000b002";
 // One GPS fix is not a route line: the page's single indoor decision must
 // treat this record like the routeless one (badge, laps first, HR chart).
 const onePointId = "00000000-0000-4000-8000-00000000c003";
+// Neither pace nor heart rate: the fused chart cannot draw, yet the run's
+// own power stream still gets its elapsed-time panel.
+const powerOnlyId = "00000000-0000-4000-8000-00000000d004";
 
 function distanceSampling(ts: string, value: number) {
   return {
@@ -95,6 +98,20 @@ const onePointActivity = {
   title: "Synthetic one-fix run",
 };
 
+const powerOnlyActivity = {
+  ...indoorActivity,
+  id: powerOnlyId,
+  title: "Synthetic power-only run",
+};
+
+// Three recorded power samples and nothing else: no distance, no speed, no
+// heart rate — the shape of a stream set the fused chart cannot render.
+const powerOnlySamplings = indoorMinutes
+  .slice(0, 3)
+  .map((ts, index) =>
+    seriesSampling("running_power", ts, 190 + index * 10, "W"),
+  );
+
 // Exactly one finite GPS fix: hasRouteLineFor needs two, so this record has
 // no route line even though the route stream is non-empty.
 const onePointRoute = [
@@ -158,21 +175,21 @@ const outdoorRoute = [
 async function installDetailFixtures(page: Page, id: string) {
   const indoor = id === indoorId;
   const onePoint = id === onePointId;
+  const powerOnly = id === powerOnlyId;
   const payloads: Record<string, unknown> = {
     [`/api/v1/activities/${id}`]: indoor
       ? indoorActivity
       : onePoint
         ? onePointActivity
-        : outdoorActivity,
-    [`/api/v1/activities/${id}/route`]: indoor
-      ? []
-      : onePoint
-        ? onePointRoute
-        : outdoorRoute,
+        : powerOnly
+          ? powerOnlyActivity
+          : outdoorActivity,
+    [`/api/v1/activities/${id}/route`]:
+      indoor || powerOnly ? [] : onePoint ? onePointRoute : outdoorRoute,
     [`/api/v1/activities/${id}/samplings`]: indoor
       ? indoorSamplings
-      : onePoint
-        ? [heartSampling("2026-12-11T06:01:00Z", 148)]
+      : powerOnly
+        ? powerOnlySamplings
         : [heartSampling("2026-12-11T06:01:00Z", 148)],
     [`/api/v1/activities/${id}/laps`]: onePoint ? onePointLaps : [],
   };
@@ -504,4 +521,51 @@ test("one GPS fix is not a route line: the record reads as indoor everywhere", a
   await expect(
     page.getByRole("heading", { name: "Running power across the record" }),
   ).toHaveCount(0);
+});
+
+test("a heart-rate-only indoor record captions no pace it does not plot", async ({
+  page,
+}) => {
+  await installDetailFixtures(page, onePointId);
+  await page.goto(`/motion/${onePointId}`);
+  await expect(
+    page.getByRole("heading", { name: "Synthetic one-fix run" }),
+  ).toBeVisible();
+
+  // The sampled heart-rate chart draws, but the record's samples carry no
+  // distance or speed stream, so no pace line is plotted — and no pace
+  // provenance caption may claim one.
+  await expect(
+    page.getByRole("heading", { name: "Heart rate across the record" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Pace from the run's (distance|speed) samples/),
+  ).toHaveCount(0);
+});
+
+test("a power-only indoor record still draws its power panel", async ({
+  page,
+}) => {
+  await installDetailFixtures(page, powerOnlyId);
+  await page.goto(`/motion/${powerOnlyId}`);
+  await expect(
+    page.getByRole("heading", { name: "Synthetic power-only run" }),
+  ).toBeVisible();
+
+  // No pace and no heart rate: the fused chart cannot draw, yet the run's
+  // own power stream still gets its elapsed-time panel, captioned with the
+  // unit the samples carry.
+  await expect(
+    page.getByRole("heading", {
+      name: "Pace and heart rate across the record",
+    }),
+  ).toHaveCount(0);
+  const panel = page.locator("section.activity-sample-chart", {
+    has: page.getByRole("heading", { name: "Running power across the record" }),
+  });
+  await expect(panel).toBeVisible();
+  await expect(panel.locator("canvas").first()).toBeVisible();
+  await expect(
+    panel.getByText("Recorded running power samples (W), exact values"),
+  ).toBeVisible();
 });

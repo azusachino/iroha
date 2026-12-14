@@ -174,9 +174,16 @@
           hrSamplingChart,
         }),
   );
-  // The indoor pace is derived, not measured, and the chart says so; a
-  // routed record derives nothing and carries no caption.
-  const paceCaption = $derived(indoor ? paceCaptionFor(samplings) : "");
+  // The indoor pace is derived, not measured, and the chart says so — but
+  // only when a pace line is actually plotted: a run whose samples carry no
+  // distance or speed stream (every Health Auto Export workout) draws heart
+  // rate alone and must not caption a pace it does not show. A routed
+  // record derives nothing and carries no caption.
+  const paceCaption = $derived(
+    indoor && (detailChart?.pace.some((v) => v != null) ?? false)
+      ? paceCaptionFor(samplings)
+      : "",
+  );
   // The run's other per-sample series (power, stride, energy), each its own
   // elapsed-time panel when the samples carry it. Indoor records only in
   // this slice: a routed record renders exactly as before.
@@ -282,12 +289,14 @@
                   onHover={(index) => (selectedRouteIndex = index)}
                 />
               {/if}
-            {:else if detailChart}
-              <ActivityDetailChart
-                {...detailChart}
-                paceLabel="Pace / km"
-                caption={paceCaption}
-              />
+            {:else if indoor}
+              {#if detailChart}
+                <ActivityDetailChart
+                  {...detailChart}
+                  paceLabel="Pace / km"
+                  caption={paceCaption}
+                />
+              {/if}
               {#each samplePanels as panel (panel.type)}
                 <ActivitySampleChart
                   xValues={panel.chart.x}
