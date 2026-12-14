@@ -92,7 +92,7 @@ func TestIntegrationPublicBooksAreSanitizedAndRevisionFresh(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET books = %d %s", rec.Code, rec.Body.String())
 	}
-	if got := rec.Header().Get("Cache-Control"); got != "public, max-age=86400" {
+	if got := rec.Header().Get("Cache-Control"); got != publicYearCacheControl {
 		t.Fatalf("Cache-Control = %q", got)
 	}
 	var books []map[string]any

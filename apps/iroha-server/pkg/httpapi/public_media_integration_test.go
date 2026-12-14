@@ -91,7 +91,7 @@ func TestIntegrationPublicAnimeAndGamesAreSanitizedAndRevisionFresh(t *testing.T
 	bumpMediaRevision(t, db)
 
 	rec, anime := publicMediaList(t, server, "anime")
-	if got := rec.Header().Get("Cache-Control"); got != publicCacheControl {
+	if got := rec.Header().Get("Cache-Control"); got != publicYearCacheControl {
 		t.Fatalf("Cache-Control = %q", got)
 	}
 	if len(anime) != 2 {

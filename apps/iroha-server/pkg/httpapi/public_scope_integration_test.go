@@ -143,8 +143,8 @@ func TestIntegrationPublicMediaPartsScopeByYear(t *testing.T) {
 		if rec.Code != http.StatusBadRequest || rec.Header().Get("ETag") != "" {
 			t.Fatalf("GET %s = %d %v, want 400 without a validator", path, rec.Code, rec.Header())
 		}
-		if got := rec.Header().Get("Cache-Control"); got == publicCacheControl {
-			t.Fatalf("GET %s must not be publicly cacheable", path)
+		if got := rec.Header().Get("Cache-Control"); got == publicYearCacheControl {
+			t.Fatalf("GET %s must not carry the parts' cache header", path)
 		}
 	}
 }
