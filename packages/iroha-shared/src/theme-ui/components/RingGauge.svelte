@@ -26,7 +26,7 @@
   function detail(ring: Ring, mode: RingMode): string {
     if (mode === "goal") {
       const suffix = ring.goalAsOf
-        ? ` · set ${formatDateShort(ring.goalAsOf)}`
+        ? ` · goal from ${formatDateShort(ring.goalAsOf)}`
         : "";
       return `/${display(ring.goal)} ${ring.unit}${suffix}`;
     }

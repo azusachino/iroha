@@ -192,9 +192,9 @@ test("a carried goal draws its arcs and names the day it was recorded", async ({
       nodes.map((node) => parseFloat(getComputedStyle(node).strokeDasharray)),
     );
   for (const arc of arcs) expect(arc).toBeGreaterThan(0);
-  // "set Nov 7" is the last day the goal was recorded, so the ring never
-  // presents a carried goal as this day's own.
-  await expect(page.getByText(/set Nov 7/)).toHaveCount(3);
+  // "goal from Nov 7" names the last day the goal was recorded, so the ring
+  // never presents a carried goal as this day's own.
+  await expect(page.getByText(/goal from Nov 7/)).toHaveCount(3);
   expect(fixture.unknown).toEqual([]);
 });
 
