@@ -35,6 +35,64 @@ export interface CalculatedLap {
   avg_pace_s_per_km?: number;
 }
 
+// A routeless (indoor) record still carries the run's own samples: the watch
+// logs distance and heart-rate <Record> samples inside the workout window, so
+// pace, heart rate and lap splits can be derived from them without a GPS fix.
+// Mirrors the importer's distanceToMeters (apps/iroha-providers/parsers).
+export function distanceToMeters(value: number, unit: string): number {
+  switch (unit) {
+    case "km":
+      return value * 1000;
+    case "mi":
+      return value * 1609.344;
+    default:
+      return value;
+  }
+}
+
+function samplePoints(samplings: SamplingPoint[], type: string) {
+  return samplings
+    .filter(
+      (sampling) =>
+        sampling.sampling_type === type &&
+        sampling.ts != null &&
+        Number.isFinite(sampling.value) &&
+        sampling.value > 0,
+    )
+    .toSorted((a, b) => new Date(a.ts).getTime() - new Date(b.ts).getTime());
+}
+
+// Distance samples win when present: they both carry the pace timeline (via
+// speed populated from consecutive deltas) and ground the lap splits. Speed
+// samples are the fallback timeline; they pace the charts but cannot derive
+// lap distances. Sample-derived points carry NaN coordinates on purpose: they
+// have no geography, so hasRouteLineFor keeps the map panel unrendered.
+export function sampleRouteFromSamplings(
+  samplings: SamplingPoint[],
+): RoutePoint[] {
+  const distances = samplePoints(samplings, "distance");
+  const speeds = distances.length
+    ? []
+    : samplePoints(samplings, "running_speed");
+  const source = distances.length ? distances : speeds;
+  if (source.length === 0) return [];
+
+  let cumulativeM = 0;
+  const points: RoutePoint[] = source.map((sampling, index) => {
+    if (distances.length)
+      cumulativeM += distanceToMeters(sampling.value, sampling.unit);
+    return {
+      seq: index,
+      ts: sampling.ts,
+      lat: NaN,
+      lon: NaN,
+      distance_m: distances.length ? cumulativeM : undefined,
+      speed_mps: speeds.length ? sampling.value : undefined,
+    };
+  });
+  return associateHeartRates(populateSpeed(points), samplings);
+}
+
 function populateSpeed(points: RoutePoint[]): RoutePoint[] {
   for (let i = 1; i < points.length; i++) {
     const p1 = points[i - 1];
@@ -57,7 +115,7 @@ function populateSpeed(points: RoutePoint[]): RoutePoint[] {
   return points;
 }
 
-function associateHeartRates(
+export function associateHeartRates(
   points: RoutePoint[],
   samplings: SamplingPoint[],
 ): RoutePoint[] {

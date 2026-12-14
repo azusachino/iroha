@@ -23,6 +23,7 @@
     formatSwimmingPace,
   } from "../../format/format";
   import { isSwimming, sportColor, sportLabel } from "../../domain/sport";
+  import { sourceBrand } from "../../domain/source";
 
   let {
     activity,
@@ -47,6 +48,10 @@
   } = $props();
 
   const swimming = $derived(isSwimming(activity.sport_type));
+  // A routeless record has no GPS geometry to show: the page reads the run's
+  // own samples instead. Until the route stream resolves, indoor is unknown.
+  const indoor = $derived(routeReady && route.length === 0);
+  const sourceLabel = $derived(sourceBrand(activity.source_kind).label);
   const distance = $derived(activity.distance_m ?? derivedDistanceM);
   const paceValue = $derived(
     swimming
@@ -72,10 +77,16 @@
 
   const secondaryItems = $derived.by<FocalSecondaryItem[]>(() => {
     const items: FocalSecondaryItem[] = [];
-    if (distance != null && activity.duration_s != null) {
+    if (activity.duration_s != null) {
       items.push({
-        label: "Duration",
+        label: "Elapsed time",
         value: formatDuration(activity.duration_s),
+      });
+    }
+    if (activity.moving_time_s != null) {
+      items.push({
+        label: "Moving time",
+        value: formatDuration(activity.moving_time_s),
       });
     }
     if (paceValue !== "—") {
@@ -90,6 +101,12 @@
         value: formatHr(activity.avg_hr),
       });
     }
+    if (activity.max_hr != null) {
+      items.push({
+        label: "Max HR",
+        value: formatHr(activity.max_hr),
+      });
+    }
     if (
       items.length < 3 &&
       activity.elevation_gain_m != null &&
@@ -100,13 +117,15 @@
         value: formatDistance(activity.elevation_gain_m),
       });
     }
+    items.push({ label: "Source", value: sourceLabel });
     return items;
   });
 
   const emptyNote = $derived.by(() => {
     const missing: string[] = [];
     if (activity.avg_hr == null) missing.push("Average HR unavailable");
-    if (activity.elevation_gain_m == null) missing.push("Elevation unavailable");
+    if (activity.elevation_gain_m == null)
+      missing.push("Elevation unavailable");
     return missing.length ? missing.join(" · ") : undefined;
   });
 </script>
@@ -128,7 +147,17 @@
         )}
       </p>
     </div>
-    <SourceBadge source={activity.source_kind} />
+    <div class="header-badges">
+      {#if indoor}
+        <span
+          class="indoor-badge"
+          title="No GPS route: this record reads its own samples"
+        >
+          Indoor
+        </span>
+      {/if}
+      <SourceBadge source={activity.source_kind} />
+    </div>
   </header>
 
   <FocalBand
@@ -138,12 +167,16 @@
     empty={emptyNote}
   />
 
-  {@render children?.()}
-
-  {#if laps.length}
+  {#snippet lapsPanel()}
     <PanelFrame title="Lap chart">
       {#snippet meta()}
-        <span>{lapsDerived ? "Route-derived intervals" : "Measured intervals"}</span>
+        <span>
+          {lapsDerived
+            ? indoor
+              ? "Sample-derived intervals"
+              : "Route-derived intervals"
+            : "Measured intervals"}
+        </span>
       {/snippet}
       <LapChart {laps} {swimming} />
       <MetricTable
@@ -160,6 +193,7 @@
             <th>Distance</th>
             <th>Duration</th>
             <th>Pace</th>
+            <th>Avg HR</th>
           </tr>
         </thead>
         <tbody>
@@ -169,12 +203,19 @@
               <td>{formatDistance(lap.distance_m)}</td>
               <td>{formatDuration(lap.duration_s)}</td>
               <td>{formatPace(lap.avg_pace_s_per_km)}</td>
+              <td>{formatHr(lap.avg_hr)}</td>
             </tr>
           {/each}
         </tbody>
       </MetricTable>
     </PanelFrame>
-  {/if}
+  {/snippet}
+
+  {#if indoor && laps.length}{@render lapsPanel()}{/if}
+
+  {@render children?.()}
+
+  {#if !indoor && laps.length}{@render lapsPanel()}{/if}
 
   <div class="evidence-grid">
     <PanelFrame title="Exact record">
@@ -250,6 +291,27 @@
     margin-top: var(--space-1);
     color: var(--text-muted);
     font-size: var(--type-label);
+  }
+
+  .header-badges {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .indoor-badge {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    min-height: 1.7rem;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    color: var(--text);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
   }
 
   .evidence-grid {

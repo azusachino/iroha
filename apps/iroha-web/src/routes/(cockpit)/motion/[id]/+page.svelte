@@ -28,6 +28,7 @@
     hrSamplingChartFor,
     paceSeriesFor,
     processRoute,
+    sampleRouteFromSamplings,
     xAxisFor,
     type DetailChart,
     type SamplingChart,
@@ -81,7 +82,14 @@
   async function loadSamples(selected = id) {
     await samplesResource.run(async () => ({
       id: selected,
-      value: (await getActivitySamplings(selected, ["heart_rate"])) ?? [],
+      // Distance and running-speed samples let a routeless (indoor) record
+      // pace and split itself; heart rate feeds the effort chart and lap HR.
+      value:
+        (await getActivitySamplings(selected, [
+          "heart_rate",
+          "running_speed",
+          "distance",
+        ])) ?? [],
     }));
   }
   async function loadLaps(selected = id) {
@@ -104,7 +112,13 @@
     });
   });
 
-  const processedRoute = $derived(processRoute(route, samplings));
+  // A routed record reads its geography; a routeless one (indoor) reads its
+  // own distance/heart-rate samples through a sample-derived point series.
+  const processedRoute = $derived(
+    route.length > 0
+      ? processRoute(route, samplings)
+      : sampleRouteFromSamplings(samplings),
+  );
   const derivedDistanceM = $derived(distanceFallbackM(activity, route));
   const xAxis = $derived<XAxis>(xAxisFor(processedRoute));
   const paceSeries = $derived<(number | null)[]>(
