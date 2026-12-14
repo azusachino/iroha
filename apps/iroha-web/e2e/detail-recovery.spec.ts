@@ -167,7 +167,7 @@ for (const mode of ["light", "dark"] as const) {
     ).toBeVisible();
     for (const name of [
       "Retry activity route",
-      "Retry heart-rate samples",
+      "Retry activity samples",
       "Retry activity laps",
     ])
       await expect(
@@ -182,7 +182,7 @@ for (const mode of ["light", "dark"] as const) {
     ).toHaveCount(0);
     await expect(
       page.getByRole("button", {
-        name: "Retry heart-rate samples",
+        name: "Retry activity samples",
         exact: true,
       }),
     ).toBeVisible();
