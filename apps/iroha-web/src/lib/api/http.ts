@@ -46,6 +46,38 @@ export function setCsrfToken(token: string): void {
 // app can show the login screen without every page handling 401s.
 export const UNAUTHENTICATED_EVENT = "iroha:unauthenticated";
 
+// How long one request may stay unanswered before the client stops waiting.
+// The server gives every request a two-minute write budget
+// (apps/iroha-server/cmd/iroha-server/main.go `WriteTimeout: 2 * time.Minute`),
+// so a response that has not arrived by then cannot arrive at all; waiting
+// longer only leaves the caller's loading state stuck (iroha#285).
+export const REQUEST_TIMEOUT_MS = 120_000;
+export const REQUEST_TIMEOUT_CODE = "request_timeout";
+// One aborted request. A caller's own signal wins over the default timeout, so
+// unmounting a route still cancels its request; the timeout is what stops a
+// request that would otherwise never settle.
+function requestSignal(
+  callerSignal: AbortSignal | null | undefined,
+  onTimeout: () => void,
+): { signal: AbortSignal; clear: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    onTimeout();
+    controller.abort(
+      new DOMException(
+        `timed out after ${REQUEST_TIMEOUT_MS}ms`,
+        "TimeoutError",
+      ),
+    );
+  }, REQUEST_TIMEOUT_MS);
+  return {
+    signal: callerSignal
+      ? AbortSignal.any([callerSignal, controller.signal])
+      : controller.signal,
+    clear: () => clearTimeout(timer),
+  };
+}
+
 export async function requestJSON<T>(
   path: string,
   init: RequestInit = {},
@@ -59,11 +91,31 @@ export async function requestJSON<T>(
   if (method !== "GET" && method !== "HEAD" && csrfToken) {
     headers["x-csrf-token"] = csrfToken;
   }
-  const res = await fetchFn(`${API_BASE}${path}`, {
-    ...init,
-    credentials: "same-origin",
-    headers,
+  let timedOut = false;
+  const request = requestSignal(init.signal, () => {
+    timedOut = true;
   });
+  let res: Response;
+  try {
+    res = await fetchFn(`${API_BASE}${path}`, {
+      ...init,
+      signal: request.signal,
+      credentials: "same-origin",
+      headers,
+    });
+  } catch (cause) {
+    if (timedOut) {
+      throw new ApiError(
+        0,
+        REQUEST_TIMEOUT_CODE,
+        `request timed out after ${REQUEST_TIMEOUT_MS / 1000}s (${path})`,
+        "",
+      );
+    }
+    throw cause;
+  } finally {
+    request.clear();
+  }
   if (!res.ok) {
     let body: unknown;
     try {
