@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { axisRange, formatAxisTick } from "../format/axis";
   import { chartFontSize } from "../theme/chart-typography";
   import {
@@ -180,6 +181,13 @@
     const instance = init(container, undefined, { renderer: "canvas" });
     chart = instance;
     attachChartInstance(container, instance);
+    // The data-signature effect below can run before this one in the same
+    // flush (svelte 5.60 schedules dirty effects by dependency, not
+    // declaration order): it consumes the change and its render() bails while
+    // `chart` is still unset, leaving the freshly mounted plot blank until an
+    // unrelated data change re-renders it. Paint once here at init instead,
+    // untracked so this effect keeps depending on the container alone.
+    untrack(() => render());
     const resize = new ResizeObserver(() => instance.resize());
     resize.observe(container);
     const stopPresentation = observeChartPresentation(render);
