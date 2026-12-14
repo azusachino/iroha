@@ -19,6 +19,21 @@ function neverAnswers() {
     })) as unknown as typeof fetch;
 }
 
+// The headers arriving is not the request finishing: the same budget has to
+// cover the body read, or a response whose body stream stalls hangs the caller
+// exactly like an unanswered request (iroha#285).
+function bodyNeverCompletes() {
+  return (async () =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode("{"));
+        },
+      }),
+      { headers: { "content-type": "application/json" } },
+    )) as unknown as typeof fetch;
+}
+
 describe("requestJSON default timeout", () => {
   afterEach(() => vi.useRealTimers());
 
@@ -61,6 +76,25 @@ describe("requestJSON default timeout", () => {
     await requestJSON("/api/v1/own", {}, fakeFetch);
 
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps the budget armed while the body is read", async () => {
+    vi.useFakeTimers();
+    const pending = requestJSON(
+      "/api/v1/briefing",
+      {},
+      bodyNeverCompletes(),
+    ).catch((cause: unknown) => cause);
+    // Let the headers arrive and the body read start before the budget ends.
+    await vi.advanceTimersByTimeAsync(1);
+    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+    const cause = await pending;
+
+    expect(cause).toBeInstanceOf(ApiError);
+    const error = cause as ApiError;
+    expect(error.code).toBe(REQUEST_TIMEOUT_CODE);
+    expect(error.status).toBe(0);
+    expect(error.message).toContain("timed out");
   });
 
   it("still aborts when the caller aborts, and says so", async () => {
