@@ -13,6 +13,7 @@
   } from "$lib/api";
   import RouteMap from "$lib/components/RouteMap.svelte";
   import ActivityDetailChart from "@iroha/shared/theme-ui/components/ActivityDetailChart.svelte";
+  import ActivitySampleChart from "@iroha/shared/theme-ui/components/ActivitySampleChart.svelte";
   import LoadingBoundary from "$lib/components/LoadingBoundary.svelte";
   import { isSwimming, sportLabel } from "$lib/sport";
   import GrapherActivityDetail from "@iroha/shared/theme-ui/grapher/ActivityDetail.svelte";
@@ -34,6 +35,12 @@
     type SamplingChart,
     type XAxis,
   } from "./motion-detail-series";
+  import {
+    elapsedXAxisFor,
+    paceCaptionFor,
+    runSampleChartsFor,
+    smoothedPaceFor,
+  } from "./indoor-series";
 
   function displayTitle(title?: string, sport?: string): string {
     if (!title) return sportLabel(sport);
@@ -83,12 +90,16 @@
     await samplesResource.run(async () => ({
       id: selected,
       // Distance and running-speed samples let a routeless (indoor) record
-      // pace and split itself; heart rate feeds the effort chart and lap HR.
+      // pace and split itself; heart rate feeds the effort chart and lap HR;
+      // power, stride and energy chart as their own elapsed-time panels.
       value:
         (await getActivitySamplings(selected, [
           "heart_rate",
           "running_speed",
           "distance",
+          "running_power",
+          "stride_length",
+          "active_energy",
         ])) ?? [],
     }));
   }
@@ -140,9 +151,12 @@
       ? hrSamplingChartFor(samplings, hasData(hrSeries))
       : hrSamplingChartFor(samplings, false),
   );
-  // A routed record charts pace, heart rate and elevation on its route axes.
-  // A routeless one (indoor) has no continuous speed series: its pace reads
-  // per lap in the splits panel, and its heart rate charts over elapsed time.
+  // A routed record charts pace, heart rate and elevation on its route axes
+  // (distance when every point carries it, else time). A routeless one
+  // (indoor) charts over elapsed time: its pace derives from the run's own
+  // distance deltas with a 30 s rolling mean, and heart rate rides the same
+  // axis; with no distance or speed stream, the sampled heart rate stands
+  // alone as before.
   const detailChart = $derived<DetailChart | null>(
     hasRouteLine
       ? detailChartFor({
@@ -152,7 +166,22 @@
           elevation: elevationSeries,
           hrSamplingChart,
         })
-      : null,
+      : detailChartFor({
+          xAxis: elapsedXAxisFor(processedRoute),
+          pace: smoothedPaceFor(processedRoute, activity?.sport_type),
+          heartRate: hrSeries,
+          elevation: elevationSeries,
+          hrSamplingChart,
+        }),
+  );
+  // The indoor pace is derived, not measured, and the chart says so; a
+  // routed record derives nothing and carries no caption.
+  const paceCaption = $derived(indoor ? paceCaptionFor(samplings) : "");
+  // The run's other per-sample series (power, stride, energy), each its own
+  // elapsed-time panel when the samples carry it. Indoor records only in
+  // this slice: a routed record renders exactly as before.
+  const samplePanels = $derived(
+    indoor ? runSampleChartsFor(samplings, activity?.started_at) : [],
   );
   const displayLaps = $derived(displayLapsFor(laps, activity, processedRoute));
 
@@ -161,10 +190,6 @@
       e.preventDefault();
       window.history.back();
     }
-  }
-
-  function nullSeries(length: number): (number | null)[] {
-    return Array.from({ length }, () => null);
   }
 </script>
 
@@ -191,8 +216,8 @@
       focusTarget={readPanel}
     />{/if}
   {#if samplesResource.error}<RetryNotice
-      message={`Heart-rate samples unavailable: ${samplesResource.error}`}
-      retryLabel="Retry heart-rate samples"
+      message={`Activity samples unavailable: ${samplesResource.error}`}
+      retryLabel="Retry activity samples"
       onRetry={() => loadSamples()}
       focusTarget={readPanel}
     />{/if}
@@ -257,15 +282,23 @@
                   onHover={(index) => (selectedRouteIndex = index)}
                 />
               {/if}
-            {:else if hrSamplingChart}
+            {:else if detailChart}
               <ActivityDetailChart
-                xValues={hrSamplingChart.x}
-                xLabel="Time (min)"
-                pace={nullSeries(hrSamplingChart.values.length)}
-                heartRate={hrSamplingChart.values}
-                elevation={nullSeries(hrSamplingChart.values.length)}
+                {...detailChart}
                 paceLabel="Pace / km"
+                caption={paceCaption}
               />
+              {#each samplePanels as panel (panel.type)}
+                <ActivitySampleChart
+                  xValues={panel.chart.x}
+                  xLabel="Time (min)"
+                  values={panel.chart.values}
+                  title={`${panel.title} across the record`}
+                  axisLabel={panel.axisLabel}
+                  unit={panel.unit}
+                  caption={panel.caption}
+                />
+              {/each}
             {/if}
           {/snippet}
         </GrapherActivityDetail>

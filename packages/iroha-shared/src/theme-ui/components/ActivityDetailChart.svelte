@@ -10,6 +10,7 @@
     elevation,
     paceLabel,
     onHover,
+    caption = "",
   }: {
     xValues: number[];
     xLabel: string;
@@ -18,6 +19,9 @@
     elevation: (number | null)[];
     paceLabel: string;
     onHover?: (index: number | null) => void;
+    // An honest provenance note (e.g. how a derived pace series was
+    // computed). Empty on route-fed charts, where nothing is derived.
+    caption?: string;
   } = $props();
 
   const theme = useTheme();
@@ -55,6 +59,7 @@
       {paceLabel}
       {onHover}
     />
+    {#if caption}<p class="chart-caption">{caption}</p>{/if}
   </section>
 {/if}
 
@@ -101,6 +106,11 @@
   .activity-detail-chart > header > span {
     color: var(--text-muted);
     font-size: 0.75rem;
+  }
+
+  .chart-caption {
+    color: var(--text-muted);
+    font-size: 0.76rem;
   }
 
   .activity-detail-chart[data-theme="atlas"] {
