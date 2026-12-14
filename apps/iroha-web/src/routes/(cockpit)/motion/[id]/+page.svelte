@@ -28,6 +28,7 @@
     hrSamplingChartFor,
     paceSeriesFor,
     processRoute,
+    sampleRouteFromSamplings,
     xAxisFor,
     type DetailChart,
     type SamplingChart,
@@ -81,7 +82,14 @@
   async function loadSamples(selected = id) {
     await samplesResource.run(async () => ({
       id: selected,
-      value: (await getActivitySamplings(selected, ["heart_rate"])) ?? [],
+      // Distance and running-speed samples let a routeless (indoor) record
+      // pace and split itself; heart rate feeds the effort chart and lap HR.
+      value:
+        (await getActivitySamplings(selected, [
+          "heart_rate",
+          "running_speed",
+          "distance",
+        ])) ?? [],
     }));
   }
   async function loadLaps(selected = id) {
@@ -104,7 +112,14 @@
     });
   });
 
-  const processedRoute = $derived(processRoute(route, samplings));
+  // A routed record reads its geography; a routeless one (indoor) reads its
+  // own distance/heart-rate samples through a sample-derived point series,
+  // opened at distance 0 so the lap splits span the whole run.
+  const processedRoute = $derived(
+    route.length > 0
+      ? processRoute(route, samplings)
+      : sampleRouteFromSamplings(samplings, activity?.started_at),
+  );
   const derivedDistanceM = $derived(distanceFallbackM(activity, route));
   const xAxis = $derived<XAxis>(xAxisFor(processedRoute));
   const paceSeries = $derived<(number | null)[]>(
@@ -114,19 +129,31 @@
   const elevationSeries = $derived(
     columnFor(processedRoute, (p) => p.elevation_m),
   );
-  const hrSamplingChart = $derived<SamplingChart | null>(
-    hrSamplingChartFor(samplings, hasData(hrSeries)),
-  );
-  const detailChart = $derived<DetailChart | null>(
-    detailChartFor({
-      xAxis,
-      pace: paceSeries,
-      heartRate: hrSeries,
-      elevation: elevationSeries,
-      hrSamplingChart,
-    }),
-  );
   const hasRouteLine = $derived(hasRouteLineFor(processedRoute));
+  const routeReady = $derived(routeResource.data?.id === id);
+  // One indoor decision for the whole page: a route line needs two finite
+  // GPS fixes, so a one-point record reads as indoor here and every panel
+  // (badge, laps-first order, sample chart) follows this single verdict.
+  const indoor = $derived(routeReady && !hasRouteLine);
+  const hrSamplingChart = $derived<SamplingChart | null>(
+    hasRouteLine
+      ? hrSamplingChartFor(samplings, hasData(hrSeries))
+      : hrSamplingChartFor(samplings, false),
+  );
+  // A routed record charts pace, heart rate and elevation on its route axes.
+  // A routeless one (indoor) has no continuous speed series: its pace reads
+  // per lap in the splits panel, and its heart rate charts over elapsed time.
+  const detailChart = $derived<DetailChart | null>(
+    hasRouteLine
+      ? detailChartFor({
+          xAxis,
+          pace: paceSeries,
+          heartRate: hrSeries,
+          elevation: elevationSeries,
+          hrSamplingChart,
+        })
+      : null,
+  );
   const displayLaps = $derived(displayLapsFor(laps, activity, processedRoute));
 
   function goBack(e: MouseEvent) {
@@ -134,6 +161,10 @@
       e.preventDefault();
       window.history.back();
     }
+  }
+
+  function nullSeries(length: number): (number | null)[] {
+    return Array.from({ length }, () => null);
   }
 </script>
 
@@ -187,7 +218,8 @@
           {route}
           {samplings}
           laps={displayLaps}
-          routeReady={routeResource.data?.id === id}
+          {routeReady}
+          {indoor}
           samplesReady={samplesResource.data?.id === id}
           lapsDerived={displayLaps.some((lap) =>
             lap.id.startsWith("derived-lap-"),
@@ -216,14 +248,23 @@
                     : "The basemap and line use the canonical latitude/longitude record."}
                 </p>
               </section>
-            {/if}
-            {#if detailChart}
+              {#if detailChart}
+                <ActivityDetailChart
+                  {...detailChart}
+                  paceLabel={isSwimming(activity?.sport_type)
+                    ? "Pace / 100m"
+                    : "Pace / km"}
+                  onHover={(index) => (selectedRouteIndex = index)}
+                />
+              {/if}
+            {:else if hrSamplingChart}
               <ActivityDetailChart
-                {...detailChart}
-                paceLabel={isSwimming(activity?.sport_type)
-                  ? "Pace / 100m"
-                  : "Pace / km"}
-                onHover={(index) => (selectedRouteIndex = index)}
+                xValues={hrSamplingChart.x}
+                xLabel="Time (min)"
+                pace={nullSeries(hrSamplingChart.values.length)}
+                heartRate={hrSamplingChart.values}
+                elevation={nullSeries(hrSamplingChart.values.length)}
+                paceLabel="Pace / km"
               />
             {/if}
           {/snippet}
@@ -238,6 +279,10 @@
 <style>
   .canonical-route-panel {
     display: grid;
+    /* Zero-minimum track so the map canvas's inline width cannot stretch
+       the panel past a phone viewport. */
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 0.75rem;
     margin-bottom: 1.5rem;
     padding: 1rem;

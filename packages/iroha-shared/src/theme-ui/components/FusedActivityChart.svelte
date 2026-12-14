@@ -33,6 +33,26 @@
   let container: HTMLDivElement;
   let chart: ECharts | undefined;
 
+  interface ChartColors {
+    gridColor: string;
+    paceColor: string;
+    heartRateColor: string;
+    elevationColor: string;
+  }
+
+  function chartColors(): ChartColors {
+    const styles = getComputedStyle(container);
+    const border = styles.getPropertyValue("--border").trim() || "#2a2f3a";
+    return {
+      gridColor: styles.getPropertyValue("--chart-grid").trim() || border,
+      paceColor: styles.getPropertyValue("--chart-pace").trim() || "#4f8cff",
+      heartRateColor:
+        styles.getPropertyValue("--chart-heart-rate").trim() || "#ff6b6b",
+      elevationColor:
+        styles.getPropertyValue("--chart-elevation").trim() || "#3ecf8e",
+    };
+  }
+
   function render() {
     if (!chart) return;
     const styles = getComputedStyle(container);
@@ -40,14 +60,8 @@
     const muted = styles.getPropertyValue("--text-muted").trim() || "#9aa3b2";
     const border = styles.getPropertyValue("--border").trim() || "#2a2f3a";
     const surface = styles.getPropertyValue("--surface-2").trim();
-    const gridColor =
-      styles.getPropertyValue("--chart-grid").trim() || border;
-    const paceColor =
-      styles.getPropertyValue("--chart-pace").trim() || "#4f8cff";
-    const heartRateColor =
-      styles.getPropertyValue("--chart-heart-rate").trim() || "#ff6b6b";
-    const elevationColor =
-      styles.getPropertyValue("--chart-elevation").trim() || "#3ecf8e";
+    const { gridColor, paceColor, heartRateColor, elevationColor } =
+      chartColors();
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -80,9 +94,8 @@
       },
       xAxis: {
         type: "value",
-        name: xLabel,
-        nameLocation: "middle",
-        nameGap: 30,
+        // The chart header already names this axis; a second copy under the
+        // axis line read as a bug, not a label.
         min: "dataMin",
         max: "dataMax",
         axisLabel: {
@@ -93,38 +106,8 @@
         axisLine: { lineStyle: { color: border } },
         splitLine: { lineStyle: { color: gridColor } },
       },
-      yAxis: [
-        {
-          type: "value",
-          name: paceLabel,
-          inverse: true,
-          axisLabel: { color: paceColor, fontSize: 10, formatter: formatPace },
-          axisLine: { lineStyle: { color: paceColor } },
-          splitLine: { lineStyle: { color: gridColor } },
-        },
-        {
-          type: "value",
-          name: "HR",
-          position: "right",
-          axisLabel: { color: heartRateColor, fontSize: 10 },
-          axisLine: { lineStyle: { color: heartRateColor } },
-          splitLine: { show: false },
-        },
-        {
-          type: "value",
-          name: "Elev.",
-          position: "right",
-          offset: 42,
-          axisLabel: { color: elevationColor, fontSize: 10 },
-          axisLine: { lineStyle: { color: elevationColor } },
-          splitLine: { show: false },
-        },
-      ],
-      series: [
-        makeSeries(paceLabel, pace, paceColor, 0),
-        makeSeries("Heart rate", heartRate, heartRateColor, 1),
-        makeSeries("Elevation", elevation, elevationColor, 2),
-      ].filter((series) => series.data.some((point) => point[1] != null)),
+      yAxis: buildYAxes(chartColors()),
+      series: buildSeries(chartColors()),
     });
     chart.off("updateAxisPointer");
     chart.on("updateAxisPointer", (rawEvent) => {
@@ -138,6 +121,78 @@
       onHover?.(nearest);
     });
     chart.on("globalout", () => onHover?.(null));
+  }
+
+  // Only axes whose series carry data are drawn: a chart without elevation
+  // must not show an "Elev." axis with nothing on it, and a heart-rate-only
+  // record gets a single clear bpm axis instead of an empty pace one.
+  function buildYAxes(colors: ChartColors) {
+    const axes: object[] = [];
+    const heartRateIncluded = heartRate.some((value) => value != null);
+    if (pace.some((value) => value != null)) {
+      axes.push({
+        type: "value",
+        name: paceLabel,
+        inverse: true,
+        axisLabel: {
+          color: colors.paceColor,
+          fontSize: 10,
+          formatter: formatPace,
+        },
+        axisLine: { lineStyle: { color: colors.paceColor } },
+        splitLine: { lineStyle: { color: colors.gridColor } },
+      });
+    }
+    if (heartRateIncluded) {
+      axes.push({
+        type: "value",
+        name: "HR",
+        position: "right",
+        axisLabel: { color: colors.heartRateColor, fontSize: 10 },
+        axisLine: { lineStyle: { color: colors.heartRateColor } },
+        splitLine: { show: false },
+      });
+    }
+    if (elevation.some((value) => value != null)) {
+      axes.push({
+        type: "value",
+        name: "Elev.",
+        position: "right",
+        offset: 42 * (heartRateIncluded ? 1 : 0),
+        axisLabel: { color: colors.elevationColor, fontSize: 10 },
+        axisLine: { lineStyle: { color: colors.elevationColor } },
+        splitLine: { show: false },
+      });
+    }
+    return axes;
+  }
+
+  function buildSeries(colors: ChartColors) {
+    const series: object[] = [];
+    if (pace.some((value) => value != null)) {
+      series.push(makeSeries(paceLabel, pace, colors.paceColor, series.length));
+    }
+    if (heartRate.some((value) => value != null)) {
+      series.push(
+        makeSeries(
+          "Heart rate",
+          heartRate,
+          colors.heartRateColor,
+          series.length,
+        ),
+      );
+    }
+    if (elevation.some((value) => value != null)) {
+      series.push(
+        makeSeries(
+          "Elevation",
+          elevation,
+          colors.elevationColor,
+          series.length,
+        ),
+      );
+    }
+    return series;
   }
 
   function makeSeries(
@@ -235,21 +290,21 @@
           {#each xValues as x, index}
             <tr>
               <th scope="row">{formatXAxis(x)}</th>
-              <td
-                >{pace[index] == null
+              <td>
+                {pace[index] == null
                   ? "No observation"
-                  : formatPace(pace[index]!)}</td
-              >
-              <td
-                >{heartRate[index] == null
+                  : formatPace(pace[index]!)}
+              </td>
+              <td>
+                {heartRate[index] == null
                   ? "No observation"
-                  : `${heartRate[index]!.toFixed(0)} bpm`}</td
-              >
-              <td
-                >{elevation[index] == null
+                  : `${heartRate[index]!.toFixed(0)} bpm`}
+              </td>
+              <td>
+                {elevation[index] == null
                   ? "No observation"
-                  : `${elevation[index]!.toFixed(0)} m`}</td
-              >
+                  : `${elevation[index]!.toFixed(0)} m`}
+              </td>
             </tr>
           {/each}
         </tbody>
@@ -263,6 +318,13 @@
     width: 100%;
     height: 330px;
     min-height: 250px;
+  }
+
+  /* ECharts writes the canvas width as an inline pixel style at init time;
+     cap it so a stale width (a viewport resize before the next render)
+     cannot hold a grid track or the document open. */
+  .chart :global(canvas) {
+    max-width: 100%;
   }
 
   .chart-data {
