@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from "svelte";
   import { axisRange, formatAxisTick } from "../format/axis";
   import { chartFontSize } from "../theme/chart-typography";
   import {
@@ -170,19 +169,26 @@
     }, { notMerge: true });
   }
 
-  onMount(() => {
-    if (!chartContainer) return;
-    chart = init(chartContainer, undefined, { renderer: "canvas" });
-    attachChartInstance(chartContainer, chart);
-    render();
-    const resize = new ResizeObserver(() => chart?.resize());
-    resize.observe(chartContainer);
+  // One chart per mounted plot div. A year switch can swap the plot div out
+  // while the year's activities are still loading (`{#if !current}`), so the
+  // chart lifecycle is keyed on the container instead of running once per
+  // component: every div that mounts gets its own instance and the old one is
+  // disposed with its div.
+  $effect(() => {
+    const container = chartContainer;
+    if (!container) return;
+    const instance = init(container, undefined, { renderer: "canvas" });
+    chart = instance;
+    attachChartInstance(container, instance);
+    const resize = new ResizeObserver(() => instance.resize());
+    resize.observe(container);
     const stopPresentation = observeChartPresentation(render);
     return () => {
       stopPresentation();
       resize.disconnect();
-      attachChartInstance(chartContainer, undefined);
-      chart?.dispose();
+      attachChartInstance(container, undefined);
+      instance.dispose();
+      if (chart === instance) chart = undefined;
     };
   });
 

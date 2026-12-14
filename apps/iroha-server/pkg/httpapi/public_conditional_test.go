@@ -61,7 +61,7 @@ func TestPublicRouterConditionalMethodsAndRateLimit(t *testing.T) {
 			if w.Code != http.StatusNotModified || w.Body.Len() != 0 || w.Header().Get("Access-Control-Allow-Origin") != "*" {
 				t.Fatalf("router304 metadata: %d %v", w.Code, w.Header())
 			}
-		} else if w.Code != http.StatusTooManyRequests || w.Header().Get("ETag") != "" || w.Header().Get("Cache-Control") == publicCacheControl {
+		} else if w.Code != http.StatusTooManyRequests || w.Header().Get("ETag") != "" || w.Header().Get("Cache-Control") == publicYearCacheControl {
 			t.Fatalf("rate-limit precedes validator: %d %v", w.Code, w.Header())
 		}
 	}
@@ -124,7 +124,7 @@ func TestPublicSnapshotValidator(t *testing.T) {
 			if w.Code != http.StatusNotModified || w.Body.Len() != 0 {
 				t.Fatalf("want bodyless304; got %d %q", w.Code, w.Body.String())
 			}
-			if w.Header().Get("ETag") != etag || w.Header().Get("Cache-Control") != publicCacheControl || w.Header().Get("Vary") != "Origin" || w.Header().Get("Access-Control-Allow-Origin") != "*" {
+			if w.Header().Get("ETag") != etag || w.Header().Get("Cache-Control") != publicYearCacheControl || w.Header().Get("Vary") != "Origin" || w.Header().Get("Access-Control-Allow-Origin") != "*" {
 				t.Fatal("304 metadata lost")
 			}
 		})
@@ -207,7 +207,7 @@ func TestPublicMediaPartsAnswerIfNoneMatch(t *testing.T) {
 		}
 		w = httptest.NewRecorder()
 		s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/public/v1/"+part, nil))
-		if w.Code != http.StatusOK || w.Header().Get("ETag") != rep.etag || w.Header().Get("Cache-Control") != publicCacheControl {
+		if w.Code != http.StatusOK || w.Header().Get("ETag") != rep.etag || w.Header().Get("Cache-Control") != publicYearCacheControl {
 			t.Fatalf("%s plain GET: %d %v", part, w.Code, w.Header())
 		}
 	}
