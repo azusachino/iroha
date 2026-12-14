@@ -61,6 +61,11 @@
 <style>
   .activity-detail-chart {
     display: grid;
+    /* Explicit zero-minimum track: the ECharts canvas inside holds an inline
+       pixel width, and an implicit auto track sizes to its min-content, so
+       the chart would overflow a phone viewport instead of shrinking. */
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 0.75rem;
     padding: 1rem;
     border: 1px solid var(--border);

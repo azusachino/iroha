@@ -178,23 +178,38 @@ test("indoor run detail: laps first, samples charts, tiles, no map", async ({
   await expect(lapsTable.getByRole("row")).toHaveCount(4); // header + 3 splits
   await expect(lapsTable).toContainText("Avg HR");
 
-  // Pace and heart-rate charts render over the run, time on x.
+  // The pace chart is the per-lap bar chart in the splits panel; the heart
+  // rate chart runs over elapsed time, with no empty pace or elevation axes.
+  const paceChart = page.getByRole("region", { name: "Pace / km by lap" });
+  await expect(paceChart).toBeVisible();
+  await expect(paceChart.locator("canvas").first()).toBeVisible();
   const chart = page.locator("section.activity-detail-chart");
   await expect(chart).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Heart rate across the record" }),
+  ).toBeVisible();
   await expect(chart.locator("canvas").first()).toBeVisible();
+  await expect(chart.getByText("Elev.")).toHaveCount(0);
   await chart.getByText("View activity data").click();
-  await expect(chart.locator("th", { hasText: "Pace / km" })).toBeVisible();
-  await expect(chart.locator("th", { hasText: "Heart rate" })).toBeVisible();
-  // Pace is derived from the run's own distance samples: 700 m per minute.
+  await expect(chart.locator("th", { hasText: "Time (min)" })).toBeVisible();
   await expect(
-    chart
-      .getByRole("cell")
-      .filter({ hasText: /^1:26$/ })
-      .first(),
+    chart.getByRole("cell").filter({ hasText: "bpm" }).first(),
   ).toBeVisible();
+
+  // The whole document stays inside a 390px phone viewport: no horizontal
+  // scroll, and a full-page capture is exactly 390px wide (the PNG IHDR
+  // width at byte 16), not the 992px-wide capture a stale chart canvas
+  // used to force.
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect(
-    chart.locator("td", { hasText: "150 bpm" }).first(),
+    page.getByRole("heading", { name: "Synthetic treadmill run" }),
   ).toBeVisible();
+  const scrollWidth = await page.evaluate(
+    () => document.documentElement.scrollWidth,
+  );
+  expect(scrollWidth).toBeLessThanOrEqual(390);
+  const shot = await page.screenshot({ fullPage: true });
+  expect(shot.readUInt32BE(16)).toBeLessThanOrEqual(390);
 
   expect(fixture.unknown).toEqual([]);
 });
@@ -252,4 +267,16 @@ test("outdoor run detail keeps its route map", async ({ page }) => {
   expect(panelOrder.indexOf("Lap chart")).toBeGreaterThan(
     panelOrder.indexOf("Heart rate across the record"),
   );
+
+  // The routed page also stays inside a 390px phone viewport.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByRole("heading", { name: "Recorded route" }),
+  ).toBeVisible();
+  const scrollWidth = await page.evaluate(
+    () => document.documentElement.scrollWidth,
+  );
+  expect(scrollWidth).toBeLessThanOrEqual(390);
+  const shot = await page.screenshot({ fullPage: true });
+  expect(shot.readUInt32BE(16)).toBeLessThanOrEqual(390);
 });

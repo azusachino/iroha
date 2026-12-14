@@ -163,9 +163,20 @@
   <FocalBand
     heading="Session summary"
     primary={primaryMetric}
-    secondary={secondaryItems}
+    secondary={statsGrid}
     empty={emptyNote}
   />
+
+  {#snippet statsGrid()}
+    <dl class="stats-grid">
+      {#each secondaryItems as item (item.label)}
+        <div>
+          <dt>{item.label}</dt>
+          <dd>{item.value}</dd>
+        </div>
+      {/each}
+    </dl>
+  {/snippet}
 
   {#snippet lapsPanel()}
     <PanelFrame title="Lap chart">
@@ -248,6 +259,12 @@
   .grapher-detail {
     --accent: var(--activity-accent);
     display: grid;
+    /* An explicit minmax(0, 1fr) track: without it the implicit auto track
+       sizes to the widest item's min-content, and an ECharts canvas holding
+       a stale inline pixel width (e.g. after a 1280px → 390px viewport
+       change, before its ResizeObserver fires) pins the whole document to
+       that width instead of the phone's. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--gap-section);
     min-width: 0;
   }
@@ -297,6 +314,33 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
+  }
+
+  /* Summary tiles size to their content: a compact multi-column stats grid
+     beside the distance card instead of a tall stretched column, so the
+     laps panel sits higher on the page. 6.5rem keeps two columns inside
+     the focal band's one-third stats card (its inner width is ~17rem). */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    gap: var(--space-3) var(--space-4);
+    margin: 0;
+    align-content: center;
+  }
+
+  .stats-grid dt {
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .stats-grid dd {
+    margin: var(--space-1) 0 0;
+    font-size: var(--type-title-small);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
 
   .indoor-badge {
