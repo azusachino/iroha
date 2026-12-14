@@ -27,7 +27,11 @@
         </tr>
       </thead>
       <tbody>
-        {#each rows as row (row.label)}
+        <!-- Rows are keyed by position, not by their category label: the
+             label is caller data (MediaDetail labels progress events by
+             day), so two rows can legitimately share one and a keyed each
+             throws Svelte's each_key_duplicate at mount. -->
+        {#each rows as row, index}
           <tr>
             <th scope="row">{row.label}</th>
             {#each row.cells as cell, cellIndex (cellIndex)}<td>{cell}</td>{/each}

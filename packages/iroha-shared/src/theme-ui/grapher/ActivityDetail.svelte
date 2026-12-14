@@ -10,10 +10,9 @@
     type FocalPrimaryMetric,
     type FocalSecondaryItem,
   } from "../../components/FocalBand.svelte";
-  import MetricTable from "../../components/MetricTable.svelte";
   import PanelFrame from "../../components/PanelFrame.svelte";
   import SourceBadge from "../../components/SourceBadge.svelte";
-  import LapChart from "../components/LapChart.svelte";
+  import ActivityLapsPanel from "./ActivityLapsPanel.svelte";
   import {
     formatDate,
     formatDistance,
@@ -32,6 +31,7 @@
     samplings,
     laps,
     routeReady = true,
+    indoor,
     samplesReady = true,
     lapsDerived = false,
     children,
@@ -42,15 +42,16 @@
     samplings: SamplingPoint[];
     laps: Lap[];
     routeReady?: boolean;
+    indoor: boolean;
     samplesReady?: boolean;
     lapsDerived?: boolean;
     children?: Snippet;
   } = $props();
 
   const swimming = $derived(isSwimming(activity.sport_type));
-  // A routeless record has no GPS geometry to show: the page reads the run's
-  // own samples instead. Until the route stream resolves, indoor is unknown.
-  const indoor = $derived(routeReady && route.length === 0);
+  // The page owns the indoor verdict (a route line needs two finite GPS
+  // fixes); this composition only renders it, so the badge, the laps-first
+  // order and the sample chart cannot disagree about the same record.
   const sourceLabel = $derived(sourceBrand(activity.source_kind).label);
   const distance = $derived(activity.distance_m ?? derivedDistanceM);
   const paceValue = $derived(
@@ -179,47 +180,7 @@
   {/snippet}
 
   {#snippet lapsPanel()}
-    <PanelFrame title="Lap chart">
-      {#snippet meta()}
-        <span>
-          {lapsDerived
-            ? indoor
-              ? "Sample-derived intervals"
-              : "Route-derived intervals"
-            : "Measured intervals"}
-        </span>
-      {/snippet}
-      <LapChart {laps} {swimming} />
-      <MetricTable
-        ariaLabel="Activity laps"
-        caption="Recorded lap splits"
-        minWidth="28rem"
-        nowrap
-        numericAlign
-        dense
-      >
-        <thead>
-          <tr>
-            <th>Lap</th>
-            <th>Distance</th>
-            <th>Duration</th>
-            <th>Pace</th>
-            <th>Avg HR</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each laps as lap (lap.id)}
-            <tr>
-              <td>{lap.lap_no}</td>
-              <td>{formatDistance(lap.distance_m)}</td>
-              <td>{formatDuration(lap.duration_s)}</td>
-              <td>{formatPace(lap.avg_pace_s_per_km)}</td>
-              <td>{formatHr(lap.avg_hr)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </MetricTable>
-    </PanelFrame>
+    <ActivityLapsPanel {laps} {lapsDerived} {indoor} {swimming} />
   {/snippet}
 
   {#if indoor && laps.length}{@render lapsPanel()}{/if}

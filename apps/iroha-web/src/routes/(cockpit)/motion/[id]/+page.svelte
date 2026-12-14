@@ -113,11 +113,12 @@
   });
 
   // A routed record reads its geography; a routeless one (indoor) reads its
-  // own distance/heart-rate samples through a sample-derived point series.
+  // own distance/heart-rate samples through a sample-derived point series,
+  // opened at distance 0 so the lap splits span the whole run.
   const processedRoute = $derived(
     route.length > 0
       ? processRoute(route, samplings)
-      : sampleRouteFromSamplings(samplings),
+      : sampleRouteFromSamplings(samplings, activity?.started_at),
   );
   const derivedDistanceM = $derived(distanceFallbackM(activity, route));
   const xAxis = $derived<XAxis>(xAxisFor(processedRoute));
@@ -129,6 +130,11 @@
     columnFor(processedRoute, (p) => p.elevation_m),
   );
   const hasRouteLine = $derived(hasRouteLineFor(processedRoute));
+  const routeReady = $derived(routeResource.data?.id === id);
+  // One indoor decision for the whole page: a route line needs two finite
+  // GPS fixes, so a one-point record reads as indoor here and every panel
+  // (badge, laps-first order, sample chart) follows this single verdict.
+  const indoor = $derived(routeReady && !hasRouteLine);
   const hrSamplingChart = $derived<SamplingChart | null>(
     hasRouteLine
       ? hrSamplingChartFor(samplings, hasData(hrSeries))
@@ -212,7 +218,8 @@
           {route}
           {samplings}
           laps={displayLaps}
-          routeReady={routeResource.data?.id === id}
+          {routeReady}
+          {indoor}
           samplesReady={samplesResource.data?.id === id}
           lapsDerived={displayLaps.some((lap) =>
             lap.id.startsWith("derived-lap-"),

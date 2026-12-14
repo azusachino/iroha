@@ -6,6 +6,9 @@ import { fakeSession } from "./session";
 // empty map. A routed record keeps its map and panel order.
 const indoorId = "00000000-0000-4000-8000-00000000a001";
 const outdoorId = "00000000-0000-4000-8000-00000000b002";
+// One GPS fix is not a route line: the page's single indoor decision must
+// treat this record like the routeless one (badge, laps first, HR chart).
+const onePointId = "00000000-0000-4000-8000-00000000c003";
 
 function distanceSampling(ts: string, value: number) {
   return {
@@ -68,6 +71,43 @@ const outdoorActivity = {
   title: "Synthetic park run",
 };
 
+const onePointActivity = {
+  ...indoorActivity,
+  id: onePointId,
+  title: "Synthetic one-fix run",
+};
+
+// Exactly one finite GPS fix: hasRouteLineFor needs two, so this record has
+// no route line even though the route stream is non-empty.
+const onePointRoute = [
+  {
+    seq: 0,
+    ts: "2026-12-11T06:00:00Z",
+    lat: 35.6812,
+    lon: 139.7671,
+    distance_m: 0,
+  },
+];
+
+const onePointLaps = [
+  {
+    id: "lap-1",
+    lap_no: 1,
+    distance_m: 2100,
+    duration_s: 195,
+    avg_hr: 150,
+    avg_pace_s_per_km: 92.86,
+  },
+  {
+    id: "lap-2",
+    lap_no: 2,
+    distance_m: 2100,
+    duration_s: 195,
+    avg_hr: 160,
+    avg_pace_s_per_km: 92.86,
+  },
+];
+
 const outdoorRoute = [
   {
     seq: 0,
@@ -99,13 +139,24 @@ const outdoorRoute = [
 
 async function installDetailFixtures(page: Page, id: string) {
   const indoor = id === indoorId;
+  const onePoint = id === onePointId;
   const payloads: Record<string, unknown> = {
-    [`/api/v1/activities/${id}`]: indoor ? indoorActivity : outdoorActivity,
-    [`/api/v1/activities/${id}/route`]: indoor ? [] : outdoorRoute,
+    [`/api/v1/activities/${id}`]: indoor
+      ? indoorActivity
+      : onePoint
+        ? onePointActivity
+        : outdoorActivity,
+    [`/api/v1/activities/${id}/route`]: indoor
+      ? []
+      : onePoint
+        ? onePointRoute
+        : outdoorRoute,
     [`/api/v1/activities/${id}/samplings`]: indoor
       ? indoorSamplings
-      : [heartSampling("2026-12-11T06:01:00Z", 148)],
-    [`/api/v1/activities/${id}/laps`]: [],
+      : onePoint
+        ? [heartSampling("2026-12-11T06:01:00Z", 148)]
+        : [heartSampling("2026-12-11T06:01:00Z", 148)],
+    [`/api/v1/activities/${id}/laps`]: onePoint ? onePointLaps : [],
   };
   const unknown: string[] = [];
   await page.route("**/api/v1/**", (route) => {
@@ -172,11 +223,38 @@ test("indoor run detail: laps first, samples charts, tiles, no map", async ({
   }
   await expect(page.getByText("Indoor", { exact: true }).first()).toBeVisible();
 
-  // The splits table is the centrepiece: kilometer splits derived from the
-  // run's own distance samples, with average HR where the samples allow.
+  // The splits table is the centrepiece: the four derived columns exist and
+  // the values are the ones the samples support. Lap 1 now covers the run's
+  // first stretch (the series opens at distance 0), so the three splits sum
+  // to the Distance tile's 4.20 km, each 1.40 km over two minutes.
   const lapsTable = page.getByRole("table", { name: "Activity laps" });
-  await expect(lapsTable.getByRole("row")).toHaveCount(4); // header + 3 splits
-  await expect(lapsTable).toContainText("Avg HR");
+  const lapRows = lapsTable.getByRole("row");
+  await expect(lapRows).toHaveCount(4); // header + 3 splits
+  for (const header of ["Lap", "Distance", "Duration", "Pace", "Avg HR"]) {
+    await expect(
+      lapsTable.getByRole("columnheader", { name: header }),
+    ).toBeVisible();
+  }
+  const firstLapCells = await lapRows
+    .nth(1)
+    .locator("th, td")
+    .allTextContents();
+  expect(firstLapCells.map((cell) => cell.trim())).toEqual([
+    "1",
+    "1.40 km",
+    "2:00",
+    "1:26 /km",
+    "146 bpm",
+  ]);
+  const splitsTotalM = await lapRows.evaluateAll((rows) =>
+    rows.slice(1).reduce((sum, row) => {
+      const match = /([\d.]+)\s*(km|m)/.exec(row.cells[1]?.textContent ?? "");
+      if (!match) return sum;
+      const value = Number.parseFloat(match[1]);
+      return sum + (match[2] === "km" ? value * 1000 : value);
+    }, 0),
+  );
+  expect(Math.abs(splitsTotalM - 4200)).toBeLessThanOrEqual(1);
 
   // The pace chart is the per-lap bar chart in the splits panel; the heart
   // rate chart runs over elapsed time, with no empty pace or elevation axes.
@@ -210,6 +288,23 @@ test("indoor run detail: laps first, samples charts, tiles, no map", async ({
   expect(scrollWidth).toBeLessThanOrEqual(390);
   const shot = await page.screenshot({ fullPage: true });
   expect(shot.readUInt32BE(16)).toBeLessThanOrEqual(390);
+
+  // Every laps-table column is reachable at 390px: the compact table fits
+  // its container whole (no horizontal scroll), so all five headers sit
+  // inside the viewport instead of clipping behind a cut edge.
+  const lapScroll = page.getByRole("region", { name: "Activity laps" });
+  const overflow = await lapScroll.evaluate((el) => ({
+    scrollWidth: el.scrollWidth,
+    clientWidth: el.clientWidth,
+  }));
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+  for (const header of ["Lap", "Distance", "Duration", "Pace", "Avg HR"]) {
+    const box = (await lapsTable
+      .getByRole("columnheader", { name: header })
+      .boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390 + 1);
+  }
 
   expect(fixture.unknown).toEqual([]);
 });
@@ -279,4 +374,46 @@ test("outdoor run detail keeps its route map", async ({ page }) => {
   expect(scrollWidth).toBeLessThanOrEqual(390);
   const shot = await page.screenshot({ fullPage: true });
   expect(shot.readUInt32BE(16)).toBeLessThanOrEqual(390);
+});
+
+test("one GPS fix is not a route line: the record reads as indoor everywhere", async ({
+  page,
+}) => {
+  await installDetailFixtures(page, onePointId);
+  await page.goto(`/motion/${onePointId}`);
+  await expect(
+    page.getByRole("heading", { name: "Synthetic one-fix run" }),
+  ).toBeVisible();
+
+  // One decision for the whole page: the Indoor badge shows even though the
+  // route stream carries a point, and the route panel stays unrendered.
+  await expect(page.getByText("Indoor", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".canonical-route-panel")).toHaveCount(0);
+
+  // The measured laps panel comes first, as it does for a routeless record.
+  const article = page.locator("article.grapher-detail");
+  const panelOrder = await article.evaluate((root) =>
+    [...root.querySelectorAll("h2")].map((heading) =>
+      heading.textContent?.trim(),
+    ),
+  );
+  const focalIndex = panelOrder.indexOf("Session summary");
+  expect(panelOrder[focalIndex + 1]).toBe("Lap chart");
+
+  // The single fix is still reported exactly in the evidence grid.
+  const evidence = await article.evaluate((root) => {
+    const pairs: Record<string, string> = {};
+    for (const pair of root.querySelectorAll(".evidence-grid dl div")) {
+      const dt = pair.querySelector("dt")?.textContent?.trim();
+      const dd = pair.querySelector("dd")?.textContent?.trim();
+      if (dt) pairs[dt] = dd ?? "";
+    }
+    return pairs;
+  });
+  expect(evidence["Route points"]).toBe("1");
+
+  // The effort chart runs over elapsed time, not over the lone GPS fix.
+  await expect(
+    page.getByRole("heading", { name: "Heart rate across the record" }),
+  ).toBeVisible();
 });

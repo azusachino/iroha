@@ -67,8 +67,13 @@ function samplePoints(samplings: SamplingPoint[], type: string) {
 // samples are the fallback timeline; they pace the charts but cannot derive
 // lap distances. Sample-derived points carry NaN coordinates on purpose: they
 // have no geography, so hasRouteLineFor keeps the map panel unrendered.
+// The series opens with an origin point (distance 0 at the run's start, the
+// activity's started_at when known, else the first sample's ts): the first
+// distance sample already sits one logging interval into the run, so without
+// the origin the lap splits would begin there and lose that first stretch.
 export function sampleRouteFromSamplings(
   samplings: SamplingPoint[],
+  startedAt?: string,
 ): RoutePoint[] {
   const distances = samplePoints(samplings, "distance");
   const speeds = distances.length
@@ -90,6 +95,19 @@ export function sampleRouteFromSamplings(
       speed_mps: speeds.length ? sampling.value : undefined,
     };
   });
+  if (distances.length) {
+    points.unshift({
+      seq: 0,
+      ts: startedAt ?? distances[0].ts,
+      lat: NaN,
+      lon: NaN,
+      distance_m: 0,
+      speed_mps: undefined,
+    });
+    points.forEach((point, index) => {
+      point.seq = index;
+    });
+  }
   return associateHeartRates(populateSpeed(points), samplings);
 }
 
