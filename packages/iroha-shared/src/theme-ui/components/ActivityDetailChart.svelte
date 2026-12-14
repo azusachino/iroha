@@ -10,6 +10,7 @@
     elevation,
     paceLabel,
     onHover,
+    caption = "",
   }: {
     xValues: number[];
     xLabel: string;
@@ -18,10 +19,24 @@
     elevation: (number | null)[];
     paceLabel: string;
     onHover?: (index: number | null) => void;
+    // An honest provenance note (e.g. how a derived pace series was
+    // computed). Empty on route-fed charts, where nothing is derived.
+    caption?: string;
   } = $props();
 
   const theme = useTheme();
   const hasHeartRate = $derived(heartRate.some((value) => value != null));
+  const hasPace = $derived(pace.some((value) => value != null));
+  // The heading names what is plotted: pace and heart rate ride one fused
+  // chart, so a record with both says both — a heart-rate-only chart would
+  // undersell a pace line, and "heart rate" would misname a pace-only one.
+  const chartTitle = $derived(
+    hasHeartRate
+      ? hasPace
+        ? "Pace and heart rate across the record"
+        : "Heart rate across the record"
+      : "Effort across the record",
+  );
   const hasMeasurements = $derived(
     [pace, heartRate, elevation].some((values) =>
       values.some((value) => value != null),
@@ -38,11 +53,7 @@
     <header>
       <div>
         <p class="chart-kicker">Recorded measurements</p>
-        <h2 id="activity-detail-chart-title">
-          {hasHeartRate
-            ? "Heart rate across the record"
-            : "Effort across the record"}
-        </h2>
+        <h2 id="activity-detail-chart-title">{chartTitle}</h2>
       </div>
       <span>{xLabel}</span>
     </header>
@@ -55,6 +66,7 @@
       {paceLabel}
       {onHover}
     />
+    {#if caption}<p class="chart-caption">{caption}</p>{/if}
   </section>
 {/if}
 
@@ -101,6 +113,11 @@
   .activity-detail-chart > header > span {
     color: var(--text-muted);
     font-size: 0.75rem;
+  }
+
+  .chart-caption {
+    color: var(--text-muted);
+    font-size: 0.76rem;
   }
 
   .activity-detail-chart[data-theme="atlas"] {

@@ -29,8 +29,15 @@ const (
 	// keyed on the activity revision, so a new or changed activity rebuilds
 	// it at once and anonymous traffic never triggers more than that.
 	publicSnapshotTTL = 24 * time.Hour
-	// publicCacheControl lets browsers and the edge keep public data a day.
+	// publicCacheControl lets browsers and the edge keep public data a day. It
+	// stays on the activity detail and the covers, whose URLs are stable or
+	// versioned; the year parts use publicYearCacheControl instead.
 	publicCacheControl = "public, max-age=86400"
+	// publicYearCacheControl makes a browser revalidate a year part before
+	// using its stored copy: the projection changes on import or reprocess, and
+	// the exact-byte ETag turns that revalidation into a 304 when nothing
+	// changed, so a returning reader never sees a year a day out of date.
+	publicYearCacheControl = "no-cache"
 	// publicScopeQuery selects the calendar window one part covers. Without it
 	// a part serves the current year in the server's timezone. There is no
 	// "every year" value: the archive browses one year at a time, so a single
@@ -108,7 +115,7 @@ func servePublicRepresentation(w http.ResponseWriter, r *http.Request, value pub
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", publicCacheControl)
+	w.Header().Set("Cache-Control", publicYearCacheControl)
 	w.Header().Set("ETag", value.etag)
 	http.ServeContent(wholePublicResponse{w}, request, "", time.Time{}, bytes.NewReader(value.body))
 }

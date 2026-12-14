@@ -26,7 +26,8 @@ flowchart LR
   out-of-range coordinate: the shapes a change that bypassed the sanitizer would produce.
 - **Route traces are public with privacy protections.** By owner decision (2026-09-28), public routes and details apply endpoint privacy trimming (the first and last 200m are dropped to prevent pinpointing home/work locations; tracks under 400m are omitted) and coordinate rounding to 5 decimal places (~1.1m precision) to remove micro-precision tracking.
 - **Caching.** The server keeps each snapshot for up to 24 hours. The activity snapshot is keyed on the activity revision and the media snapshot on the media revision, so a new or changed item is visible on
-  the next request and anonymous traffic cannot force a rebuild. Responses send `Cache-Control: public, max-age=86400`, so a browser that already loaded the site may show data up to a day old.
+  the next request and anonymous traffic cannot force a rebuild. The parts send `Cache-Control: no-cache` with their exact-byte ETag, so a browser revalidates on every visit — a 304 when nothing changed, and
+  fresh year data the moment an import or reprocess changes the projection. Cover responses keep `public, max-age=31536000, immutable` because their `?v=<hash>` URL is immutable.
 - **Limits.** Two per-client budgets, both per minute: the JSON parts share 120, and `/public/v1/media/{id}/cover` has its own 1200, because one media panel opens dozens of
   covers at once and a shared budget answered those covers `429` while the parts still had room. Covers are not unlimited: each cover URL is versioned and immutable, its upstream
   fetch is bounded by the finite public item set behind the cover cache and singleflight, and a client past 1200 cover requests in a minute gets `429 rate_limited` like any other

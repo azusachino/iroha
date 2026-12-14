@@ -12,32 +12,42 @@ export function createRoutesPart(scope: () => string) {
   let routesLoading = $state(true);
   let routesSectionEl = $state<HTMLElement>();
   let requested = false;
-  let pending: Promise<RouteFeatureCollection> | null = null;
+  // A slow response for an abandoned year must not overwrite a newer one.
+  let generation = 0;
 
-  function ensureLoaded() {
-    if (requested) return;
-    requested = true;
-    if (!pending) {
-      pending = fetch(publicPartPath("routes", scope())).then(
-        (r) => r.json() as Promise<RouteFeatureCollection>,
-      );
-    }
-    pending
+  function load() {
+    const mine = ++generation;
+    void fetch(publicPartPath("routes", scope()))
       .then((r) => {
+        if (!r.ok) throw new Error("routes part unavailable");
+        return r.json() as Promise<RouteFeatureCollection>;
+      })
+      .then((r) => {
+        if (mine !== generation) return;
         routes = r;
         routesLoading = false;
       })
       .catch(() => {
+        if (mine !== generation) return;
         routesLoading = false;
       });
   }
 
-  // A year change drops the year's geometry and re-arms the one-shot request.
+  function ensureLoaded() {
+    if (requested) return;
+    requested = true;
+    void load();
+  }
+
+  // A year change drops the year's geometry. A part the reader has already
+  // asked for — the section was visible, or a record was opened — loads the
+  // new year at once and stays requested: the observer disconnected after its
+  // first hit and the archive stays mounted across a year change (01adf2d7),
+  // so waiting for a re-observe would leave the next switch loading forever.
   function reset() {
-    requested = false;
-    pending = null;
     routes = { type: "FeatureCollection", features: [] };
     routesLoading = true;
+    if (requested) void load();
   }
 
   $effect(() => {

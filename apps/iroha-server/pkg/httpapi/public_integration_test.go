@@ -29,7 +29,7 @@ func TestIntegrationPublicProjectionIsAnonymousCachedAndFresh(t *testing.T) {
 	if empty.Code != http.StatusOK || empty.Body.String() != "[]\n" && empty.Body.String() != "[]" {
 		t.Fatalf("empty activities = %d %q", empty.Code, empty.Body.String())
 	}
-	if got := empty.Header().Get("Cache-Control"); got != "public, max-age=86400" {
+	if got := empty.Header().Get("Cache-Control"); got != publicYearCacheControl {
 		t.Fatalf("Cache-Control = %q", got)
 	}
 
@@ -89,7 +89,7 @@ func TestIntegrationPublicProjectionIsAnonymousCachedAndFresh(t *testing.T) {
 		t.Fatalf("POST public = %d, want 405", post.Code)
 	}
 	// The private API stays closed to the same anonymous caller.
-	if rec := publicGet(t, server, "/api/v1/activities"); rec.Code == http.StatusOK && rec.Header().Get("Cache-Control") == "public, max-age=86400" {
+	if rec := publicGet(t, server, "/api/v1/activities"); rec.Code == http.StatusOK && rec.Header().Get("Cache-Control") == publicYearCacheControl {
 		t.Fatal("private API served as public")
 	}
 }

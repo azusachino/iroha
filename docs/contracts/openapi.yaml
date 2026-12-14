@@ -166,7 +166,7 @@ paths:
     get:
       tags: [public]
       summary: Public activity summary.
-      description: "Sanitized snapshot with exact-byte ETag (ADR-0010); Cache-Control public, max-age=86400."
+      description: "Sanitized snapshot with exact-byte ETag (ADR-0010); Cache-Control no-cache: revalidate on every visit, 304 when unchanged."
       security: []
       parameters:
         - $ref: "#/components/parameters/PublicIfMatch"
@@ -189,7 +189,7 @@ paths:
     get:
       tags: [public]
       summary: All public activities.
-      description: "Sanitized snapshot with exact-byte ETag (ADR-0010); Cache-Control public, max-age=86400."
+      description: "Sanitized snapshot with exact-byte ETag (ADR-0010); Cache-Control no-cache: revalidate on every visit, 304 when unchanged."
       security: []
       parameters:
         - $ref: "#/components/parameters/PublicIfMatch"
@@ -235,7 +235,7 @@ paths:
     get:
       tags: [public]
       summary: Public route lines as GeoJSON.
-      description: "Sanitized snapshot with exact-byte ETag (ADR-0010); Cache-Control public, max-age=86400."
+      description: "Sanitized snapshot with exact-byte ETag (ADR-0010); Cache-Control no-cache: revalidate on every visit, 304 when unchanged."
       security: []
       parameters:
         - $ref: "#/components/parameters/PublicIfMatch"
@@ -258,7 +258,7 @@ paths:
     get:
       tags: [public]
       summary: Sanitized public anime list.
-      description: "Anime watch list. Completed items and in-progress items not hidden from the continue shelf, most recently touched first; paused, planned and abandoned items are never public. Fields are limited to public identity, format, status, optional progress and dates; scores, provider ids and matching metadata never ship. Exact-byte ETag (ADR-0010); Cache-Control public, max-age=86400."
+      description: "Anime watch list. Completed items and in-progress items not hidden from the continue shelf, most recently touched first; paused, planned and abandoned items are never public. Fields are limited to public identity, format, status, optional progress and dates; scores, provider ids and matching metadata never ship. Exact-byte ETag (ADR-0010); Cache-Control no-cache: revalidate on every visit, 304 when unchanged."
       security: []
       parameters:
         - $ref: "#/components/parameters/PublicIfMatch"
@@ -282,7 +282,7 @@ paths:
     get:
       tags: [public]
       summary: Sanitized public reading list.
-      description: "Completed books only, most recently touched first; other reading states are never public. Fields are limited to public identity and reading dates; source ids, notes, ratings, reading time and progress never ship. Exact-byte ETag (ADR-0010); Cache-Control public, max-age=86400."
+      description: "Completed books only, most recently touched first; other reading states are never public. Fields are limited to public identity and reading dates; source ids, notes, ratings, reading time and progress never ship. Exact-byte ETag (ADR-0010); Cache-Control no-cache: revalidate on every visit, 304 when unchanged."
       security: []
       parameters:
         - $ref: "#/components/parameters/PublicIfMatch"
@@ -306,7 +306,7 @@ paths:
     get:
       tags: [public]
       summary: Sanitized public games list.
-      description: "Games play list. Completed items and in-progress items not hidden from the continue shelf, most recently touched first; paused, planned and abandoned items are never public. Fields are limited to public identity, format, status, optional progress and dates; scores, provider ids and matching metadata never ship. Exact-byte ETag (ADR-0010); Cache-Control public, max-age=86400."
+      description: "Games play list. Completed items and in-progress items not hidden from the continue shelf, most recently touched first; paused, planned and abandoned items are never public. Fields are limited to public identity, format, status, optional progress and dates; scores, provider ids and matching metadata never ship. Exact-byte ETag (ADR-0010); Cache-Control no-cache: revalidate on every visit, 304 when unchanged."
       security: []
       parameters:
         - $ref: "#/components/parameters/PublicIfMatch"
@@ -330,7 +330,7 @@ paths:
     get:
       tags: [public]
       summary: Sanitized public manga list.
-      description: "Manga, one-shot and light novel play list. Completed items and in-progress items not hidden from the continue shelf, most recently touched first; paused, planned and abandoned items are never public. Progress counts volumes; the unit itself is not published. Fields are limited to public identity, format, status, optional progress and dates; scores, provider ids and matching metadata never ship. Exact-byte ETag (ADR-0010); Cache-Control public, max-age=86400."
+      description: "Manga, one-shot and light novel play list. Completed items and in-progress items not hidden from the continue shelf, most recently touched first; paused, planned and abandoned items are never public. Progress counts volumes; the unit itself is not published. Fields are limited to public identity, format, status, optional progress and dates; scores, provider ids and matching metadata never ship. Exact-byte ETag (ADR-0010); Cache-Control no-cache: revalidate on every visit, 304 when unchanged."
       security: []
       parameters:
         - $ref: "#/components/parameters/PublicIfMatch"
@@ -387,7 +387,7 @@ paths:
     get:
       tags: [public]
       summary: When the public projection was built.
-      description: "When the public projection was built: one entry per browsable year with that year's public record count per part, a separate undated object counting the public records per family that carry no usable date, and the aggregate score distribution per family, per year and for all years. The archive can offer any of them without fetching a part to find out, and the score data is aggregate only: no entry anywhere in this API carries a title's own score, rating or rating scale. Exact-byte ETag also changes on metadata generation-time changes (ADR-0010); Cache-Control public, max-age=86400."
+      description: "When the public projection was built: one entry per browsable year with that year's public record count per part, a separate undated object counting the public records per family that carry no usable date, and the aggregate score distribution per family, per year and for all years. The archive can offer any of them without fetching a part to find out, and the score data is aggregate only: no entry anywhere in this API carries a title's own score, rating or rating scale. Exact-byte ETag also changes on metadata generation-time changes (ADR-0010); Cache-Control no-cache: revalidate on every visit, 304 when unchanged."
       security: []
       parameters:
         - $ref: "#/components/parameters/PublicIfMatch"
@@ -2105,7 +2105,7 @@ components:
         ETag:
           schema: { type: string }
         Cache-Control:
-          schema: { type: string, example: "public, max-age=86400" }
+          schema: { type: string, example: "no-cache" }
     PublicPreconditionFailed:
       description: Empty If-Match failure; no snapshot content, ETag or representation Content-Type. Never shared-cache this response.
       headers:

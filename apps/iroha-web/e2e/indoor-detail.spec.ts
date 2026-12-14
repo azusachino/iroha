@@ -9,6 +9,9 @@ const outdoorId = "00000000-0000-4000-8000-00000000b002";
 // One GPS fix is not a route line: the page's single indoor decision must
 // treat this record like the routeless one (badge, laps first, HR chart).
 const onePointId = "00000000-0000-4000-8000-00000000c003";
+// Neither pace nor heart rate: the fused chart cannot draw, yet the run's
+// own power stream still gets its elapsed-time panel.
+const powerOnlyId = "00000000-0000-4000-8000-00000000d004";
 
 function distanceSampling(ts: string, value: number) {
   return {
@@ -30,20 +33,38 @@ function heartSampling(ts: string, value: number) {
   };
 }
 
+function seriesSampling(type: string, ts: string, value: number, unit: string) {
+  return { id: `${type}-${ts}`, sampling_type: type, ts, value, unit };
+}
+
 // One sample per minute: 0.7 km per minute over six minutes (4.2 km total).
+const indoorMinutes = [
+  "2026-12-11T06:01:00Z",
+  "2026-12-11T06:02:00Z",
+  "2026-12-11T06:03:00Z",
+  "2026-12-11T06:04:00Z",
+  "2026-12-11T06:05:00Z",
+  "2026-12-11T06:06:00Z",
+];
+
+const indoorHeartRates = [142, 150, 156, 158, 162, 165];
+
 const indoorSamplings = [
-  distanceSampling("2026-12-11T06:01:00Z", 0.7),
-  distanceSampling("2026-12-11T06:02:00Z", 0.7),
-  distanceSampling("2026-12-11T06:03:00Z", 0.7),
-  distanceSampling("2026-12-11T06:04:00Z", 0.7),
-  distanceSampling("2026-12-11T06:05:00Z", 0.7),
-  distanceSampling("2026-12-11T06:06:00Z", 0.7),
-  heartSampling("2026-12-11T06:01:00Z", 142),
-  heartSampling("2026-12-11T06:02:00Z", 150),
-  heartSampling("2026-12-11T06:03:00Z", 156),
-  heartSampling("2026-12-11T06:04:00Z", 158),
-  heartSampling("2026-12-11T06:05:00Z", 162),
-  heartSampling("2026-12-11T06:06:00Z", 165),
+  ...indoorMinutes.map((ts) => distanceSampling(ts, 0.7)),
+  ...indoorMinutes.map((ts, index) =>
+    heartSampling(ts, indoorHeartRates[index]),
+  ),
+  // The run also carries its own power, stride and energy streams, as the
+  // Apple Health parser stores them for a watch workout.
+  ...indoorMinutes.map((ts, index) =>
+    seriesSampling("running_power", ts, 180 + index * 6, "W"),
+  ),
+  ...indoorMinutes.map((ts, index) =>
+    seriesSampling("stride_length", ts, 1.02 + index * 0.02, "m"),
+  ),
+  ...indoorMinutes.map((ts, index) =>
+    seriesSampling("active_energy", ts, 11.5 - index * 0.5, "kcal"),
+  ),
 ];
 
 const indoorActivity = {
@@ -76,6 +97,20 @@ const onePointActivity = {
   id: onePointId,
   title: "Synthetic one-fix run",
 };
+
+const powerOnlyActivity = {
+  ...indoorActivity,
+  id: powerOnlyId,
+  title: "Synthetic power-only run",
+};
+
+// Three recorded power samples and nothing else: no distance, no speed, no
+// heart rate — the shape of a stream set the fused chart cannot render.
+const powerOnlySamplings = indoorMinutes
+  .slice(0, 3)
+  .map((ts, index) =>
+    seriesSampling("running_power", ts, 190 + index * 10, "W"),
+  );
 
 // Exactly one finite GPS fix: hasRouteLineFor needs two, so this record has
 // no route line even though the route stream is non-empty.
@@ -140,21 +175,21 @@ const outdoorRoute = [
 async function installDetailFixtures(page: Page, id: string) {
   const indoor = id === indoorId;
   const onePoint = id === onePointId;
+  const powerOnly = id === powerOnlyId;
   const payloads: Record<string, unknown> = {
     [`/api/v1/activities/${id}`]: indoor
       ? indoorActivity
       : onePoint
         ? onePointActivity
-        : outdoorActivity,
-    [`/api/v1/activities/${id}/route`]: indoor
-      ? []
-      : onePoint
-        ? onePointRoute
-        : outdoorRoute,
+        : powerOnly
+          ? powerOnlyActivity
+          : outdoorActivity,
+    [`/api/v1/activities/${id}/route`]:
+      indoor || powerOnly ? [] : onePoint ? onePointRoute : outdoorRoute,
     [`/api/v1/activities/${id}/samplings`]: indoor
       ? indoorSamplings
-      : onePoint
-        ? [heartSampling("2026-12-11T06:01:00Z", 148)]
+      : powerOnly
+        ? powerOnlySamplings
         : [heartSampling("2026-12-11T06:01:00Z", 148)],
     [`/api/v1/activities/${id}/laps`]: onePoint ? onePointLaps : [],
   };
@@ -194,7 +229,8 @@ test("indoor run detail: laps first, samples charts, tiles, no map", async ({
   );
   await expect(page.locator(".canonical-route-panel")).toHaveCount(0);
 
-  // The laps table is the first panel after the summary tiles.
+  // The laps table is the first panel after the summary tiles, followed by
+  // the fused pace/heart-rate chart and one panel per extra sample series.
   const article = page.locator("article.grapher-detail");
   const panelOrder = await article.evaluate((root) =>
     [...root.querySelectorAll("h2")].map((heading) =>
@@ -202,9 +238,12 @@ test("indoor run detail: laps first, samples charts, tiles, no map", async ({
     ),
   );
   const focalIndex = panelOrder.indexOf("Session summary");
-  expect(panelOrder.slice(focalIndex + 1, focalIndex + 3)).toEqual([
+  expect(panelOrder.slice(focalIndex + 1, focalIndex + 6)).toEqual([
     "Lap chart",
-    "Heart rate across the record",
+    "Pace and heart rate across the record",
+    "Running power across the record",
+    "Stride length across the record",
+    "Active energy across the record",
   ]);
 
   // Summary tiles say what they are, with a visible Indoor marker.
@@ -257,22 +296,75 @@ test("indoor run detail: laps first, samples charts, tiles, no map", async ({
   expect(Math.abs(splitsTotalM - 4200)).toBeLessThanOrEqual(1);
 
   // The pace chart is the per-lap bar chart in the splits panel; the heart
-  // rate chart runs over elapsed time, with no empty pace or elevation axes.
+  // rate chart runs over elapsed time and now carries the derived pace line
+  // beside it, with its honest provenance caption and no empty elevation
+  // axis. 0.7 km per minute is 11.667 m/s, so every pace point reads 1:26.
   const paceChart = page.getByRole("region", { name: "Pace / km by lap" });
   await expect(paceChart).toBeVisible();
   await expect(paceChart.locator("canvas").first()).toBeVisible();
   const chart = page.locator("section.activity-detail-chart");
   await expect(chart).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Heart rate across the record" }),
+    page.getByRole("heading", {
+      name: "Pace and heart rate across the record",
+    }),
   ).toBeVisible();
   await expect(chart.locator("canvas").first()).toBeVisible();
   await expect(chart.getByText("Elev.")).toHaveCount(0);
+  await expect(
+    chart.getByText(
+      "Pace from the run's distance samples: consecutive deltas, 30 s rolling mean",
+    ),
+  ).toBeVisible();
   await chart.getByText("View activity data").click();
   await expect(chart.locator("th", { hasText: "Time (min)" })).toBeVisible();
   await expect(
     chart.getByRole("cell").filter({ hasText: "bpm" }).first(),
   ).toBeVisible();
+  await expect(
+    chart.getByRole("cell").filter({ hasText: "1:26" }).first(),
+  ).toBeVisible();
+
+  // Each extra per-sample series the run carries charts over elapsed time in
+  // its own panel, captioned with where its values come from, and the unit
+  // names itself on the caption and the data table's column.
+  for (const [heading, caption, summary, axisHeader, lastValue] of [
+    [
+      "Running power across the record",
+      "Recorded running power samples (W), exact values",
+      "View power data",
+      "Power (W)",
+      "210 W",
+    ],
+    [
+      "Stride length across the record",
+      "Recorded stride length samples (m), exact values",
+      "View stride data",
+      "Stride (m)",
+      "1.1 m",
+    ],
+    [
+      "Active energy across the record",
+      "Recorded active energy samples (kcal), exact values",
+      "View energy data",
+      "Energy (kcal)",
+      "9.0 kcal",
+    ],
+  ] as const) {
+    const panel = page.locator("section.activity-sample-chart", {
+      has: page.getByRole("heading", { name: heading }),
+    });
+    await expect(panel).toBeVisible();
+    await expect(panel.locator("canvas").first()).toBeVisible();
+    await expect(panel.getByText(caption)).toBeVisible();
+    await panel.getByText(summary).click();
+    await expect(
+      panel.getByRole("columnheader", { name: axisHeader }),
+    ).toBeVisible();
+    await expect(
+      panel.getByRole("cell").filter({ hasText: lastValue }).first(),
+    ).toBeVisible();
+  }
 
   // The whole document stays inside a 390px phone viewport: no horizontal
   // scroll, and a full-page capture is exactly 390px wide (the PNG IHDR
@@ -360,8 +452,17 @@ test("outdoor run detail keeps its route map", async ({ page }) => {
   const focalIndex = panelOrder.indexOf("Session summary");
   expect(panelOrder[focalIndex + 1]).toBe("Recorded route");
   expect(panelOrder.indexOf("Lap chart")).toBeGreaterThan(
-    panelOrder.indexOf("Heart rate across the record"),
+    panelOrder.indexOf("Pace and heart rate across the record"),
   );
+  // A routed record renders exactly as before: no derived-pace caption and
+  // no extra sample panels, even though the stream request now asks for
+  // power, stride and energy too.
+  await expect(page.locator("section.activity-sample-chart")).toHaveCount(0);
+  await expect(
+    page.getByText(
+      "Pace from the run's distance samples: consecutive deltas, 30 s rolling mean",
+    ),
+  ).toHaveCount(0);
 
   // The routed page also stays inside a 390px phone viewport.
   await page.setViewportSize({ width: 390, height: 844 });
@@ -412,8 +513,59 @@ test("one GPS fix is not a route line: the record reads as indoor everywhere", a
   });
   expect(evidence["Route points"]).toBe("1");
 
-  // The effort chart runs over elapsed time, not over the lone GPS fix.
+  // The effort chart runs over elapsed time, not over the lone GPS fix, and
+  // the one-HR-sample record draws no extra sample panels.
   await expect(
     page.getByRole("heading", { name: "Heart rate across the record" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Running power across the record" }),
+  ).toHaveCount(0);
+});
+
+test("a heart-rate-only indoor record captions no pace it does not plot", async ({
+  page,
+}) => {
+  await installDetailFixtures(page, onePointId);
+  await page.goto(`/motion/${onePointId}`);
+  await expect(
+    page.getByRole("heading", { name: "Synthetic one-fix run" }),
+  ).toBeVisible();
+
+  // The sampled heart-rate chart draws, but the record's samples carry no
+  // distance or speed stream, so no pace line is plotted — and no pace
+  // provenance caption may claim one.
+  await expect(
+    page.getByRole("heading", { name: "Heart rate across the record" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Pace from the run's (distance|speed) samples/),
+  ).toHaveCount(0);
+});
+
+test("a power-only indoor record still draws its power panel", async ({
+  page,
+}) => {
+  await installDetailFixtures(page, powerOnlyId);
+  await page.goto(`/motion/${powerOnlyId}`);
+  await expect(
+    page.getByRole("heading", { name: "Synthetic power-only run" }),
+  ).toBeVisible();
+
+  // No pace and no heart rate: the fused chart cannot draw, yet the run's
+  // own power stream still gets its elapsed-time panel, captioned with the
+  // unit the samples carry.
+  await expect(
+    page.getByRole("heading", {
+      name: "Pace and heart rate across the record",
+    }),
+  ).toHaveCount(0);
+  const panel = page.locator("section.activity-sample-chart", {
+    has: page.getByRole("heading", { name: "Running power across the record" }),
+  });
+  await expect(panel).toBeVisible();
+  await expect(panel.locator("canvas").first()).toBeVisible();
+  await expect(
+    panel.getByText("Recorded running power samples (W), exact values"),
   ).toBeVisible();
 });
