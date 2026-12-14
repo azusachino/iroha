@@ -1,9 +1,11 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  // The public archive's shell: content and a quiet footer. It deliberately has
-  // no rail, no navigation and no private-workspace label, so a public route
-  // cannot inherit the cockpit's chrome.
+  // The public archive's shell: a one-line bar, the content, and a quiet footer.
+  // It deliberately has no rail, no navigation and no private-workspace label,
+  // so a public route cannot inherit the cockpit's chrome. The bar exists so the
+  // owner's way in sits in the first viewport instead of under the whole
+  // archive, where the only Sign in link used to live.
   let {
     children,
     siteName,
@@ -18,6 +20,12 @@
 </script>
 
 <div class="public-site">
+  <header class="public-top-bar">
+    <div class="public-top-bar-inner">
+      <span class="public-site-name">{siteName}</span>
+      <a class="public-sign-in" href={signInHref}>Sign in</a>
+    </div>
+  </header>
   <main id="main-content" class="public-main" tabindex="-1">
     {@render children()}
   </main>
@@ -43,13 +51,40 @@
     color: var(--text);
   }
 
-  .public-main {
-    flex: 1;
-    min-inline-size: 0;
+  /* The bar, the content and the footer are one column, so the brand, the
+     Sign in link and the archive below them share the same measure. */
+  .public-top-bar-inner,
+  .public-main,
+  .public-footer {
     inline-size: 100%;
     max-inline-size: calc(var(--public-column) + var(--public-inset) * 2);
     margin-inline: auto;
     padding-inline: var(--public-inset);
+  }
+
+  .public-main {
+    flex: 1;
+    min-inline-size: 0;
+  }
+
+  .public-top-bar {
+    border-block-end: 1px solid var(--border);
+  }
+
+  .public-top-bar-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-4);
+    padding-block: var(--space-3);
+    font-size: var(--type-caption);
+  }
+
+  .public-site-name {
+    color: var(--text);
+    font-weight: 600;
+    letter-spacing: 0.01em;
   }
 
   .public-footer {
@@ -58,11 +93,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2) var(--public-inset);
-    inline-size: 100%;
-    max-inline-size: calc(var(--public-column) + var(--public-inset) * 2);
-    margin-inline: auto;
     padding-block: var(--space-4);
-    padding-inline: var(--public-inset);
     border-top: 1px solid var(--border);
     color: var(--text-muted);
     font-size: var(--type-caption);
