@@ -26,6 +26,17 @@
 
   const theme = useTheme();
   const hasHeartRate = $derived(heartRate.some((value) => value != null));
+  const hasPace = $derived(pace.some((value) => value != null));
+  // The heading names what is plotted: pace and heart rate ride one fused
+  // chart, so a record with both says both — a heart-rate-only chart would
+  // undersell a pace line, and "heart rate" would misname a pace-only one.
+  const chartTitle = $derived(
+    hasHeartRate
+      ? hasPace
+        ? "Pace and heart rate across the record"
+        : "Heart rate across the record"
+      : "Effort across the record",
+  );
   const hasMeasurements = $derived(
     [pace, heartRate, elevation].some((values) =>
       values.some((value) => value != null),
@@ -42,11 +53,7 @@
     <header>
       <div>
         <p class="chart-kicker">Recorded measurements</p>
-        <h2 id="activity-detail-chart-title">
-          {hasHeartRate
-            ? "Heart rate across the record"
-            : "Effort across the record"}
-        </h2>
+        <h2 id="activity-detail-chart-title">{chartTitle}</h2>
       </div>
       <span>{xLabel}</span>
     </header>

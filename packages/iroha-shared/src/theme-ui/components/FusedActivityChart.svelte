@@ -134,6 +134,10 @@
         type: "value",
         name: paceLabel,
         inverse: true,
+        // Fit the axis to the data's range instead of anchoring it at zero:
+        // a steady 1:26/km stretch otherwise sits pinned near the bottom of
+        // a 0:00–1:40 axis, and real pace variation reads as flat.
+        scale: true,
         axisLabel: {
           color: colors.paceColor,
           fontSize: 10,

@@ -39,6 +39,9 @@
   const titleId = $derived(
     `activity-sample-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
   );
+  // The unit names itself everywhere the series does, so axis, tooltip and
+  // table column cannot disagree about what the numbers mean.
+  const labeledAxis = $derived(unit ? `${axisLabel} (${unit})` : axisLabel);
 
   let container: HTMLDivElement;
   let chart: ECharts | undefined;
@@ -85,7 +88,7 @@
         formatter: (params: Array<{ value: [number, number | null] }>) => {
           const x = params[0]?.value?.[0];
           const value = params[0]?.value?.[1] ?? null;
-          return `${xLabel}: ${formatXAxis(x)}<br/>${axisLabel}: <strong>${formatValue(value)}</strong>`;
+          return `${xLabel}: ${formatXAxis(x)}<br/>${labeledAxis}: <strong>${formatValue(value)}</strong>`;
         },
       },
       xAxis: {
@@ -102,14 +105,14 @@
       },
       yAxis: {
         type: "value",
-        name: axisLabel,
+        name: labeledAxis,
         axisLabel: { color, fontSize: 10 },
         axisLine: { lineStyle: { color } },
         splitLine: { lineStyle: { color: gridColor } },
       },
       series: [
         {
-          name: axisLabel,
+          name: labeledAxis,
           type: "line",
           showSymbol: false,
           smooth: 0.12,
@@ -171,7 +174,7 @@
         <thead>
           <tr>
             <th scope="col">{xLabel}</th>
-            <th scope="col">{axisLabel}</th>
+            <th scope="col">{labeledAxis}</th>
           </tr>
         </thead>
         <tbody>

@@ -113,8 +113,8 @@ export interface SampleSeriesDef {
   type: string;
   title: string;
   axisLabel: string;
+  // Fallback when the stored samples carry no unit of their own.
   unit: string;
-  caption: string;
 }
 
 export const RUN_SAMPLE_SERIES: SampleSeriesDef[] = [
@@ -123,35 +123,64 @@ export const RUN_SAMPLE_SERIES: SampleSeriesDef[] = [
     title: "Running power",
     axisLabel: "Power",
     unit: "W",
-    caption: "Recorded running-power samples, exact values",
   },
   {
     type: "stride_length",
     title: "Stride length",
     axisLabel: "Stride",
     unit: "m",
-    caption: "Recorded stride-length samples, exact values",
   },
   {
     type: "active_energy",
     title: "Active energy",
     axisLabel: "Energy",
     unit: "kcal",
-    caption: "Recorded active-energy samples, exact values",
   },
 ];
 
-export interface SampleSeriesPanel extends SampleSeriesDef {
+// The unit the samples themselves carry — the first sample's non-empty unit
+// field — falling back to the catalog default. Apple Health writes W, m and
+// kcal today, but the sample's own field is the truth, not this catalog.
+export function samplingUnitFor(
+  samplings: SamplingPoint[],
+  type: string,
+  fallback = "",
+): string {
+  const sample = samplings.find(
+    (s) => s.sampling_type === type && s.unit != null && s.unit.trim() !== "",
+  );
+  return sample ? sample.unit.trim() : fallback;
+}
+
+export interface SampleSeriesPanel {
+  type: string;
+  title: string;
+  axisLabel: string;
+  unit: string;
+  caption: string;
   chart: SamplingChart;
 }
 
-// The panels the run's own samples support, in catalog order.
+// The panels the run's own samples support, in catalog order. The unit is
+// the samples' own, and the caption carries it so the axis, the table and
+// the caption name the same unit.
 export function runSampleChartsFor(
   samplings: SamplingPoint[],
   startedAt?: string,
 ): SampleSeriesPanel[] {
   return RUN_SAMPLE_SERIES.flatMap((def) => {
     const chart = samplingElapsedChartFor(samplings, def.type, startedAt);
-    return chart ? [{ ...def, chart }] : [];
+    if (!chart) return [];
+    const unit = samplingUnitFor(samplings, def.type, def.unit);
+    return [
+      {
+        type: def.type,
+        title: def.title,
+        axisLabel: def.axisLabel,
+        unit,
+        caption: `Recorded ${def.title.toLowerCase()} samples${unit ? ` (${unit})` : ""}, exact values`,
+        chart,
+      },
+    ];
   });
 }

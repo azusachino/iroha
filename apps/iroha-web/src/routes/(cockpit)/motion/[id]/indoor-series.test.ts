@@ -7,6 +7,7 @@ import {
   runSampleChartsFor,
   RUN_SAMPLE_SERIES,
   samplingElapsedChartFor,
+  samplingUnitFor,
   smoothedPaceFor,
 } from "./indoor-series";
 import { sampleRouteFromSamplings } from "./motion-detail-series";
@@ -153,12 +154,35 @@ describe("samplingElapsedChartFor", () => {
   });
 });
 
+describe("samplingUnitFor", () => {
+  test("the samples' own unit wins over the catalog fallback", () => {
+    expect(
+      samplingUnitFor(
+        [sampling("running_power", "2026-12-11T06:01:00Z", 190, "kJ")],
+        "running_power",
+        "W",
+      ),
+    ).toBe("kJ");
+  });
+
+  test("a unit-less or absent stream falls back", () => {
+    expect(
+      samplingUnitFor(
+        [sampling("running_power", "2026-12-11T06:01:00Z", 190, "")],
+        "running_power",
+        "W",
+      ),
+    ).toBe("W");
+    expect(samplingUnitFor([], "stride_length", "m")).toBe("m");
+  });
+});
+
 describe("runSampleChartsFor", () => {
   test("builds panels only for the series the samples include", () => {
     const panels = runSampleChartsFor(
       [
         sampling("running_power", "2026-12-11T06:01:00Z", 190, "W"),
-        sampling("active_energy", "2026-12-11T06:01:00Z", 9, "kcal"),
+        sampling("active_energy", "2026-12-11T06:01:00Z", 9, "kJ"),
         sampling("heart_rate", "2026-12-11T06:01:00Z", 150, "count/min"),
       ],
       "2026-12-11T06:00:00Z",
@@ -168,7 +192,32 @@ describe("runSampleChartsFor", () => {
       "active_energy",
     ]);
     expect(panels[0].unit).toBe("W");
-    expect(panels[1].title).toBe("Active energy");
+    expect(panels[0].caption).toBe(
+      "Recorded running power samples (W), exact values",
+    );
+    // The energy panel names the unit its own samples carry, not the
+    // catalog's default.
+    expect(panels[1].unit).toBe("kJ");
+    expect(panels[1].caption).toBe(
+      "Recorded active energy samples (kJ), exact values",
+    );
+  });
+
+  test("a stream without units falls back to the catalog default, caption included", () => {
+    const panels = runSampleChartsFor([
+      {
+        id: "stride-1",
+        sampling_type: "stride_length",
+        ts: "2026-12-11T06:01:00Z",
+        value: 1.1,
+        unit: "",
+      },
+    ]);
+    expect(panels).toHaveLength(1);
+    expect(panels[0].unit).toBe("m");
+    expect(panels[0].caption).toBe(
+      "Recorded stride length samples (m), exact values",
+    );
   });
 
   test("catalog covers power, stride and energy", () => {

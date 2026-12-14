@@ -223,7 +223,7 @@ test("indoor run detail: laps first, samples charts, tiles, no map", async ({
   const focalIndex = panelOrder.indexOf("Session summary");
   expect(panelOrder.slice(focalIndex + 1, focalIndex + 6)).toEqual([
     "Lap chart",
-    "Heart rate across the record",
+    "Pace and heart rate across the record",
     "Running power across the record",
     "Stride length across the record",
     "Active energy across the record",
@@ -288,7 +288,9 @@ test("indoor run detail: laps first, samples charts, tiles, no map", async ({
   const chart = page.locator("section.activity-detail-chart");
   await expect(chart).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Heart rate across the record" }),
+    page.getByRole("heading", {
+      name: "Pace and heart rate across the record",
+    }),
   ).toBeVisible();
   await expect(chart.locator("canvas").first()).toBeVisible();
   await expect(chart.getByText("Elev.")).toHaveCount(0);
@@ -307,24 +309,28 @@ test("indoor run detail: laps first, samples charts, tiles, no map", async ({
   ).toBeVisible();
 
   // Each extra per-sample series the run carries charts over elapsed time in
-  // its own panel, captioned with where its values come from.
-  for (const [heading, caption, summary, lastValue] of [
+  // its own panel, captioned with where its values come from, and the unit
+  // names itself on the caption and the data table's column.
+  for (const [heading, caption, summary, axisHeader, lastValue] of [
     [
       "Running power across the record",
-      "Recorded running-power samples, exact values",
+      "Recorded running power samples (W), exact values",
       "View power data",
+      "Power (W)",
       "210 W",
     ],
     [
       "Stride length across the record",
-      "Recorded stride-length samples, exact values",
+      "Recorded stride length samples (m), exact values",
       "View stride data",
+      "Stride (m)",
       "1.1 m",
     ],
     [
       "Active energy across the record",
-      "Recorded active-energy samples, exact values",
+      "Recorded active energy samples (kcal), exact values",
       "View energy data",
+      "Energy (kcal)",
       "9.0 kcal",
     ],
   ] as const) {
@@ -335,6 +341,9 @@ test("indoor run detail: laps first, samples charts, tiles, no map", async ({
     await expect(panel.locator("canvas").first()).toBeVisible();
     await expect(panel.getByText(caption)).toBeVisible();
     await panel.getByText(summary).click();
+    await expect(
+      panel.getByRole("columnheader", { name: axisHeader }),
+    ).toBeVisible();
     await expect(
       panel.getByRole("cell").filter({ hasText: lastValue }).first(),
     ).toBeVisible();
@@ -426,7 +435,7 @@ test("outdoor run detail keeps its route map", async ({ page }) => {
   const focalIndex = panelOrder.indexOf("Session summary");
   expect(panelOrder[focalIndex + 1]).toBe("Recorded route");
   expect(panelOrder.indexOf("Lap chart")).toBeGreaterThan(
-    panelOrder.indexOf("Heart rate across the record"),
+    panelOrder.indexOf("Pace and heart rate across the record"),
   );
   // A routed record renders exactly as before: no derived-pace caption and
   // no extra sample panels, even though the stream request now asks for
