@@ -4,7 +4,7 @@
   import PanelFrame from "../../components/PanelFrame.svelte";
   import BarChart from "../components/BarChart.svelte";
   import MediaUpdateList from "../components/MediaUpdateList.svelte";
-  import { mediaEventLabel, secondaryOriginalTitle } from "../../domain/media";
+  import { mediaEventWording, secondaryOriginalTitle } from "../../domain/media";
 
   let { detail, progress, hasKnownTotal, theme }: MediaDetailThemeProps = $props();
   const progressEvents = $derived(
@@ -95,10 +95,8 @@
       {#if detail.events.length}<ol>
           {#each detail.events.slice(0, 20) as event (event.id)}<li>
               <time>{event.event_at?.slice(0, 10) || "Undated"}</time><span
-                >{mediaEventLabel(event.event_type)}</span
-              >{#if event.progress_percent != null}<strong
-                  >{Math.round(event.progress_percent)}%</strong
-                >{/if}
+                >{mediaEventWording(event)}</span
+              >
             </li>{/each}
         </ol>{:else}<EmptyNote text="No exact events recorded." />{/if}
     </PanelFrame>

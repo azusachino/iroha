@@ -262,10 +262,9 @@ test("signed-in owners can open and navigate the public archive", async ({
   await expect(
     page.getByRole("heading", { name: "Miles & Margins" }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-    "href",
-    "/today",
-  );
+  await expect(
+    page.getByRole("banner").getByRole("link", { name: "Sign in" }),
+  ).toHaveAttribute("href", "/today");
 });
 
 test("public tabs fit and switch at a narrow viewport", async ({ page }) => {

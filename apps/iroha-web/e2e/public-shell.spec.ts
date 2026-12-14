@@ -35,11 +35,13 @@ test("the archive renders in its own shell and loads no cockpit chunk", async ({
   await expect(headings).toHaveCount(1);
   await expect(headings.locator("xpath=ancestor::a")).toHaveCount(0);
 
-  // The owner's way in is present but costs the public load nothing.
-  await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute(
-    "href",
-    "/today",
-  );
+  // The owner's way in is present but costs the public load nothing: once in
+  // the shell's bar, once again in the footer below the archive.
+  const signInLinks = page.getByRole("link", { name: "Sign in" });
+  await expect(signInLinks).toHaveCount(2);
+  for (const link of await signInLinks.all()) {
+    await expect(link).toHaveAttribute("href", "/today");
+  }
 
   const linked = await page
     .locator("link[rel=stylesheet], link[rel=modulepreload]")
@@ -84,6 +86,41 @@ for (const width of [1280, 390]) {
       overflow.scroll,
       "the page does not overflow inline",
     ).toBeLessThanOrEqual(overflow.client);
+  });
+}
+
+// The whole archive sits between the top of the page and the footer, so a
+// footer-only Sign in link made the owner scroll to the end to log in on the
+// live v0.7.0-rc6. The shell's bar keeps it in the first viewport as loaded, on
+// the phone width and on the desktop width, and the footer keeps its own.
+for (const width of [390, 1280]) {
+  test(`the Sign in link is in the first viewport at ${width}px`, async ({
+    page,
+  }) => {
+    const height = 800;
+    await page.setViewportSize({ width, height });
+    await installPilotFixtures(page, "public");
+    await page.goto("/");
+
+    const bar = page.getByRole("banner");
+    await expect(bar.getByText("Miles & Margins")).toBeVisible();
+    const signIn = bar.getByRole("link", { name: "Sign in" });
+    await expect(signIn).toBeVisible();
+
+    const box = await signIn.boundingBox();
+    expect(box, "the Sign in link has a box").not.toBeNull();
+    if (!box) return;
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(box.y, "the link is below the top edge").toBeGreaterThanOrEqual(0);
+    expect(
+      box.y + box.height,
+      "the link is inside the first viewport without scrolling",
+    ).toBeLessThanOrEqual(height);
+
+    // Keep the footer's copy: the bar adds a way in, it does not remove one.
+    await expect(
+      page.getByRole("contentinfo").getByRole("link", { name: "Sign in" }),
+    ).toHaveAttribute("href", "/today");
   });
 }
 

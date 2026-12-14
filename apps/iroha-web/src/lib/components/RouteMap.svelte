@@ -110,6 +110,10 @@
 <style>
   .map-shell {
     display: grid;
+    /* Zero-minimum track so the map canvas's inline width cannot stretch
+       the shell past its panel. */
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     gap: 0.55rem;
   }
   .map {
@@ -117,5 +121,8 @@
     min-height: 18rem;
     overflow: hidden;
     border-radius: var(--radius);
+  }
+  .map :global(canvas) {
+    max-width: 100%;
   }
 </style>

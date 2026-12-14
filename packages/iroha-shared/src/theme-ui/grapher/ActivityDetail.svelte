@@ -10,10 +10,9 @@
     type FocalPrimaryMetric,
     type FocalSecondaryItem,
   } from "../../components/FocalBand.svelte";
-  import MetricTable from "../../components/MetricTable.svelte";
   import PanelFrame from "../../components/PanelFrame.svelte";
   import SourceBadge from "../../components/SourceBadge.svelte";
-  import LapChart from "../components/LapChart.svelte";
+  import ActivityLapsPanel from "./ActivityLapsPanel.svelte";
   import {
     formatDate,
     formatDistance,
@@ -23,6 +22,7 @@
     formatSwimmingPace,
   } from "../../format/format";
   import { isSwimming, sportColor, sportLabel } from "../../domain/sport";
+  import { sourceBrand } from "../../domain/source";
 
   let {
     activity,
@@ -31,6 +31,7 @@
     samplings,
     laps,
     routeReady = true,
+    indoor,
     samplesReady = true,
     lapsDerived = false,
     children,
@@ -41,12 +42,17 @@
     samplings: SamplingPoint[];
     laps: Lap[];
     routeReady?: boolean;
+    indoor: boolean;
     samplesReady?: boolean;
     lapsDerived?: boolean;
     children?: Snippet;
   } = $props();
 
   const swimming = $derived(isSwimming(activity.sport_type));
+  // The page owns the indoor verdict (a route line needs two finite GPS
+  // fixes); this composition only renders it, so the badge, the laps-first
+  // order and the sample chart cannot disagree about the same record.
+  const sourceLabel = $derived(sourceBrand(activity.source_kind).label);
   const distance = $derived(activity.distance_m ?? derivedDistanceM);
   const paceValue = $derived(
     swimming
@@ -72,10 +78,16 @@
 
   const secondaryItems = $derived.by<FocalSecondaryItem[]>(() => {
     const items: FocalSecondaryItem[] = [];
-    if (distance != null && activity.duration_s != null) {
+    if (activity.duration_s != null) {
       items.push({
-        label: "Duration",
+        label: "Elapsed time",
         value: formatDuration(activity.duration_s),
+      });
+    }
+    if (activity.moving_time_s != null) {
+      items.push({
+        label: "Moving time",
+        value: formatDuration(activity.moving_time_s),
       });
     }
     if (paceValue !== "—") {
@@ -90,6 +102,12 @@
         value: formatHr(activity.avg_hr),
       });
     }
+    if (activity.max_hr != null) {
+      items.push({
+        label: "Max HR",
+        value: formatHr(activity.max_hr),
+      });
+    }
     if (
       items.length < 3 &&
       activity.elevation_gain_m != null &&
@@ -100,13 +118,15 @@
         value: formatDistance(activity.elevation_gain_m),
       });
     }
+    items.push({ label: "Source", value: sourceLabel });
     return items;
   });
 
   const emptyNote = $derived.by(() => {
     const missing: string[] = [];
     if (activity.avg_hr == null) missing.push("Average HR unavailable");
-    if (activity.elevation_gain_m == null) missing.push("Elevation unavailable");
+    if (activity.elevation_gain_m == null)
+      missing.push("Elevation unavailable");
     return missing.length ? missing.join(" · ") : undefined;
   });
 </script>
@@ -128,53 +148,46 @@
         )}
       </p>
     </div>
-    <SourceBadge source={activity.source_kind} />
+    <div class="header-badges">
+      {#if indoor}
+        <span
+          class="indoor-badge"
+          title="No GPS route: this record reads its own samples"
+        >
+          Indoor
+        </span>
+      {/if}
+      <SourceBadge source={activity.source_kind} />
+    </div>
   </header>
 
   <FocalBand
     heading="Session summary"
     primary={primaryMetric}
-    secondary={secondaryItems}
+    secondary={statsGrid}
     empty={emptyNote}
   />
 
+  {#snippet statsGrid()}
+    <dl class="stats-grid">
+      {#each secondaryItems as item (item.label)}
+        <div>
+          <dt>{item.label}</dt>
+          <dd>{item.value}</dd>
+        </div>
+      {/each}
+    </dl>
+  {/snippet}
+
+  {#snippet lapsPanel()}
+    <ActivityLapsPanel {laps} {lapsDerived} {indoor} {swimming} />
+  {/snippet}
+
+  {#if indoor && laps.length}{@render lapsPanel()}{/if}
+
   {@render children?.()}
 
-  {#if laps.length}
-    <PanelFrame title="Lap chart">
-      {#snippet meta()}
-        <span>{lapsDerived ? "Route-derived intervals" : "Measured intervals"}</span>
-      {/snippet}
-      <LapChart {laps} {swimming} />
-      <MetricTable
-        ariaLabel="Activity laps"
-        caption="Recorded lap splits"
-        minWidth="28rem"
-        nowrap
-        numericAlign
-        dense
-      >
-        <thead>
-          <tr>
-            <th>Lap</th>
-            <th>Distance</th>
-            <th>Duration</th>
-            <th>Pace</th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each laps as lap (lap.id)}
-            <tr>
-              <td>{lap.lap_no}</td>
-              <td>{formatDistance(lap.distance_m)}</td>
-              <td>{formatDuration(lap.duration_s)}</td>
-              <td>{formatPace(lap.avg_pace_s_per_km)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </MetricTable>
-    </PanelFrame>
-  {/if}
+  {#if !indoor && laps.length}{@render lapsPanel()}{/if}
 
   <div class="evidence-grid">
     <PanelFrame title="Exact record">
@@ -207,6 +220,12 @@
   .grapher-detail {
     --accent: var(--activity-accent);
     display: grid;
+    /* An explicit minmax(0, 1fr) track: without it the implicit auto track
+       sizes to the widest item's min-content, and an ECharts canvas holding
+       a stale inline pixel width (e.g. after a 1280px → 390px viewport
+       change, before its ResizeObserver fires) pins the whole document to
+       that width instead of the phone's. */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--gap-section);
     min-width: 0;
   }
@@ -250,6 +269,54 @@
     margin-top: var(--space-1);
     color: var(--text-muted);
     font-size: var(--type-label);
+  }
+
+  .header-badges {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  /* Summary tiles size to their content: a compact multi-column stats grid
+     beside the distance card instead of a tall stretched column, so the
+     laps panel sits higher on the page. 6.5rem keeps two columns inside
+     the focal band's one-third stats card (its inner width is ~17rem). */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    gap: var(--space-3) var(--space-4);
+    margin: 0;
+    align-content: center;
+  }
+
+  .stats-grid dt {
+    color: var(--text-muted);
+    font-size: var(--type-caption);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .stats-grid dd {
+    margin: var(--space-1) 0 0;
+    font-size: var(--type-title-small);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .indoor-badge {
+    display: inline-flex;
+    width: fit-content;
+    align-items: center;
+    min-height: 1.7rem;
+    padding: 0.2rem 0.55rem;
+    border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+    color: var(--text);
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
   }
 
   .evidence-grid {

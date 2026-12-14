@@ -45,6 +45,73 @@ export function formatReadingDuration(seconds?: number): string {
   return `${mins}m read`;
 }
 
+// The counted units a progress event really carries (apps/iroha-providers/anilist
+// and bangumi send "episodes", "chapters" and "volumes"; a source that knows no
+// count sends none), in the short form a Today row or an event log has room for.
+const EVENT_UNIT_PREFIXES: Record<string, string> = {
+  episode: "Ep",
+  episodes: "Ep",
+  chapter: "Ch",
+  chapters: "Ch",
+  volume: "Vol",
+  volumes: "Vol",
+};
+
+function eventUnitPrefix(unit?: string | null): string | null {
+  const key = unit?.trim().toLowerCase() ?? "";
+  return EVENT_UNIT_PREFIXES[key] ?? null;
+}
+
+/**
+ * The fields that say how far an event got: both `MediaEvent` and
+ * `MediaHomeEvent` carry them, so the wording serves the event log and Today's
+ * evidence column from one definition.
+ */
+export type MediaEventAmount = {
+  unit?: string;
+  position?: number;
+  total?: number;
+  progress_percent?: number;
+};
+
+/**
+ * How far one event got, in the words its own fields support: "Ep 5 / 12" for a
+ * count with a total, "Ep 5" for one without, "Ch 120", "Vol 3", or "42%"
+ * when only a percent was recorded. Null when the event carries no amount at
+ * all, so each caller keeps its own fallback wording rather than a bare number
+ * that says nothing.
+ */
+export function mediaEventProgress(
+  event: MediaEventAmount,
+): string | null {
+  const position = event.position;
+  const prefix = eventUnitPrefix(event.unit);
+  if (prefix && position != null && Number.isFinite(position)) {
+    const total = event.total;
+    const known =
+      total != null && Number.isFinite(total) && total > 0 ? total : null;
+    return known == null
+      ? `${prefix} ${position}`
+      : `${prefix} ${position} / ${known}`;
+  }
+  if (event.progress_percent != null && Number.isFinite(event.progress_percent))
+    return `${Math.round(event.progress_percent)}%`;
+  return null;
+}
+
+/**
+ * What one event says in a log row: a progressed event says how far it got, and
+ * says "Progressed" when it recorded no amount; every other event says its own
+ * type.
+ */
+export function mediaEventWording(
+  event: MediaEventAmount & { event_type: string },
+): string {
+  if (event.event_type !== "progressed")
+    return mediaEventLabel(event.event_type);
+  return mediaEventProgress(event) ?? "Progressed";
+}
+
 export function mediaEventVerb(event: MediaHomeEvent): string {
   if (event.note) return event.note;
   if (event.rating != null) return "Rated";
@@ -55,7 +122,7 @@ export function mediaEventVerb(event: MediaHomeEvent): string {
   )
     return "Finished";
   if (event.position != null || event.progress_percent != null)
-    return "Progressed";
+    return mediaEventProgress(event) ?? "Progressed";
   return "Updated library";
 }
 

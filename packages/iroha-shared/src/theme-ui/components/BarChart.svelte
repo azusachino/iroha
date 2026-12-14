@@ -24,6 +24,7 @@
     attachChartInstance,
     observeChartPresentation,
   } from "../../theme/chart-presentation";
+  import BarChartDataTable from "./BarChartDataTable.svelte";
 
   use([
     EchartsBarChart,
@@ -93,9 +94,14 @@
     const accent = styles.getPropertyValue("--accent").trim() || "#5c8dff";
     const gridColor = styles.getPropertyValue("--chart-grid").trim() || border;
     const primaryColor = resolveColor(primary.color, styles, accent);
-    const barPalette = ["--sport-run", "--sport-walk", "--sport-ride", "--sport-swim", "--mark-violet", "--mark-amber"].map(
-      (token) => styles.getPropertyValue(token).trim() || accent,
-    );
+    const barPalette = [
+      "--sport-run",
+      "--sport-walk",
+      "--sport-ride",
+      "--sport-swim",
+      "--mark-violet",
+      "--mark-amber",
+    ].map((token) => styles.getPropertyValue(token).trim() || accent);
     const primaryFormat = primary.formatter || defaultFormatter;
     const secondaryFormat = secondary?.formatter || defaultFormatter;
     const categoryAxis = {
@@ -108,14 +114,17 @@
     const range = axisRange(primary.values, primary.axis?.minimumInterval);
     const valueAxis = {
       type: "value" as const,
-      ...(primary.axis ? { ...range, name: primary.axis.unit, nameTextStyle: { color: muted } } : {}),
+      ...(primary.axis
+        ? { ...range, name: primary.axis.unit, nameTextStyle: { color: muted } }
+        : {}),
       axisLabel: {
         color: muted,
         fontSize,
         hideOverlap: true,
-        formatter: (value: number) => primary.axis
-          ? formatAxisTick(value, range.interval, primary.axis.scale)
-          : primaryFormat(value),
+        formatter: (value: number) =>
+          primary.axis
+            ? formatAxisTick(value, range.interval, primary.axis.scale)
+            : primaryFormat(value),
       },
       axisLine: { lineStyle: { color: border } },
       splitLine: { lineStyle: { color: gridColor } },
@@ -135,7 +144,12 @@
             // bar end (e.g. a JPY total like "¥244,053") -- 24px only fit
             // 2-3 characters and clipped every value with a thousands group.
             { top: 12, right: 64, bottom: 32, left: 90 }
-          : { top: primary.axis ? 32 : 12, right: secondary ? 44 : 16, bottom: 32, left: 48 },
+          : {
+              top: primary.axis ? 32 : 12,
+              right: secondary ? 44 : 16,
+              bottom: 32,
+              left: 48,
+            },
       legend: {
         show: !!secondary,
         top: 0,
@@ -244,7 +258,9 @@
                   width: 2,
                   type: "dashed" as const,
                 },
-                itemStyle: { color: resolveColor(secondary.color, styles, muted) },
+                itemStyle: {
+                  color: resolveColor(secondary.color, styles, muted),
+                },
               },
             ]
           : []),
@@ -300,30 +316,21 @@
   aria-label={`${primary.name} chart. Exact values are available in the chart data table.`}
 ></div>
 {#if showDataTable}
-  <details class="chart-data">
-    <summary>View chart data</summary>
-    <div class="table-wrap">
-      <table>
-        <caption>{primary.name} by {categoryLabel.toLowerCase()}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{categoryLabel}</th>
-            <th scope="col">{primary.name}</th>
-            {#if secondary}<th scope="col">{secondary.name}</th>{/if}
-          </tr>
-        </thead>
-        <tbody>
-          {#each categories as category, index}
-            <tr>
-              <th scope="row">{category}</th>
-              <td>{formatTableValue(primary, index)}</td>
-              {#if secondary}<td>{formatTableValue(secondary, index)}</td>{/if}
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-  </details>
+  <BarChartDataTable
+    caption={`${primary.name} by ${categoryLabel.toLowerCase()}`}
+    columns={[
+      categoryLabel,
+      primary.name,
+      ...(secondary ? [secondary.name] : []),
+    ]}
+    rows={categories.map((category, index) => ({
+      label: category,
+      cells: [
+        formatTableValue(primary, index),
+        ...(secondary ? [formatTableValue(secondary, index)] : []),
+      ],
+    }))}
+  />
 {/if}
 
 <style>
@@ -332,55 +339,10 @@
     height: var(--h);
   }
 
-  .chart-data {
-    margin-top: 0.5rem;
-    color: var(--text-muted);
-    font-size: var(--type-label);
-  }
-
-  .chart-data summary {
-    width: fit-content;
-    cursor: pointer;
-  }
-
-  /* A size container, so the table can trade its comfortable minimum width
-     for wrapping exactly when the wrap is too narrow to hold it. Without
-     this, a phone-width card clips the value column behind a scroll the
-     reader has no reason to suspect exists. */
-  .table-wrap {
-    margin-top: 0.5rem;
-    overflow-x: auto;
-    container-type: inline-size;
-  }
-
-  table {
-    width: 100%;
-    min-width: 24rem;
-    border-collapse: collapse;
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-  }
-
-  th,
-  td {
-    padding: 0.35rem 0.5rem;
-    border-bottom: 1px solid var(--border);
-    text-align: right;
-  }
-
-  th:first-child,
-  td:first-child {
-    text-align: left;
-  }
-
-  thead th {
-    color: var(--text-muted);
-    font-weight: 650;
-  }
-
-  @container (max-width: 24rem) {
-    table {
-      min-width: 0;
-    }
+  /* ECharts writes the canvas width as an inline pixel style at init time;
+     cap it so a stale width (a viewport resize before the next render)
+     cannot hold a grid track or the document open. */
+  .bar-chart :global(canvas) {
+    max-width: 100%;
   }
 </style>
