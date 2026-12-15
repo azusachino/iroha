@@ -7,9 +7,13 @@
   // It implements the same slice of the ActivityThemeProps contract and
   // derives nothing of its own: every value comes from the shared
   // formatters and the sport domain, exactly what Grapher's table reads.
-  import { tick } from "svelte";
   import type { ActivityThemeProps } from "../../view-contracts/activity-view";
   import RetryNotice from "../components/RetryNotice.svelte";
+  import { retryThenFocusSection } from "../components/retry-focus";
+  import {
+    openActivityRow,
+    openActivityRowFromKeyboard,
+  } from "../components/activity-row-activate";
   import RuledSection from "./RuledSection.svelte";
   import {
     formatDateOnly,
@@ -48,33 +52,6 @@
   > = $props();
 
   let recordsPanel = $state<HTMLElement>();
-
-  async function handleRetryRecords(): Promise<void> {
-    await onRetryRecords();
-    await tick();
-    if (
-      (document.activeElement === recordsPanel ||
-        document.activeElement === document.body) &&
-      recordsPanel?.isConnected
-    ) {
-      const region = recordsPanel.querySelector<HTMLElement>("section");
-      if (region) {
-        region.tabIndex = -1;
-        region.focus({ preventScroll: true });
-      }
-    }
-  }
-
-  function openActivity(event: MouseEvent, id: string): void {
-    if ((event.target as HTMLElement).closest("a, button")) return;
-    onOpenDetail(id);
-  }
-
-  function openActivityFromKeyboard(event: KeyboardEvent, id: string): void {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    onOpenDetail(id);
-  }
 </script>
 
 <div
@@ -89,7 +66,7 @@
     {#if error}
       <RetryNotice
         message={`Could not load activity data: ${error}`}
-        onRetry={handleRetryRecords}
+        onRetry={() => retryThenFocusSection(onRetryRecords, recordsPanel)}
         retryLabel="Retry activities"
         focusTarget={recordsPanel}
       />
@@ -123,9 +100,10 @@
                 class="activity-row"
                 role="link"
                 tabindex="0"
-                onclick={(event) => openActivity(event, activity.id)}
+                onclick={(event) =>
+                  openActivityRow(event, activity.id, onOpenDetail)}
                 onkeydown={(event) =>
-                  openActivityFromKeyboard(event, activity.id)}
+                  openActivityRowFromKeyboard(event, activity.id, onOpenDetail)}
               >
                 <td class="cell-date">
                   {formatDateOnly(activity.started_at, activity.timezone)}

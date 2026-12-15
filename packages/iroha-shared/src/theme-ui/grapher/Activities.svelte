@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import type { ActivityThemeProps } from "../../view-contracts/activity-view";
   import EmptyNote from "../../components/EmptyNote.svelte";
   import FocalBand from "../../components/FocalBand.svelte";
@@ -8,6 +7,7 @@
   import RouteHeader from "../../components/RouteHeader.svelte";
   import ActivityMetricChart from "../components/ActivityMetricChart.svelte";
   import RetryNotice from "../components/RetryNotice.svelte";
+  import { retryThenFocusSection } from "../components/retry-focus";
   import ActivitiesRecords from "./ActivitiesRecords.svelte";
   import {
     activitiesView,
@@ -66,18 +66,6 @@
       sportType,
     }),
   );
-
-  async function handleRetrySeries(): Promise<void> {
-    await onRetrySeries();
-    await tick();
-    if (document.activeElement === document.body && seriesPanel?.isConnected) {
-      const region = seriesPanel.querySelector<HTMLElement>("section");
-      if (region) {
-        region.tabIndex = -1;
-        region.focus({ preventScroll: true });
-      }
-    }
-  }
 </script>
 
 <section
@@ -206,7 +194,7 @@
         loading={activitySeriesLoading}
         error={activitySeriesError}
         scope={activitySeriesScope}
-        onRetry={handleRetrySeries}
+        onRetry={() => retryThenFocusSection(onRetrySeries, seriesPanel)}
         {theme}
       />
     {/if}

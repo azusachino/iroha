@@ -26,7 +26,7 @@
     formatSport,
   } from "../../format/format";
   import { sportColor } from "../../domain/sport";
-  import { tick } from "svelte";
+  import { retryThenFocusSection } from "../components/retry-focus";
   import RuledSection from "./RuledSection.svelte";
 
   let {
@@ -85,18 +85,6 @@
 
   const grain = $derived(activitySeries?.period.grain ?? "period");
 
-  async function handleRetry(): Promise<void> {
-    await onRetry();
-    await tick();
-    if (document.activeElement === document.body && seriesPanel?.isConnected) {
-      const region = seriesPanel.querySelector<HTMLElement>("section");
-      if (region) {
-        region.tabIndex = -1;
-        region.focus({ preventScroll: true });
-      }
-    }
-  }
-
   function focusSeriesTable(): void {
     seriesTableRegion?.focus({ preventScroll: true });
   }
@@ -107,7 +95,7 @@
     {#if activitySeriesError}
       <RetryNotice
         message={`Could not load movement series: ${activitySeriesError}`}
-        onRetry={handleRetry}
+        onRetry={() => retryThenFocusSection(onRetry, seriesPanel)}
         retryLabel="Retry movement series"
         focusTarget={seriesPanel}
       />
