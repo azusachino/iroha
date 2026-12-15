@@ -101,6 +101,7 @@ export async function inspectPilotCharts() {
       }));
     const series: {
       name?: string;
+      type?: string;
       data?: unknown[];
       showSymbol?: boolean;
       showAllSymbol?: boolean | "auto";
@@ -111,11 +112,17 @@ export async function inspectPilotCharts() {
         label: el.getAttribute("aria-label"),
         series: series.map((series, seriesIndex) => ({
           name: series.name,
+          type: series.type,
           data: series.data,
           showSymbol: series.showSymbol,
           showAllSymbol: series.showAllSymbol,
           connectNulls: series.connectNulls,
           color: chart.getVisual({ seriesIndex }, "color"),
+          // Per-datum marks: a ring assigns each slice its own palette
+          // colour, while a line's datums all read the series colour.
+          colors: series.data?.map((_, dataIndex) =>
+            chart.getVisual({ seriesIndex, dataIndex }, "color"),
+          ),
           symbolSizes: series.data?.map((_, dataIndex) =>
             chart.getVisual({ seriesIndex, dataIndex }, "symbolSize"),
           ),

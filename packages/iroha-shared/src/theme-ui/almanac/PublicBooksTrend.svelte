@@ -2,13 +2,14 @@
   // Almanac's reading trend: the books-finished-by-year chart under a
   // small-caps ruled label, with the year select and — when the archive
   // spans a decade or more — the decade window select. The chart is the
-  // shared BarChart in a horizontally scrolled window; choosing a year asks
-  // the archive for that year, exactly as Grapher's trend does, and the
-  // reader's window survives the quiet refetch because the panel is not
-  // replaced. The trend props contract and the scroll-to-selected-year
-  // effect are shared reading behaviour (components/public-reading.ts and
-  // public-reading-state.svelte.ts); this look owns only its markup and CSS.
-  import BarChart from "../components/BarChart.svelte";
+  // shared reveal-on-scroll area chart in a horizontally scrolled window;
+  // choosing a year asks the archive for that year, exactly as Grapher's
+  // trend does, and the reader's window survives the quiet refetch because
+  // the panel is not replaced. The trend props contract and the
+  // scroll-to-selected-year effect are shared reading behaviour
+  // (components/public-reading.ts and public-reading-state.svelte.ts); this
+  // look owns only its markup and CSS.
+  import RevealAreaChart from "../components/RevealAreaChart.svelte";
   import type { PublicReadingTrendProps } from "../components/public-reading";
   import { createTrendScroller } from "../components/public-reading-state.svelte";
 
@@ -72,21 +73,20 @@
       tabindex="0"
     >
       <div style={`--trend-width: ${Math.max(420, props.trend.length * 55)}px`}>
-        <BarChart
+        <RevealAreaChart
           categories={props.trend.map(({ year }) => year)}
-          primary={{
+          series={{
             name: "Books finished",
             values: props.trend.map(({ count }) => count),
-            color: "var(--accent)",
             axis: { unit: "books", minimumInterval: 1 },
           }}
-          primaryType="line"
           showDataTable={false}
           activeIndex={props.trend.findIndex(
             ({ year }) => year === props.selectedYear,
           )}
           categoryLabel="Year"
           height={230}
+          labelFontToken="--almanac-font-serif"
         />
       </div>
     </div>
@@ -171,7 +171,7 @@
     overflow-x: auto;
     padding: var(--space-1) 0;
   }
-  .trend-scroll :global(.bar-chart) {
+  .trend-scroll :global(.area-chart) {
     min-width: var(--trend-width);
   }
   .trend-scroll:focus-visible {

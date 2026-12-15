@@ -8,7 +8,7 @@
   // opens, through the shared lazy-fetch states
   // (components/PublicUndatedContent.svelte) and toggle handler, so the
   // wiring cannot drift from Grapher's year list.
-  import BarChart from "../components/BarChart.svelte";
+  import RevealAreaChart from "../components/RevealAreaChart.svelte";
   import CoverBlock from "./CoverBlock.svelte";
   import PublicUndatedContent from "../components/PublicUndatedContent.svelte";
   import type { PublicBook } from "../../domain/public-book";
@@ -44,10 +44,8 @@
     return out;
   });
 
-  // Months, like years, are ordinal: one uniform accent, never a per-bar
-  // palette that would read order as category.
-  const uniformColors = (count: number) =>
-    Array.from({ length: count }, () => "var(--accent)");
+  // Months, like years, are ordinal: the area chart holds one uniform
+  // accent, never a per-category palette that would read order as category.
 </script>
 
 {#snippet bookRow(book: PublicBook)}
@@ -97,17 +95,16 @@
 
 <section class="month-chart-section" aria-label="Completions by month">
   <h3>Completions by month</h3>
-  <BarChart
+  <RevealAreaChart
     categories={props.monthly.map(({ label }) => label)}
-    primary={{
+    series={{
       name: "Books finished",
       values: props.monthly.map(({ count }) => count),
-      color: "var(--accent)",
-      colors: uniformColors(props.monthly.length),
       axis: { unit: "books", minimumInterval: 1 },
     }}
     categoryLabel="Month"
     height={200}
+    labelFontToken="--almanac-font-serif"
   />
 </section>
 

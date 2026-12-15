@@ -1,11 +1,17 @@
 <script lang="ts">
   // Almanac's media charts composition: a ruled stat row of large serif
-  // figures over the same four charts Grapher's panel shows, set in the
-  // broadsheet's tokens with ruled section labels in small caps. It is built
-  // from the shared derivations (public-media-charts.ts) and the shared
-  // BarChart; only the composition is Almanac's own, so a chart change lands
-  // here and Grapher's stays untouched.
-  import BarChart from "../components/BarChart.svelte";
+  // figures over the same four measures Grapher's panel shows, set in the
+  // broadsheet's tokens with ruled section labels in small caps. Owner
+  // brief, 2026-12-15: the showcase draws no bar charts — the time series
+  // are reveal-on-scroll area charts and the breakdowns are a proportional
+  // ring (formats, parts of a whole within six labels) and an ordinal dot
+  // row (scores, whose 1–10 scale a ring would read as segments of a
+  // whole). Both are the shared RevealAreaChart/RevealBreakdownChart over
+  // the shared derivations (public-media-charts.ts); only the composition
+  // is Almanac's own, so a chart change lands here and Grapher's stays
+  // untouched.
+  import RevealAreaChart from "../components/RevealAreaChart.svelte";
+  import RevealBreakdownChart from "../components/RevealBreakdownChart.svelte";
   import EmptyNote from "../../components/EmptyNote.svelte";
   import StatRow from "./StatRow.svelte";
   import type { PublicMediaEntry } from "../../domain/public-media";
@@ -43,11 +49,9 @@
   // the meta publishes both; otherwise it shows only the selected year.
   let scoreAll = $state(false);
 
-  // Months, score buckets and years are ordinal: one uniform accent, never a
-  // per-bar palette that would read order as category. Formats are nominal
-  // and keep BarChart's own per-bar palette.
-  const uniformColors = (count: number) =>
-    Array.from({ length: count }, () => "var(--accent)");
+  // Months, score buckets and years are ordinal: the charts hold one uniform
+  // accent, never a per-category palette that would read order as category.
+  // Formats are nominal and take the shared nominal palette.
 
   const monthly = $derived(monthlyMediaCompletions(entries, selectedYear));
   const formats = $derived(mediaFormatSplit(entries));
@@ -95,17 +99,16 @@
     {#if entries.length === 0}
       <EmptyNote text={emptyNote} />
     {:else}
-      <BarChart
+      <RevealAreaChart
         categories={monthly.points.map(({ label }) => label)}
-        primary={{
+        series={{
           name: `${familyLabel} completions`,
           values: monthly.points.map(({ count }) => count),
-          color: "var(--accent)",
-          colors: uniformColors(monthly.points.length),
           axis: { unit: "titles", minimumInterval: 1 },
         }}
         categoryLabel="Month"
         height={200}
+        labelFontToken="--almanac-font-serif"
       />
       {#if monthly.yearOnly > 0}
         <p class="chart-note">
@@ -113,7 +116,7 @@
           {monthly.yearOnly === 1 ? "completion" : "completions"} in
           {selectedYear}
           {monthly.yearOnly === 1 ? "is" : "are"} dated by year only, so the
-          bars cannot place {monthly.yearOnly === 1 ? "it" : "them"}.
+          chart cannot place {monthly.yearOnly === 1 ? "it" : "them"}.
         </p>
       {/if}
     {/if}
@@ -142,20 +145,19 @@
     {:else if !scoreBars}
       <EmptyNote text="Scores are not published for this archive yet." />
     {:else}
-      <BarChart
+      <RevealBreakdownChart
         categories={scoreBars.map(({ label }) => label)}
-        primary={{
-          // BarChart captions read "<name> by <category>", so the series is
-          // named for the value column only; "titles by score", never
-          // "scores by score".
+        series={{
+          // Captions read "<name> by <category>", so the series is named for
+          // the value column only; "titles by score", never "scores by score".
           name: `${familyLabel} titles`,
           values: scoreBars.map(({ count }) => count),
-          color: "var(--accent)",
-          colors: uniformColors(scoreBars.length),
           axis: { unit: "titles", minimumInterval: 1 },
         }}
         categoryLabel="Score"
+        form="dot"
         height={200}
+        labelFontToken="--almanac-font-serif"
       />
       {#if scoreUnratedCount}
         <p class="chart-note">
@@ -171,19 +173,17 @@
     {#if entries.length === 0}
       <EmptyNote text={emptyNote} />
     {:else}
-      <BarChart
+      <RevealBreakdownChart
         categories={formats.map(({ label }) => label)}
-        primary={{
+        series={{
           // Same caption rule: "titles by format", never "titles by format
           // by format".
           name: `${familyLabel} titles`,
           values: formats.map(({ count }) => count),
-          color: "var(--accent)",
-          axis: { unit: "titles", minimumInterval: 1 },
         }}
         categoryLabel="Format"
-        orientation="horizontal"
-        height={Math.max(160, 40 + formats.length * 34)}
+        categorical
+        labelFontToken="--almanac-font-serif"
       />
     {/if}
   </section>
@@ -195,17 +195,16 @@
         text={`No ${familyLabel.toLowerCase()} years are published yet.`}
       />
     {:else}
-      <BarChart
+      <RevealAreaChart
         categories={yearly.map(({ year }) => year)}
-        primary={{
+        series={{
           name: `${familyLabel} titles filed`,
           values: yearly.map(({ count }) => count),
-          color: "var(--accent)",
-          colors: uniformColors(yearly.length),
           axis: { unit: "titles", minimumInterval: 1 },
         }}
         categoryLabel="Year"
         height={200}
+        labelFontToken="--almanac-font-serif"
       />
       <p class="chart-note">
         Titles filed under each year in the archive's index, whatever their
