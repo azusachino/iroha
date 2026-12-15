@@ -9,6 +9,7 @@ Unmodified except for Google's own subsetting.
 | IBM Plex Mono | 400, 500           | SIL Open Font License 1.1 |
 | Roboto Slab   | 400–700 (variable) | Apache License 2.0        |
 | Lora          | 400–700 (variable) | SIL Open Font License 1.1 |
+| Lora          | 400–700 (variable, italic) | SIL Open Font License 1.1 |
 | Crimson Pro   | 400–700 (variable) | SIL Open Font License 1.1 |
 | Outfit        | 400–700 (variable) | SIL Open Font License 1.1 |
 
