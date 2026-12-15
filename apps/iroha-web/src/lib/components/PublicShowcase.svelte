@@ -28,6 +28,11 @@
   // by the same rule the (public) layout applies to the shell. The panels
   // below stay here; they are the archive's own content.
   const Frame = getPublicShowcaseFrame(effectivePublicLanguage());
+  // The shell decides the page's nameplate: Almanac's masthead owns the one
+  // h1, so the archive's own states keep their content headings at h2 and
+  // never repeat the site name; Grapher has no shell h1, so its headings
+  // stay h1 there.
+  const almanacShell = effectivePublicLanguage() === "almanac";
   const archiveContext = $derived(
     state.archiveTab === "run"
       ? `Observed year: ${state.selectedYear || "No records"} · ${state.sportFilter ? formatSport(state.sportFilter) : "All sports"}`
@@ -51,7 +56,9 @@
   </div>
 {:else if state.loadError}
   <div class="content">
-    <h1>Public activity data unavailable</h1>
+    <svelte:element this={almanacShell ? "h2" : "h1"}>
+      Public activity data unavailable
+    </svelte:element>
     <RetryNotice
       message={state.loadError}
       retryLabel="Try again"
@@ -68,10 +75,12 @@
           aria-label={`${site.name} home`}
         >
           <BrandMark size={22} />
-          <span class="brand-title">{site.name}</span>
+          {#if !almanacShell}<span class="brand-title">{site.name}</span>{/if}
         </a>
       </div>
-      <h1>The shape of the miles.</h1>
+      <svelte:element this={almanacShell ? "h2" : "h1"}>
+        The shape of the miles.
+      </svelte:element>
       <p class="hero-summary">
         A public field guide to the routes and rhythms made visible.
       </p>
@@ -235,7 +244,8 @@
     gap: 1rem;
     margin-bottom: 0.4rem;
   }
-  .hero h1 {
+  .hero h1,
+  .hero h2 {
     margin: 0;
     font-size: clamp(var(--type-title), 5vw, var(--type-display));
     letter-spacing: -0.03em;

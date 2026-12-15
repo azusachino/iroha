@@ -162,6 +162,116 @@ test("almanac stored: the masthead carries the page's one h1 and the site name o
   expect(fixture.unknown).toEqual([]);
 });
 
+test("almanac stored: the scope line follows the year and the tab", async ({
+  page,
+}) => {
+  await storeAlmanac(page);
+  await installPerYearArchive(page);
+  await page.goto(PUBLIC_BASE_URL);
+  await expect(page.getByRole("tabpanel", { name: "Run" })).toBeVisible();
+
+  // Run: the same scope line Grapher's RouteHeader shows, derived from the
+  // selected year and sport filter.
+  await expect(
+    page.getByText("Observed year: 2026 · All sports", { exact: true }),
+  ).toBeVisible();
+
+  const yearRow = page.getByRole("group", { name: "Archive year" });
+  await yearRow.getByRole("button", { name: "2025" }).click();
+  await expect(
+    page.getByText("Observed year: 2025 · All sports", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Observed year: 2026 · All sports", { exact: true }),
+  ).toHaveCount(0);
+
+  // A tab switch swaps the run scope for the section's own context, and a
+  // switch back brings the run scope's now-selected year with it.
+  const tablist = page.getByRole("tablist", { name: "Archive sections" });
+  await tablist.getByRole("tab", { name: "Books" }).click();
+  await expect(
+    page.getByText("A record of books and reading", { exact: true }),
+  ).toBeVisible();
+  await tablist.getByRole("tab", { name: "Run" }).click();
+  await expect(
+    page.getByText("Observed year: 2025 · All sports", { exact: true }),
+  ).toBeVisible();
+});
+
+test("almanac stored: one h1 and one site name in the loaded archive, the load error and the selected activity", async ({
+  page,
+}) => {
+  await storeAlmanac(page);
+
+  // The loaded archive: the masthead owns the page's one h1.
+  await installPilotFixtures(page, "public");
+  await page.goto(PUBLIC_BASE_URL);
+  await expect(page.getByRole("tabpanel", { name: "Run" })).toBeVisible();
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("h1")).toHaveText(SITE_NAME);
+  await expect(page.getByText(SITE_NAME, { exact: true })).toHaveCount(1);
+
+  // The load-error state: the data read fails, and the archive's own
+  // heading stays at h2 beside the masthead's one h1.
+  await page.unrouteAll({ behavior: "wait" });
+  await installPilotFixtures(page, "public", "error");
+  await page.goto(PUBLIC_BASE_URL);
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("h1")).toHaveText(SITE_NAME);
+  await expect(page.getByText(SITE_NAME, { exact: true })).toHaveCount(1);
+  await expect(
+    page.getByRole("heading", {
+      level: 2,
+      name: "Public activity data unavailable",
+    }),
+  ).toBeVisible();
+
+  // The selected-activity view, from the same fixtures: the hero heading is
+  // an h2 and the site name reads once, from the masthead.
+  await page.unrouteAll({ behavior: "wait" });
+  await installPilotFixtures(page, "public");
+  await page.goto(`${PUBLIC_BASE_URL}/?activity=synthetic-2026`);
+  await expect(
+    page.getByRole("heading", { level: 2, name: "The shape of the miles." }),
+  ).toBeVisible();
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("h1")).toHaveText(SITE_NAME);
+  await expect(page.getByText(SITE_NAME, { exact: true })).toHaveCount(1);
+});
+
+test("with nothing stored, Grapher's three public states keep their heading levels", async ({
+  page,
+}) => {
+  // The loaded archive: RouteHeader's brand title is the one h1.
+  await installPilotFixtures(page, "public");
+  await page.goto(PUBLIC_BASE_URL);
+  await expect(page.getByRole("tabpanel", { name: "Run" })).toBeVisible();
+  await expect(page.locator("h1")).toHaveCount(1);
+  await expect(page.locator("h1")).toHaveText(SITE_NAME);
+
+  // The load-error state: the archive's own heading stays an h1.
+  await page.unrouteAll({ behavior: "wait" });
+  await installPilotFixtures(page, "public", "error");
+  await page.goto(PUBLIC_BASE_URL);
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Public activity data unavailable",
+    }),
+  ).toBeVisible();
+  await expect(page.locator("h1")).toHaveCount(1);
+
+  // The selected-activity view: the hero heading stays an h1.
+  await page.unrouteAll({ behavior: "wait" });
+  await installPilotFixtures(page, "public");
+  await page.goto(`${PUBLIC_BASE_URL}/?activity=synthetic-2026`);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "The shape of the miles." }),
+  ).toBeVisible();
+  await expect(page.locator("h1")).toHaveCount(1);
+});
+
 test("almanac stored: the year row redraws the Run tab's cumulative chart", async ({
   page,
 }) => {
