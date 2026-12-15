@@ -262,8 +262,10 @@ test("signed-in owners can open and navigate the public archive", async ({
   await expect(
     page.getByRole("heading", { name: "Miles & Margins" }),
   ).toBeVisible();
+  // The signed-in owner's way in reads "Open cockpit"; the label, not the
+  // href, is what this slice changed (e2e/public-signed-in.spec.ts).
   await expect(
-    page.getByRole("banner").getByRole("link", { name: "Sign in" }),
+    page.getByRole("banner").getByRole("link", { name: "Open cockpit" }),
   ).toHaveAttribute("href", "/today");
 });
 
