@@ -1,16 +1,23 @@
 <script lang="ts">
   import type { SleepThemeProps } from "../../view-contracts/sleep-view";
   import EmptyNote from "../../components/EmptyNote.svelte";
-  import FocalBand, {
-    type FocalPrimaryMetric,
-    type FocalSecondaryItem,
-  } from "../../components/FocalBand.svelte";
+  import FocalBand from "../../components/FocalBand.svelte";
   import MetricTable from "../../components/MetricTable.svelte";
   import PanelFrame from "../../components/PanelFrame.svelte";
   import RouteHeader from "../../components/RouteHeader.svelte";
   import BarChart from "../components/BarChart.svelte";
   import RetryNotice from "../components/RetryNotice.svelte";
   import SleepAggregateChart from "../components/SleepAggregateChart.svelte";
+  import {
+    NIGHT_CHART_MIN_POINTS,
+    hasRecordedNights,
+    reversedSessions,
+    sleepEmptyNotes,
+    sleepPrimaryMetric,
+    sleepSecondaryItems,
+    sleepShortSeriesSummary,
+    sleepStageSplits,
+  } from "../components/sleep-view";
   import { formatDateOnly, formatDuration } from "../../format/format";
 
   let {
@@ -32,99 +39,33 @@
     children,
   }: SleepThemeProps = $props();
 
-  const NIGHT_CHART_MIN_POINTS = 3;
-  const chartSessions = $derived(sessions.toReversed());
+  // The page's summaries are the shared sleep-view shaping, the same one
+  // definition every language's composition renders from.
+  const chartSessions = $derived(reversedSessions(sessions));
   const summaryHeadingId = $props.id();
   let recordsPanel = $state<HTMLElement>();
 
-  const hasRecordedNights = $derived(
-    (sleepSummary?.session_count ?? 0) > 0 ||
-      averageAsleep != null ||
-      sessions.length > 0,
+  const recordedNights = $derived(
+    hasRecordedNights(sessions, averageAsleep, sleepSummary),
   );
 
-  const primaryMetric = $derived<FocalPrimaryMetric>({
-    label: "Average main sleep",
-    value: averageAsleep == null ? "—" : formatDuration(averageAsleep),
-    detail:
-      sleepSummary && sleepSummary.main_sleep_count > 0
-        ? `${sleepSummary.main_sleep_count.toLocaleString()} main ${sleepSummary.main_sleep_count === 1 ? "sleep" : "sleeps"}`
-        : undefined,
-  });
+  const primaryMetric = $derived(
+    sleepPrimaryMetric(averageAsleep, sleepSummary),
+  );
 
-  const stageSplits = $derived.by(() => {
-    if (!sleepSummary) return [];
-    const stages = [
-      { label: "Deep", seconds: sleepSummary.deep_s },
-      { label: "REM", seconds: sleepSummary.rem_s },
-      { label: "Core", seconds: sleepSummary.core_s },
-    ].filter((stage) => stage.seconds > 0);
-    return stages.map(
-      (stage) => `${stage.label} ${formatDuration(stage.seconds)}`,
-    );
-  });
+  const stageSplits = $derived(sleepStageSplits(sleepSummary));
 
-  const secondaryItems = $derived.by<FocalSecondaryItem[]>(() => {
-    const items: FocalSecondaryItem[] = [];
+  const secondaryItems = $derived(
+    sleepSecondaryItems(averageEfficiency, sleepSummary, stageSplits),
+  );
 
-    if (averageEfficiency != null) {
-      items.push({
-        label: "Average efficiency",
-        value: `${Math.round(averageEfficiency * 100)}%`,
-      });
-    }
+  const emptyNotes = $derived(
+    sleepEmptyNotes(averageAsleep, averageEfficiency, sleepSummary),
+  );
 
-    if (sleepSummary && sleepSummary.session_count > 0) {
-      items.push({
-        label: "Recorded sessions",
-        value: sleepSummary.session_count.toLocaleString(),
-        detail:
-          sleepSummary.nap_count > 0
-            ? `${sleepSummary.main_sleep_count.toLocaleString()} main · ${sleepSummary.nap_count.toLocaleString()} ${sleepSummary.nap_count === 1 ? "nap" : "naps"}`
-            : undefined,
-      });
-    }
-
-    if (stageSplits.length > 0) {
-      items.push({
-        label: "Stage splits",
-        value: stageSplits[0],
-        detail: stageSplits.slice(1).join(" · ") || undefined,
-      });
-    }
-
-    return items;
-  });
-
-  const emptyNotes = $derived.by<string[]>(() => {
-    const notes: string[] = [];
-
-    if (averageAsleep == null) {
-      notes.push("Main sleep duration unavailable");
-    }
-    if (averageEfficiency == null) {
-      notes.push("Efficiency unavailable");
-    }
-    if (sleepSummary && sleepSummary.session_count === 0) {
-      notes.push("No sleep sessions recorded");
-    } else if (sleepSummary && stageSplits.length === 0) {
-      notes.push("No sleep stage splits recorded");
-    }
-
-    return notes;
-  });
-
-  const shortSeriesSummary = $derived.by(() => {
-    if (chartSessions.length === 1) {
-      const only = chartSessions[0];
-      return `Single night recorded: ${formatDateOnly(only.wake_date)} · ${formatDuration(only.asleep_s)} asleep (${Math.round(only.efficiency * 100)}% efficiency).`;
-    }
-    if (chartSessions.length === 2) {
-      const [first, second] = chartSessions;
-      return `Two nights recorded: ${formatDateOnly(first.wake_date)} (${formatDuration(first.asleep_s)}) and ${formatDateOnly(second.wake_date)} (${formatDuration(second.asleep_s)}).`;
-    }
-    return "";
-  });
+  const shortSeriesSummary = $derived(
+    sleepShortSeriesSummary(chartSessions),
+  );
 </script>
 
 <section class="grapher-sleep" aria-label="Night">
@@ -133,7 +74,7 @@
     context="Recovery and sleep sessions"
   />
 
-  {#if hasRecordedNights}
+  {#if recordedNights}
     <FocalBand
       heading="Sleep summary"
       controls={children}

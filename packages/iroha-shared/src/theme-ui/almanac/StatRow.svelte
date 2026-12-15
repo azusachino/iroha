@@ -22,6 +22,7 @@
     figures,
     ariaLabel,
     columns = 4,
+    longValues = false,
   }: {
     /** The row's figures, in reading order. */
     figures: StatFigureData[];
@@ -29,6 +30,10 @@
     ariaLabel: string;
     /** Columns at the archive width; the row folds to two at the phone width. */
     columns?: number;
+    /** The row's values run long (durations, ranges): the figures take the
+        smaller serif pair the five-column row needs, so every value fits
+        its ruled column on one line at both widths. */
+    longValues?: boolean;
   } = $props();
 
   // A row of five (the run tab's figures, values like "1 h 02 min") fits a
@@ -36,8 +41,11 @@
   // figures keep `StatFigure`'s own display token. The column count is the
   // width signal the caller already gives the row, so the token adapts the
   // figure to the column it lands in; the phone fold passes the narrow one.
+  // A caller whose four columns carry long values (`longValues`) needs the
+  // same pair — Night's "Deep 2:00:00" ran 286px inside a 262px column at
+  // the display size and overflowed the folded row at the phone width.
   const rowStyle = $derived(
-    columns >= 5
+    columns >= 5 || longValues
       ? `--stat-columns: ${columns}; --stat-figure-size: var(--almanac-type-headline); --stat-figure-size-narrow: var(--almanac-type-subhead)`
       : `--stat-columns: ${columns}`,
   );
