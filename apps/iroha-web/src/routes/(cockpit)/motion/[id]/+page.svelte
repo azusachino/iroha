@@ -16,7 +16,8 @@
   import ActivitySampleChart from "@iroha/shared/theme-ui/components/ActivitySampleChart.svelte";
   import LoadingBoundary from "$lib/components/LoadingBoundary.svelte";
   import { isSwimming, sportLabel } from "$lib/sport";
-  import GrapherActivityDetail from "@iroha/shared/theme-ui/grapher/ActivityDetail.svelte";
+  import { getThemeComponent } from "@iroha/shared/theme-ui/registry";
+  import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
   import { createAsyncResource } from "$lib/asyncResource.svelte";
 
   import {
@@ -47,6 +48,15 @@
     if (sportLabel(title) === sportLabel(sport)) return sportLabel(sport);
     return title;
   }
+
+  // The registry resolves the detail composition for the current design
+  // language: Almanac's when selected, Grapher's otherwise. The data and
+  // the contract stay here; only the composition varies.
+  const themeContext = useTheme();
+  const language = $derived(themeContext ? themeContext.language() : "grapher");
+  const DetailComposition = $derived(
+    getThemeComponent(language, "activity-detail"),
+  );
 
   import RetryNotice from "@iroha/shared/theme-ui/components/RetryNotice.svelte";
   import { untrack } from "svelte";
@@ -244,7 +254,7 @@
   <LoadingBoundary resource={detailResource} label="Loading activity…">
     {#snippet children()}
       {#if activity}
-        <GrapherActivityDetail
+        <DetailComposition
           {activity}
           {derivedDistanceM}
           {route}
@@ -310,7 +320,7 @@
               {/each}
             {/if}
           {/snippet}
-        </GrapherActivityDetail>
+        </DetailComposition>
       {/if}
     {/snippet}
   </LoadingBoundary>

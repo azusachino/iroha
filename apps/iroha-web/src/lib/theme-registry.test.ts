@@ -172,22 +172,32 @@ describe("Iroha theme registry", () => {
     expect(getThemeShell("almanac")).not.toBe(GRAPHER_THEME.components.shell);
   });
 
-  it("registers almanac as a preview that owns its shell, Today and no other routes", () => {
+  it("registers almanac as a preview that owns its shell, Today, the record detail and no other routes", () => {
     const almanac = getThemeDefinition("almanac");
     expect(almanac.implementation).toBe("preview");
-    expect(almanac.routes).toEqual(["today"]);
-    expect(Object.keys(almanac.components)).toEqual(["today", "shell"]);
+    expect(almanac.routes).toEqual(["today", "activity-detail"]);
+    expect(Object.keys(almanac.components)).toEqual([
+      "today",
+      "shell",
+      "activity-detail",
+    ]);
   });
 
-  it("resolves almanac's Today through the registry and falls back to grapher's renderer for the rest", () => {
+  it("resolves almanac's Today and record detail through the registry and falls back to grapher's renderer for the rest", () => {
     expect(getThemeComponent("almanac", "today")).toBe(
       getThemeDefinition("almanac").components.today,
     );
     expect(getThemeComponent("almanac", "today")).not.toBe(
       GRAPHER_THEME.components.today,
     );
+    expect(getThemeComponent("almanac", "activity-detail")).toBe(
+      getThemeDefinition("almanac").components["activity-detail"],
+    );
+    expect(getThemeComponent("almanac", "activity-detail")).not.toBe(
+      GRAPHER_THEME.components["activity-detail"],
+    );
     for (const route of THEME_ROUTES) {
-      if (route === "today") continue;
+      if (route === "today" || route === "activity-detail") continue;
       expect(getThemeComponent("almanac", route)).toBe(
         getThemeComponent("grapher", route),
       );
