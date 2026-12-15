@@ -95,7 +95,7 @@
     font-size: var(--type-caption);
     color: var(--almanac-ink-muted);
   }
-  @media (max-width: 760px) {
+  @media (max-width: 768px) {
     .n {
       font-size: var(--almanac-type-headline);
     }

@@ -347,7 +347,7 @@
     font-size: var(--type-caption);
     color: var(--almanac-ink-muted);
   }
-  @media (max-width: 760px) {
+  @media (max-width: 768px) {
     .cols,
     .two {
       grid-template-columns: 1fr;
