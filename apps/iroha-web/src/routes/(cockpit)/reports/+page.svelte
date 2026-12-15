@@ -30,7 +30,7 @@
     type DateBounds,
   } from "@iroha/shared/format/scope";
   import { IROHA_TIMEZONE } from "$lib/config";
-  import GrapherReports from "@iroha/shared/theme-ui/grapher/Reports.svelte";
+  import { getThemeComponent } from "@iroha/shared/theme-ui/registry";
   import type { ReportThemeProps } from "@iroha/shared/domain/report";
   import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
   import { createAsyncResource } from "$lib/asyncResource.svelte";
@@ -71,6 +71,13 @@
       : MONTH_OPTIONS.toReversed(),
   );
   const theme = useTheme();
+
+  // The registry resolves the Reports composition for the effective design
+  // language: Almanac's monthly ledger when selected, Grapher's otherwise.
+  // The data and the contract stay here; only the composition varies.
+  const ReportsComposition = $derived(
+    getThemeComponent(theme.language(), "reports"),
+  );
 
   async function loadBounds() {
     const result = await boundsResource.run(() => getDailyBounds());
@@ -261,7 +268,7 @@
         {/if}
         {#if themeProps}
           <ReportComparison {series} {formatMoney} theme={theme.language()} />
-          <GrapherReports {...themeProps} theme={theme.language()} />
+          <ReportsComposition {...themeProps} theme={theme.language()} />
         {/if}
       {/snippet}
     </LoadingBoundary>
