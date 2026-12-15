@@ -53,7 +53,9 @@ function scanForGrapherColours(page: Page) {
           );
           if (style === "none" || !Number.isFinite(width) || width === 0)
             continue;
-          if (cs.getPropertyValue(`border-${side.toLowerCase()}-color`) === navy)
+          if (
+            cs.getPropertyValue(`border-${side.toLowerCase()}-color`) === navy
+          )
             offenders.push(`navy border on ${describe(el)}`);
         }
         const hasDirectText = Array.from(el.childNodes).some(
@@ -193,8 +195,7 @@ test("almanac 390 dark: /motion/<id> paints no Grapher border or muted text", as
   await installMotionFixtures(page);
   await page.route("**/api/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (!(path in payloads))
-      return route.fallback(); // the list fixtures answer first-party reads
+    if (!(path in payloads)) return route.fallback(); // the list fixtures answer first-party reads
     return route.fulfill({ json: payloads[path] });
   });
   await openAlmanac(page, `/motion/${indoorId}`);
