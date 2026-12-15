@@ -15,7 +15,6 @@
   } from "../../format/format";
   import { sportLabel } from "../../domain/sport";
   import { activityRings, ringShape } from "../components/RingGauge";
-  import MediaUpdateList from "../components/MediaUpdateList.svelte";
   import Masthead from "./Masthead.svelte";
   import Rule from "./Rule.svelte";
   import RuledSection from "./RuledSection.svelte";
@@ -31,6 +30,7 @@
     figureNumber,
     volumeLine,
   } from "./today";
+  import { todayFigureNotes } from "../components/today-notes";
 
   let {
     day,
@@ -65,6 +65,15 @@
   );
 
   const hasMedia = $derived(mediaEvents.length > 0 || mediaUpdates.length > 0);
+  // What the daily record is missing, in the shared wording Grapher's focal
+  // band uses — a day with data but no daily row never draws a blank body.
+  const figureNotes = $derived(
+    todayFigureNotes({
+      hasRing: dRow?.ring != null,
+      hasSteps: dRow?.steps != null,
+      dailyUnavailable: unavailableSections.includes("daily"),
+    }),
+  );
   const lede = $derived(
     briefingLede({
       rings,
@@ -117,20 +126,16 @@
 
   <div class="cols">
     <RuledSection label="The day in figures">
-      {#if unavailableSections.includes("daily")}
-        <p class="note">Activity rings unavailable for this day.</p>
-      {:else}
-        {#each figures as figure (figure.ring.label)}
-          <Figure
-            label={figure.ring.label}
-            value={figure.value}
-            goal={figure.goal}
-            note={figure.note}
-            pct={figure.shape.mode === "none" ? undefined : figure.shape.pct}
-            color={figure.ring.color}
-          />
-        {/each}
-      {/if}
+      {#each figures as figure (figure.ring.label)}
+        <Figure
+          label={figure.ring.label}
+          value={figure.value}
+          goal={figure.goal}
+          note={figure.note}
+          pct={figure.shape.mode === "none" ? undefined : figure.shape.pct}
+          color={figure.ring.color}
+        />
+      {/each}
       {#if dRow?.steps != null}
         <Figure
           label="Steps"
@@ -140,6 +145,9 @@
             : undefined}
         />
       {/if}
+      {#each figureNotes as note}
+        <p class="note">{note}</p>
+      {/each}
     </RuledSection>
 
     <RuledSection label="Activities">
@@ -203,18 +211,15 @@
     </RuledSection>
 
     <RuledSection label="Media ledger">
-      {#if mediaEvents.length}
-        <Ledger events={mediaEvents} {onOpenMedia} />
-      {:else if hasMedia}
-        <p class="note">No exact media sessions recorded for this day.</p>
+      {#if hasMedia}
+        <Ledger events={mediaEvents} updates={mediaUpdates} {onOpenMedia} />
+        {#if !mediaEvents.length}
+          <p class="note">No exact media sessions recorded for this day.</p>
+        {/if}
       {:else if unavailableSections.includes("media")}
         <p class="note">Media sessions unavailable for this day.</p>
       {:else}
         <p class="note">No media records for this day.</p>
-      {/if}
-      {#if mediaUpdates.length}
-        <h3 class="updates-label">Dated provider updates</h3>
-        <MediaUpdateList updates={mediaUpdates} {onOpenMedia} />
       {/if}
     </RuledSection>
   </div>
@@ -331,15 +336,6 @@
     font-size: var(--type-caption);
     color: var(--almanac-ink-muted);
     overflow-wrap: anywhere;
-  }
-  .updates-label {
-    margin: var(--space-3) 0 var(--space-2);
-    font-family: var(--font-sans);
-    font-size: var(--type-caption);
-    font-weight: 400;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--almanac-ink-muted);
   }
   .note {
     margin: var(--space-2) 0;

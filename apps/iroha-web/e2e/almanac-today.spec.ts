@@ -164,13 +164,19 @@ test("Today under Almanac renders the masthead, ruled figures, columns, briefing
   await expect(lede).toContainText("Slept 7 h 18 min at 97% efficiency.");
   await expect(lede).toContainText("2 sessions logged.");
   await expect(lede).toContainText("5 media records.");
-  // The drop cap actually renders: its first letter is far larger than the
-  // paragraph's own type.
-  const sizes = await lede.evaluate((node) => ({
+  // The lede begins "512 of 600 kcal...": a leading figure reads whole. The
+  // drop cap belongs to letters, so the ::first-letter pseudo carries no
+  // oversized glyph here and cannot split "512" into a "5" cap over a "12
+  // of 600" line; the lede's first word is the record's own number.
+  const ledeText = (await lede.textContent()) ?? "";
+  expect(ledeText.trim().split(/\s+/)[0]).toBe("512");
+  const plainSizes = await lede.evaluate((node) => ({
     paragraph: parseFloat(getComputedStyle(node).fontSize),
     firstLetter: parseFloat(getComputedStyle(node, "::first-letter").fontSize),
   }));
-  expect(sizes.firstLetter).toBeGreaterThan(sizes.paragraph * 2);
+  expect(plainSizes.firstLetter).toBeLessThanOrEqual(plainSizes.paragraph);
+  // A briefing that begins with a letter keeps the cap — covered on the
+  // no-goals fixture day, whose lede starts "No goal recorded against Move.".
 
   const ledger = page.getByRole("region", {
     name: "Media ledger",
@@ -192,6 +198,37 @@ test("Today under Almanac renders the masthead, ruled figures, columns, briefing
   await expect(ledgerRows.getByText("Ep 3")).toBeVisible();
   await expect(ledgerRows.getByText("62%")).toBeVisible();
   await expect(ledger.getByText("Dated provider updates")).toBeVisible();
+
+  // The dated updates are Almanac ledger rows, not Grapher's bordered card:
+  // ruled rows on the almanac tokens — square corners, hairline top rule
+  // only, no card background tint, no accent dot.
+  const updatesList = ledger.locator("ul.almanac-updates");
+  await expect(updatesList).toBeVisible();
+  const updateRow = updatesList.locator("li").first();
+  await expect(updateRow).toBeVisible();
+  const updateTitle = updateRow.getByRole("button", {
+    name: /Nia Liston: The Merciless Maiden/,
+  });
+  await expect(updateTitle).toBeVisible();
+  await expect(updateRow.getByText("Library updated")).toBeVisible();
+  await expect(updateRow.getByText("provider recorded")).toBeVisible();
+  await expect(updateRow.getByText(day)).toBeVisible();
+  const rowStyle = await updateRow.evaluate((node) => {
+    const s = getComputedStyle(node);
+    return {
+      radius: parseFloat(s.borderRadius),
+      left: parseFloat(s.borderLeftWidth),
+      right: parseFloat(s.borderRightWidth),
+      bottom: parseFloat(s.borderBottomWidth),
+      top: parseFloat(s.borderTopWidth),
+    };
+  });
+  expect(rowStyle.radius, "no card radius").toBe(0);
+  expect(rowStyle.left, "no left border").toBe(0);
+  expect(rowStyle.right, "no right border").toBe(0);
+  expect(rowStyle.bottom, "no bottom border").toBe(0);
+  expect(rowStyle.top, "the ruled hairline").toBeGreaterThan(0);
+  await expect(updateRow.locator(".media-update-mark")).toHaveCount(0);
 
   if (shotsDir) {
     mkdirSync(shotsDir, { recursive: true });
@@ -252,6 +289,59 @@ test("Today under Almanac at 390px dark: CJK ledger titles wrap, nothing overflo
     });
   }
   expect(unknown).toEqual([]);
+});
+
+test("Today under Almanac: a day without a daily row says what is missing", async ({
+  page,
+}) => {
+  const { bareDay, unknown } = await installAlmanacTodayFixtures(page);
+  await storeAlmanac(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(`/today?date=${bareDay}`);
+
+  // The day has records (sessions, sleep) but no daily row, so the figures
+  // column says which figures are missing instead of drawing a blank body.
+  const figures = page.getByRole("region", {
+    name: "The day in figures",
+    exact: true,
+  });
+  await expect(figures).toBeVisible();
+  await expect(
+    figures.getByText("No activity rings recorded for this day."),
+  ).toBeVisible();
+  await expect(
+    figures.getByText("No steps recorded for this day."),
+  ).toBeVisible();
+  await expect(figures.locator(".fig")).toHaveCount(0);
+  const activities = page.getByRole("region", {
+    name: "Activities",
+    exact: true,
+  });
+  await expect(
+    activities.getByRole("button", { name: /Morning Walk/ }),
+  ).toBeVisible();
+  expect(unknown).toEqual([]);
+});
+
+test("Today under Almanac: a briefing that begins with a letter keeps its drop cap", async ({
+  page,
+}) => {
+  const { noGoalsDay } = await installAlmanacTodayFixtures(page);
+  await storeAlmanac(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(`/today?date=${noGoalsDay}`);
+
+  const lede = page
+    .getByRole("region", { name: "Briefing", exact: true })
+    .locator("p.lede");
+  await expect(lede).toContainText("No goal recorded against Move.");
+  const sizes = await lede.evaluate((node) => ({
+    paragraph: parseFloat(getComputedStyle(node).fontSize),
+    firstLetter: parseFloat(getComputedStyle(node, "::first-letter").fontSize),
+  }));
+  expect(sizes.firstLetter).toBeGreaterThan(sizes.paragraph * 2);
 });
 
 test("Today under Almanac holds rendered text contrast in light and dark", async ({

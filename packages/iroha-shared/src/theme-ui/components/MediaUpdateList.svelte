@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { MediaChange } from "../../domain/media";
-  import { formatDateOnly } from "../../format/format";
+  import { secondaryOriginalTitle } from "../../domain/media";
   import {
-    mediaProgressSummary,
-    secondaryOriginalTitle,
-  } from "../../domain/media";
+    mediaUpdateBasisLabel as basisLabel,
+    mediaUpdateDateLabel as dateLabel,
+    mediaUpdateLabel as updateLabel,
+  } from "./media-update";
 
   let {
     updates,
@@ -13,35 +14,6 @@
     updates: MediaChange[];
     onOpenMedia?: (id: string) => void;
   } = $props();
-
-  function basisLabel(update: MediaChange): string {
-    if (update.time_basis === "provider_activity") return "Provider activity";
-    if (update.time_basis === "source_date") return "Source date";
-    return update.time_basis.replaceAll("_", " ");
-  }
-
-  function updateLabel(update: MediaChange): string {
-    const kind =
-      update.change_kind === "provider_activity"
-        ? "Activity recorded"
-        : update.progress_percent != null || update.position != null
-          ? "Reading progress"
-          : update.status
-            ? `Status · ${update.status.replaceAll("_", " ")}`
-            : "Library updated";
-    const position =
-      mediaProgressSummary({
-        position: update.position,
-        total: update.total,
-        unit: update.unit,
-        status: update.status,
-      })?.label ?? "";
-    return [kind, position, update.note].filter(Boolean).join(" · ");
-  }
-
-  function dateLabel(update: MediaChange): string {
-    return update.effective_on ?? formatDateOnly(update.effective_at);
-  }
 </script>
 
 <ul class="media-update-list">
