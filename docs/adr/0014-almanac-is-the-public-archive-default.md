@@ -1,6 +1,6 @@
 # ADR-0014: Almanac is the public archive's default design language
 
-- Status: Accepted (owner decided D1–D4 on 2026-12-15)
+- Status: Accepted (owner decided D1–D4 on 2026-12-15; amended later the same day — D3 reversed, Briefing removed, see below)
 - Date: 2026-12-15
 - Scope: the first-paint default on the public archive routes, the public theme registry, and the stored-choice preview
 
@@ -22,6 +22,16 @@ The owner decided D1–D4 on 2026-12-15.
 - D4: the masthead keeps the prototype copy.
 
 This ADR records D1–D4 and lands D1 as the public archive's first-paint default.
+
+## 2026-12-15 amendment: the rings stay, the Briefing goes
+
+Owner feedback on the live rc10 Today preview, the same day D1–D4 were decided:
+
+- **D3 is reversed.** The ruled figures' hairline progress rules give way to the rings again: Today draws the day's three rings as a gauge on the Almanac tokens — a soft-rule track, each arc in the ring's own mark colour — with the value / goal numbers readable beside it in the legend. The goal/baseline shaping stays the shared `activityRings`/`ringShape`, so Today and Patterns cannot drift.
+- **The Briefing is removed.** It restated what the figures and columns already said; the media ledger takes the full row, and the drop-cap lede (`briefingLede`, `DropCap.svelte`) is gone with it.
+- **The "goal from <date>" provenance wording is removed** in both languages (Almanac's figure notes and Grapher's ring legend): a goal reads as the goal. The median and missing-goal notes stay.
+
+D1, D2 and D4 are unchanged.
 
 ## How it works
 

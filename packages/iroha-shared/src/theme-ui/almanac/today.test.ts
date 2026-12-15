@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityRing } from "../../view-contracts/daily-view";
 import {
-  briefingLede,
   clockTime,
   dateline,
   figureGoal,
@@ -58,53 +57,13 @@ describe("almanac today helpers", () => {
     expect(figureGoal(ring({ goal: 0 }), "none")).toBeUndefined();
   });
 
-  it("figureNote carries the goal's provenance", () => {
-    expect(figureNote(ring({ goalAsOf: "2026-11-07" }), "goal", 85)).toBe(
-      "goal from Nov 7",
-    );
-    expect(figureNote(ring(), "goal", 85)).toBe("85% of goal");
-    expect(figureNote(ring(), "goal", 100)).toBe("goal met");
-    expect(figureNote(ring(), "baseline", 85)).toBe(
-      "no goal recorded · 28-day median",
-    );
-    expect(figureNote(ring({ goal: 0 }), "none", 0)).toBe(
-      "no goal recorded · no recent history",
-    );
-  });
-
-  it("briefingLede states the recorded facts and nothing invented", () => {
-    expect(
-      briefingLede({
-        rings: [ring()],
-        mainNight: { asleep_s: 26295, efficiency: 0.97 },
-        sessions: 2,
-        mediaRecords: 4,
-      }),
-    ).toBe(
-      "512 of 600 kcal toward Move (85%). Slept 7 h 18 min at 97% efficiency. 2 sessions logged. 4 media records.",
-    );
-  });
-
-  it("briefingLede says a met, median-judged or missing goal", () => {
-    expect(
-      briefingLede({ rings: [ring({ value: 620 })], sessions: 0 }),
-    ).toContain("Move goal met.");
-    expect(
-      briefingLede({ rings: [ring({ goal: 0, baseline: 600 })], sessions: 0 }),
-    ).toContain(
-      "512 kcal against a 600 kcal 28-day median for Move; no goal recorded.",
-    );
-    expect(briefingLede({ rings: [ring({ goal: 0 })], sessions: 0 })).toContain(
-      "No goal recorded against Move.",
-    );
-  });
-
-  it("briefingLede singularises one record and omits empty media", () => {
-    // No rings at all means no daily record: the lede says nothing about Move.
-    expect(briefingLede({ rings: [], sessions: 1 })).toBe("1 session logged.");
-    expect(briefingLede({ rings: [], sessions: 0 })).toBe("0 sessions logged.");
-    expect(briefingLede({ rings: [], sessions: 0, mediaRecords: 1 })).toContain(
-      "1 media record.",
-    );
+  it("figureNote carries the goal, the median, or the missing history", () => {
+    // The "goal from <date>" wording is gone (owner decision 2026-12-15,
+    // with the ADR-0014 amendment): a goal reads as the goal, whatever day
+    // it was recorded on.
+    expect(figureNote("goal", 85)).toBe("85% of goal");
+    expect(figureNote("goal", 100)).toBe("goal met");
+    expect(figureNote("baseline", 85)).toBe("no goal recorded · 28-day median");
+    expect(figureNote("none", 0)).toBe("no goal recorded · no recent history");
   });
 });

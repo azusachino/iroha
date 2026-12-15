@@ -1,17 +1,13 @@
 <script lang="ts">
-  // One ruled Almanac figure for the day in figures (D3): a large serif
-  // number, its goal beside it, a muted provenance line, and a hairline
-  // progress rule under the row — the ring gauge's replacement, so the day's
-  // progress reads as set figures, never a radial arc. `pct` omitted means
-  // the figure has nothing to progress against (steps, distance) and no rule
-  // is drawn.
+  // One ruled Almanac figure for the day in figures: a large serif number
+  // with its goal beside it. The hairline progress rule was removed with the
+  // 2026-12-15 amendment to ADR-0014 (D3 reversed): the ring gauge carries
+  // the day's progress, so a figure states the record and no longer draws a
+  // fill bar.
   let {
     label,
     value,
     goal,
-    note,
-    pct,
-    color,
   }: {
     /** The small-caps key naming the figure (Move, Exercise, Steps). */
     label: string;
@@ -19,12 +15,6 @@
     value: string;
     /** The goal beside the number, e.g. "/ 600 kcal". */
     goal?: string;
-    /** The muted provenance line, e.g. "goal from Nov 7". */
-    note?: string;
-    /** Progress toward the goal, 0–100. Omit for a figure without one. */
-    pct?: number;
-    /** The progress rule's fill colour (the ring's own mark colour). */
-    color?: string;
   } = $props();
 </script>
 
@@ -34,14 +24,6 @@
     {#if goal}<span class="g">{goal}</span>{/if}
     <span class="l">{label}</span>
   </p>
-  {#if pct != null}
-    <div class="prog" aria-hidden="true">
-      <i
-        style={`width:${Math.min(100, Math.max(0, pct))}%;background:${color ?? "var(--almanac-accent)"}`}
-      ></i>
-    </div>
-  {/if}
-  {#if note}<span class="note">{note}</span>{/if}
 </div>
 
 <style>
@@ -78,22 +60,6 @@
     text-transform: uppercase;
     color: var(--almanac-ink);
     text-align: end;
-  }
-  .prog {
-    height: 3px;
-    background: var(--almanac-rule-soft);
-    margin-block-start: calc(var(--space-1) * -1);
-    margin-block-end: var(--space-2);
-  }
-  .prog i {
-    display: block;
-    height: 100%;
-  }
-  .note {
-    display: block;
-    font-family: var(--font-sans);
-    font-size: var(--type-caption);
-    color: var(--almanac-ink-muted);
   }
   @media (max-width: 768px) {
     .n {

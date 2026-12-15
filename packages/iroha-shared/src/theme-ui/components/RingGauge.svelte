@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { ActivityRing } from "../../view-contracts/daily-view";
-  import { formatDateShort } from "../../format/format";
   import { ringShape, type RingMode } from "./RingGauge";
   // Apple-style concentric activity rings. Form = progress-to-goal, so the
   // honest mark is a radial gauge. Arcs use the validated MARK-tier trio
@@ -19,16 +18,14 @@
     return Number.isFinite(value) ? Math.round(value).toLocaleString() : "—";
   }
 
-  // detail states how the value was judged, in words: a goal, a carried goal
-  // with the day it was recorded, or a trailing median because no goal was
-  // ever recorded. Never an error tone -- a missing goal is a missing setting,
-  // not a failed day.
+  // detail states how the value was judged, in words: a goal, or a trailing
+  // median because no goal was ever recorded. The carried-goal provenance
+  // line ("goal from <date>") was removed by owner decision 2026-12-15,
+  // with the ADR-0014 amendment. Never an error tone -- a missing goal is a
+  // missing setting, not a failed day.
   function detail(ring: Ring, mode: RingMode): string {
     if (mode === "goal") {
-      const suffix = ring.goalAsOf
-        ? ` · goal from ${formatDateShort(ring.goalAsOf)}`
-        : "";
-      return `/${display(ring.goal)} ${ring.unit}${suffix}`;
+      return `/${display(ring.goal)} ${ring.unit}`;
     }
     if (mode === "baseline") {
       return `${ring.unit} · no goal recorded · vs your 28-day median ${display(ring.baseline ?? 0)} ${ring.unit}`;
