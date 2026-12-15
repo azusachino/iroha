@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { categoryColor } from "@iroha/shared/domain/category-color";
 import { sportColor } from "@iroha/shared/domain/sport";
-import { useDesignLanguage } from "./design-language";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { measurePilotPage } from "./pilot-measurements";
 import { PUBLIC_BASE_URL } from "../playwright.config";
@@ -52,10 +51,6 @@ for (const mode of ["light", "dark"] as const) {
     page,
   }) => {
     await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
-    // The shared palette's identities are Grapher tokens: opt both hosts in
-    // explicitly, now that an unstored public host renders Almanac (ADR
-    // 0014) and Almanac resolves --text-muted to its own muted ink.
-    useDesignLanguage(page, "grapher");
     const privateFixture = await installPilotFixtures(page, "expenses");
     await page.goto("/expenses?date=2026-08&currency=JPY");
     await expect(

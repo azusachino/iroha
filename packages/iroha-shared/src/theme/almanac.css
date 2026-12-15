@@ -53,18 +53,6 @@ html:root[data-language="almanac"] {
   --tile-shadow: none;
   --tile-shadow-hover: none;
   --tile-rim: none;
-  /* The cockpit's own controls and the shared primitives it renders read
-     Grapher's surface, border and text tokens; under Almanac they resolve
-     to the broadsheet's paper, rule and ink, so a card or control inside an
-     Almanac composition never wears a Grapher colour (owner feedback on
-     live rc10, 2026-12-15: Today reads as one page). The glow is flat: a
-     shadow that paints nothing. */
-  --surface: var(--almanac-paper);
-  --surface-2: var(--almanac-paper);
-  --border: var(--almanac-rule-soft);
-  --text: var(--almanac-ink);
-  --text-muted: var(--almanac-ink-muted);
-  --accent-glow: 0 0 0 0 transparent;
 
   /* Domain mark colours, valued for the charcoal paper. The vermilion/slate
      pair carries the identity; the series families keep their hues from the
@@ -144,13 +132,6 @@ html:root[data-language="almanac"][data-theme="light"] {
   --tile-shadow: none;
   --tile-shadow-hover: none;
   --tile-rim: none;
-  /* See the dark block: cockpit surfaces resolve to the broadsheet. */
-  --surface: var(--almanac-paper);
-  --surface-2: var(--almanac-paper);
-  --border: var(--almanac-rule-soft);
-  --text: var(--almanac-ink);
-  --text-muted: var(--almanac-ink-muted);
-  --accent-glow: 0 0 0 0 transparent;
 
   /* Domain mark colours, valued for the warm paper: darkened series hues so
      each mark holds 3:1 on cream, with the vermilion/slate pair leading. */
@@ -200,4 +181,25 @@ html:root[data-language="almanac"][data-theme="light"] {
   --chart-pace: #047857;
   --chart-heart-rate: #be123c;
   --chart-elevation: #0369a1;
+}
+
+/* The cockpit's own controls and the shared primitives the Today
+   composition renders read Grapher's surface, border and text tokens; inside
+   Today they resolve to the broadsheet's paper, rule and ink, so a card or
+   control inside the composition never wears a Grapher colour (owner
+   feedback on live rc10, 2026-12-15: Today reads as one page). The glow is
+   flat: a shadow that paints nothing. The remap is scoped to the Today
+   composition and its children — every other Almanac surface (the public
+   archive included) keeps the shared tokens exactly as the base defined
+   them; a root-level remap recoloured categoryColor("other") there
+   (verifier finding, slice 56 round 1). One rule serves both modes: the
+   declarations only name --almanac-* tokens, which the mode blocks above
+   value per mode. */
+html:root[data-language="almanac"] .almanac-today {
+  --surface: var(--almanac-paper);
+  --surface-2: var(--almanac-paper);
+  --border: var(--almanac-rule-soft);
+  --text: var(--almanac-ink);
+  --text-muted: var(--almanac-ink-muted);
+  --accent-glow: 0 0 0 0 transparent;
 }
