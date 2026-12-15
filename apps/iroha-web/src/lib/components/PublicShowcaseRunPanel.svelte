@@ -4,8 +4,10 @@
   import MonthlyBarChart from "@iroha/shared/components/MonthlyBarChart.svelte";
   import YearProgressChart from "@iroha/shared/components/YearProgressChart.svelte";
   import SportBadge from "@iroha/shared/components/SportBadge.svelte";
-  import StatTile from "@iroha/shared/components/StatTile.svelte";
-  import PanelFrame from "@iroha/shared/components/PanelFrame.svelte";
+  import {
+    effectivePublicLanguage,
+    getPublicRunComposition,
+  } from "@iroha/shared/theme-ui/public-registry";
   import {
     formatHumanDuration,
     formatMetricValue,
@@ -17,6 +19,134 @@
   import type { ShowcaseState } from "$lib/public/showcase-state.svelte";
 
   let { state }: { state: ShowcaseState } = $props();
+
+  // The language picks the tab's wrappers once at mount — the figure behind
+  // each stat and the section behind each chart panel — by the same rule the
+  // shell, frame and other panels use: nothing on the public path changes
+  // html[data-language], so the tab never flashes a second language. The
+  // data wiring and the markup below stay shared; only these swap.
+  const Run = getPublicRunComposition(effectivePublicLanguage());
+  const StatTile = Run.statFigure;
+  const StatRow = Run.statRow;
+  const PanelFrame = Run.section;
+  // Almanac's composition carries the whole-row stat row; its presence
+  // marks the language, whose ruled sections label each panel themselves —
+  // the charts and sections below drop their own headings and cards there
+  // and keep them under Grapher.
+  const isAlmanac = StatRow !== undefined;
+
+  // The ruled sections' labels carry the year, so one heading per panel
+  // follows a year switch; Grapher's PanelFrame renders no heading, so its
+  // labels stay the bare names they have always been.
+  const cumulativeLabel = $derived(
+    isAlmanac
+      ? `Cumulative distance — ${state.selectedYear}`
+      : "Cumulative distance",
+  );
+  const monthlyLabel = $derived(
+    isAlmanac
+      ? `Monthly observations — ${state.selectedYear}`
+      : "Monthly observations",
+  );
+  const sportLabel = $derived(
+    isAlmanac
+      ? `Activities by sport — ${state.selectedYear}`
+      : "Activities by sport",
+  );
+
+  // The routes and table wiring is shared; only the wrapper around each
+  // differs by language, so the props derive once and both branches spread
+  // them — the branches cannot drift apart.
+  const routeProps = $derived({
+    routesLoading: state.routesLoading,
+    filteredRoutes: state.routeReadings.filteredRoutes,
+    mappedRoutes: state.routeReadings.mappedRoutes,
+    cityGroups: state.routeReadings.cityGroups,
+    maxRunCount: state.routeReadings.maxRunCount,
+    hasPendingLocations: state.routeReadings.hasPendingLocations,
+    selectedYear: state.selectedYear,
+    sportFilter: state.sportFilter,
+    cityFilter: state.cityFilter,
+    onToggleCity: (city: string) => state.toggleCity(city),
+    onClearCity: () => state.clearCity(),
+  });
+  const tableProps = $derived({
+    filteredCount: state.filteredActivities.length,
+    totalSortedCount: state.sortedActivities.length,
+    visibleActivities: state.visibleActivities,
+    sorting: state.sorting,
+    sportFilter: state.sportFilter,
+    hasMore: state.hasMoreActivities,
+    activityHref: state.activityHref,
+    onToggleSort: state.toggleSort,
+    onLoadMore: state.loadMore,
+  });
+
+  // The five figures, in the order the tiles render them: one derivation
+  // feeds both languages' stat rows, so the figures can never disagree with
+  // the tiles they replace. `accent` is Grapher's per-tile hue; Almanac's
+  // ruled row reads none of it.
+  type RunStatFigure = {
+    key: string;
+    label: string;
+    accent: string;
+    value: string;
+    sub?: string;
+    context?: string;
+  };
+  const statFigures: RunStatFigure[] = $derived([
+    {
+      key: "distance",
+      label: "Distance",
+      accent: "#00e5bf",
+      value: state.distanceValue,
+      sub: state.distanceSub,
+      context: state.summaryContext,
+    },
+    {
+      key: "activities",
+      label: "Activities",
+      accent: "#f59e0b",
+      value: formatMetricValue(
+        state.selectedYearTotals.activity_count,
+        "count",
+      ),
+      context: state.summaryContext,
+    },
+    {
+      key: "running",
+      label: "Running count",
+      accent: "#38bdf8",
+      value: formatMetricValue(state.selectedYearRunningCount, "count"),
+      context: state.selectedYear
+        ? `${state.selectedYear} · All running records`
+        : "No records",
+    },
+    {
+      key: "moving",
+      label: "Moving time",
+      accent: "#f43f5e",
+      sub: populationCaption(
+        state.selectedYearTotals.moving_time_known_count,
+        state.selectedYearTotals.activity_count,
+        "Moving time",
+      ),
+      context: state.summaryContext,
+      value: formatHumanDuration(state.selectedYearTotals.moving_time_s),
+    },
+    {
+      key: "elapsed",
+      label: "Elapsed time",
+      accent: "#a78bfa",
+      sub: populationCaption(
+        state.selectedYearTotals.duration_known_count,
+        state.selectedYearTotals.activity_count,
+        "Elapsed time",
+      ),
+      context: state.summaryContext,
+      value: formatHumanDuration(state.selectedYearTotals.duration_s),
+    },
+  ]);
 </script>
 
 <div
@@ -26,71 +156,50 @@
   aria-labelledby="archive-tab-run"
   tabindex="0"
 >
-  <div class="stat-grid">
-    <div class="stat-tile-wrap" style="--accent: #00e5bf;">
-      <StatTile
-        label="Distance"
-        value={state.distanceValue}
-        sub={state.distanceSub}
-        context={state.summaryContext}
-      />
+  {#if StatRow}
+    <!-- Almanac: the whole row is the language's ruled stat row. -->
+    <StatRow figures={statFigures} ariaLabel="Running in numbers" columns={5} />
+  {:else}
+    <!-- Grapher keeps its tiled stat grid in the panel itself. -->
+    <div class="stat-grid">
+      {#each statFigures as figure (figure.key)}
+        <div class="stat-tile-wrap" style={`--accent: ${figure.accent}`}>
+          <StatTile
+            label={figure.label}
+            value={figure.value}
+            sub={figure.sub}
+            context={figure.context}
+          />
+        </div>
+      {/each}
     </div>
-    <div class="stat-tile-wrap" style="--accent: #f59e0b;">
-      <StatTile
-        label="Activities"
-        context={state.summaryContext}
-        value={formatMetricValue(
-          state.selectedYearTotals.activity_count,
-          "count",
-        )}
-      />
-    </div>
-    <div class="stat-tile-wrap" style="--accent: #38bdf8;">
-      <StatTile
-        label="Running count"
-        value={formatMetricValue(state.selectedYearRunningCount, "count")}
-        context={state.selectedYear
-          ? `${state.selectedYear} · All running records`
-          : "No records"}
-      />
-    </div>
-    <div class="stat-tile-wrap" style="--accent: #f43f5e;">
-      <StatTile
-        label="Moving time"
-        context={state.summaryContext}
-        sub={populationCaption(
-          state.selectedYearTotals.moving_time_known_count,
-          state.selectedYearTotals.activity_count,
-          "Moving time",
-        )}
-        value={formatHumanDuration(state.selectedYearTotals.moving_time_s)}
-      />
-    </div>
-    <div class="stat-tile-wrap" style="--accent: #a78bfa;">
-      <StatTile
-        label="Elapsed time"
-        context={state.summaryContext}
-        sub={populationCaption(
-          state.selectedYearTotals.duration_known_count,
-          state.selectedYearTotals.activity_count,
-          "Elapsed time",
-        )}
-        value={formatHumanDuration(state.selectedYearTotals.duration_s)}
-      />
-    </div>
-  </div>
+  {/if}
 
-  <ActivityHeatmap
-    days={state.activeDays}
-    endDay={state.latestDay}
-    embedded={false}
-  />
+  {#if StatRow}
+    <!-- Almanac: the heatmap sits in the ruled section that labels it, so
+         its own card and heading drop away (embedded). -->
+    <PanelFrame label="Activity history">
+      <ActivityHeatmap
+        days={state.activeDays}
+        endDay={state.latestDay}
+        embedded
+      />
+    </PanelFrame>
+  {:else}
+    <!-- Grapher keeps the heatmap's own bordered card and heading. -->
+    <ActivityHeatmap
+      days={state.activeDays}
+      endDay={state.latestDay}
+      embedded={false}
+    />
+  {/if}
 
   {#if state.years.length > 0 && state.selectedYear}
     <div class="analytics-grid">
-      <PanelFrame label="Cumulative distance">
+      <PanelFrame label={cumulativeLabel}>
         <YearProgressChart
           embedded
+          heading={!isAlmanac}
           byMonth={state.monthlyAll}
           year={state.selectedYear}
           sportName={state.sportFilter
@@ -98,9 +207,10 @@
             : undefined}
         />
       </PanelFrame>
-      <PanelFrame label="Monthly observations">
+      <PanelFrame label={monthlyLabel}>
         <MonthlyBarChart
           embedded
+          heading={!isAlmanac}
           points={state.monthSlots.map((slot) => ({
             label: slot.label,
             value: slot.bucket?.[state.monthMetric] ?? 0,
@@ -113,11 +223,15 @@
   {/if}
 
   {#if state.sportBuckets.length > 0}
-    <PanelFrame label="Activities by sport">
+    <PanelFrame label={sportLabel}>
       <section class="by-sport">
-        <div class="section-kicker eyebrow">
-          {state.selectedYear} by sport
-        </div>
+        {#if !isAlmanac}
+          <!-- Grapher's only visible title; Almanac's ruled label names
+               the panel, so the kicker would double it there. -->
+          <div class="section-kicker eyebrow">
+            {state.selectedYear} by sport
+          </div>
+        {/if}
         {#each state.sportBuckets as sport (sport.key)}
           <button
             type="button"
@@ -147,32 +261,33 @@
     </PanelFrame>
   {/if}
 
-  <PublicRoutesSection
-    bind:sectionEl={state.routesSectionEl}
-    routesLoading={state.routesLoading}
-    filteredRoutes={state.routeReadings.filteredRoutes}
-    mappedRoutes={state.routeReadings.mappedRoutes}
-    cityGroups={state.routeReadings.cityGroups}
-    maxRunCount={state.routeReadings.maxRunCount}
-    hasPendingLocations={state.routeReadings.hasPendingLocations}
-    selectedYear={state.selectedYear}
-    sportFilter={state.sportFilter}
-    cityFilter={state.cityFilter}
-    onToggleCity={state.toggleCity}
-    onClearCity={() => state.clearCity()}
-  />
+  {#if StatRow}
+    <!-- Almanac: the routes section drops its own heading and Grapher's
+         bordered PanelFrames; the ruled section labels the panel. -->
+    <PanelFrame label="Routes & cities">
+      <PublicRoutesSection
+        {...routeProps}
+        embedded
+        bind:sectionEl={state.routesSectionEl}
+      />
+    </PanelFrame>
+  {:else}
+    <PublicRoutesSection
+      {...routeProps}
+      bind:sectionEl={state.routesSectionEl}
+    />
+  {/if}
 
-  <PublicActivityTable
-    filteredCount={state.filteredActivities.length}
-    totalSortedCount={state.sortedActivities.length}
-    visibleActivities={state.visibleActivities}
-    sorting={state.sorting}
-    sportFilter={state.sportFilter}
-    hasMore={state.hasMoreActivities}
-    activityHref={state.activityHref}
-    onToggleSort={state.toggleSort}
-    onLoadMore={state.loadMore}
-  />
+  {#if StatRow}
+    <!-- Almanac: the table drops its own heading and Grapher's bordered
+         PanelFrame; the ruled section labels the panel, and the records
+         region keeps its keyboard semantics. -->
+    <PanelFrame label="Activities">
+      <PublicActivityTable {...tableProps} embedded />
+    </PanelFrame>
+  {:else}
+    <PublicActivityTable {...tableProps} />
+  {/if}
 </div>
 
 <style>

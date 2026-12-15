@@ -42,8 +42,19 @@ export const GRAPHER_THEME: ThemeDefinition<ThemeComponents> = {
   components: GRAPHER_COMPONENTS,
 };
 
+// Almanac is a preview: it owns no routes and no renderers yet, so every
+// accessor falls back to Grapher's composition until its own land.
+export const ALMANAC_THEME: ThemeDefinition<ThemeComponents> = {
+  identity: THEME_IDENTITIES.almanac,
+  implementation: "preview",
+  primitives: { periodControl: { appearance: "almanac" } },
+  routes: [],
+  components: {},
+};
+
 export const THEME_DEFINITIONS: readonly ThemeDefinition<ThemeComponents>[] = [
   GRAPHER_THEME,
+  ALMANAC_THEME,
 ];
 
 export { isDesignLanguage };
@@ -51,10 +62,23 @@ export { isDesignLanguage };
 export function getThemeDefinition(
   language: DesignLanguage,
 ): ThemeDefinition<ThemeComponents> {
-  if (language !== "grapher") {
+  const definition = THEME_DEFINITIONS.find(
+    (theme) => theme.identity.id === language,
+  );
+  if (!definition) {
     throw new Error(`Unknown Iroha design language: ${language}`);
   }
-  return GRAPHER_THEME;
+  return definition;
+}
+
+/** The one fallback: a language that does not own a page renderer renders
+ * Grapher's, so no caller ever receives undefined for a known language. */
+export function getThemeComponent(
+  language: DesignLanguage,
+  route: ThemeRoute,
+): ThemeComponents[ThemeRoute] {
+  const component = getThemeDefinition(language).components[route];
+  return component ?? GRAPHER_COMPONENTS[route];
 }
 
 export function hasThemeRoute(

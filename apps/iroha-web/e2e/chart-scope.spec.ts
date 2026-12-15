@@ -2,6 +2,13 @@ import { expect, test } from "@playwright/test";
 import { PUBLIC_BASE_URL } from "../playwright.config";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { inspectPilotCharts } from "./pilot-charts";
+import { useDesignLanguage } from "./design-language";
+
+// Every test here drives the Grapher year select, which is no longer the
+// archive's default control; store Grapher before every load (ADR 0014).
+test.beforeEach(async ({ page }) => {
+  await useDesignLanguage(page, "grapher");
+});
 
 for (const mode of ["light", "dark"] as const) {
   test(`public ${mode} cumulative chart removes years outside the selected comparison`, async ({

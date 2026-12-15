@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { PUBLIC_BASE_URL } from "../playwright.config";
 import { installPilotFixtures } from "./pilot-fixtures";
+import { useDesignLanguage } from "./design-language";
+
+// This spec pins Grapher's public markup, which is no longer the default on
+// the archive: store Grapher before every load (ADR 0014).
+test.beforeEach(async ({ page }) => {
+  await useDesignLanguage(page, "grapher");
+});
 
 const anime = [
   {

@@ -2,6 +2,13 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { PUBLIC_BASE_URL } from "../playwright.config";
 import { installPilotFixtures } from "./pilot-fixtures";
 import type { PublicMediaEntry } from "@iroha/shared/domain/public-media";
+import { useDesignLanguage } from "./design-language";
+
+// This spec pins Grapher's public markup, which is no longer the default on
+// the archive: store Grapher before every load (ADR 0014).
+test.beforeEach(async ({ page }) => {
+  await useDesignLanguage(page, "grapher");
+});
 
 // The four showcase media charts (slice 28): completions by month, scores,
 // formats and year-over-year totals, on every media tab, in both color

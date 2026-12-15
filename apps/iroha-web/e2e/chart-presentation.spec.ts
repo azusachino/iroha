@@ -2,12 +2,16 @@ import { expect, test } from "@playwright/test";
 import { PUBLIC_BASE_URL } from "../playwright.config";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { inspectPilotCharts } from "./pilot-charts";
+import { useDesignLanguage } from "./design-language";
 
 for (const pilot of ["overview", "expenses", "public"] as const) {
   test(`${pilot} plots retain data while live motion and mode preferences change`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    // The public pilot records Grapher's plots, which is no longer the
+    // archive default; opt in (ADR 0014).
+    await useDesignLanguage(page, "grapher");
     const fixture = await installPilotFixtures(page, pilot);
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.stack ?? error.message));

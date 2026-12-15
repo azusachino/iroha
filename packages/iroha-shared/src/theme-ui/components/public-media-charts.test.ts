@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { PublicMediaEntry } from "../../domain/public-media";
 import {
+  mediaFamilyStats,
   mediaFormatSplit,
   mediaScoreBars,
   monthlyMediaCompletions,
   yearlyMediaTotals,
-} from "./public-media";
+} from "./public-media-charts";
 
 function entry(overrides: Partial<PublicMediaEntry>): PublicMediaEntry {
   return {
@@ -196,10 +197,44 @@ describe("yearlyMediaTotals", () => {
   });
 
   it("drops years the family has no count for", () => {
-    const totals = yearlyMediaTotals(
-      [{ year: 2026, anime: 0 }],
-      "podcasts",
-    );
+    const totals = yearlyMediaTotals([{ year: 2026, anime: 0 }], "podcasts");
     expect(totals).toEqual([]);
+  });
+});
+
+describe("mediaFamilyStats", () => {
+  it("counts the selected year's entries by status", () => {
+    const stats = mediaFamilyStats(
+      [
+        entry({ id: "m1", status: "completed" }),
+        entry({ id: "m2", status: "in_progress" }),
+        entry({ id: "m3", status: "in_progress" }),
+      ],
+      [],
+      "anime",
+    );
+    expect(stats).toEqual({
+      titles: 3,
+      completed: 1,
+      inProgress: 2,
+      filed: 0,
+    });
+  });
+
+  it("sums the family's filed counts over the published years, like the yearly chart", () => {
+    const stats = mediaFamilyStats(
+      [entry({})],
+      [
+        { year: 2025, activities: 1, books: 2, anime: 7, games: 0, manga: 9 },
+        { year: 2026, activities: 2, books: 1, anime: 3, games: 5, manga: 0 },
+      ],
+      "anime",
+    );
+    expect(stats.filed).toBe(10);
+  });
+
+  it("ignores rows the yearly chart would drop", () => {
+    const stats = mediaFamilyStats([], [{ year: 2026, anime: 0 }], "podcasts");
+    expect(stats.filed).toBe(0);
   });
 });

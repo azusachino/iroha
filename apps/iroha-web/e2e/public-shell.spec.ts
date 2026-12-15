@@ -3,6 +3,13 @@
 import { expect, test } from "@playwright/test";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { fakeSession, signedOut } from "./session";
+import { useDesignLanguage } from "./design-language";
+
+// This spec pins Grapher's public markup, which is no longer the default on
+// the archive: store Grapher before every load (ADR 0014).
+test.beforeEach(async ({ page }) => {
+  await useDesignLanguage(page, "grapher");
+});
 
 // Built chunks are named after their route component (Expenses.css); in dev
 // every cockpit module lives under the (cockpit) group. Either signals a leak.

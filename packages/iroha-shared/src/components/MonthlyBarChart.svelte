@@ -22,11 +22,13 @@
     metric,
     year,
     embedded = false,
+    heading = true,
   }: {
     points: { label: string; value: number }[];
     metric: Metric;
     year: string;
     embedded?: boolean;
+    heading?: boolean;
   } = $props();
 
   let chartContainer = $state<HTMLDivElement>();
@@ -159,9 +161,13 @@
 </script>
 
 <section class="month-chart" class:tile={!embedded} class:embedded>
-  <div class="month-chart-head">
-    Monthly {metric === "distance_m" ? "distance" : "activities"} — {year}
-  </div>
+  <!-- `heading` drops this line for a wrapper that labels the panel itself
+       (the public archive's ruled sections). -->
+  {#if heading}
+    <div class="month-chart-head">
+      Monthly {metric === "distance_m" ? "distance" : "activities"} — {year}
+    </div>
+  {/if}
   <div
     class="chart"
     bind:this={chartContainer}

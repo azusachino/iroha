@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildMonthlyDistanceSeries } from "@iroha/shared/theme-ui/grapher/monthly-distance";
+import { buildMonthlyDistanceSeries } from "@iroha/shared/theme-ui/components/monthly-distance";
 
 describe("buildMonthlyDistanceSeries", () => {
   it("uses a calendar-month window and fills unreported months with zero", () => {

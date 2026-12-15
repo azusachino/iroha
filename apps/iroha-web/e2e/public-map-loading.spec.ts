@@ -11,6 +11,13 @@ import {
   staticFiles,
 } from "./manifest-helpers";
 import { installPilotFixtures } from "./pilot-fixtures";
+import { useDesignLanguage } from "./design-language";
+
+// This spec pins Grapher's public markup, which is no longer the default on
+// the archive: store Grapher before every load (ADR 0014).
+test.beforeEach(async ({ page }) => {
+  await useDesignLanguage(page, "grapher");
+});
 
 const routes = {
   type: "FeatureCollection",

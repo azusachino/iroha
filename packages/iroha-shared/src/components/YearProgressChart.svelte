@@ -33,7 +33,8 @@
     year,
     sportName,
     embedded = false,
-  }: { byMonth: ActivitySummaryBucket[]; year: string; sportName?: string; embedded?: boolean } =
+    heading = true,
+  }: { byMonth: ActivitySummaryBucket[]; year: string; sportName?: string; embedded?: boolean; heading?: boolean } =
     $props();
 
   let chartContainer = $state<HTMLDivElement>();
@@ -210,21 +211,27 @@
 </script>
 
 <div class="year-progress" class:tile={!embedded} class:embedded>
-  <div class="header">
-    <div class="title">
-      Cumulative {sportName ? `${sportName.toLowerCase()} ` : ""}distance — {year}
+  <!-- `heading` drops this title line for a wrapper that labels the panel
+       itself (the public archive's ruled sections); the delta rides along. -->
+  {#if heading || delta}
+    <div class="header">
+      {#if heading}
+        <div class="title">
+          Cumulative {sportName ? `${sportName.toLowerCase()} ` : ""}distance — {year}
+        </div>
+      {/if}
+      {#if delta}
+        <div class="delta" class:ahead={delta.ahead} class:behind={!delta.ahead}>
+          <span class="arrow">{delta.ahead ? "▲" : "▼"}</span>{formatDistance(
+            Math.abs(delta.diff),
+          )}<span class="delta-sub"
+            >{delta.ahead ? "ahead of" : "behind"}
+            {Number(year) - 1} at {delta.month}</span
+          >
+        </div>
+      {/if}
     </div>
-    {#if delta}
-      <div class="delta" class:ahead={delta.ahead} class:behind={!delta.ahead}>
-        <span class="arrow">{delta.ahead ? "▲" : "▼"}</span>{formatDistance(
-          Math.abs(delta.diff),
-        )}<span class="delta-sub"
-          >{delta.ahead ? "ahead of" : "behind"}
-          {Number(year) - 1} at {delta.month}</span
-        >
-      </div>
-    {/if}
-  </div>
+  {/if}
   {#if !current}
     <p class="muted">No distance recorded for {year}.</p>
   {:else}

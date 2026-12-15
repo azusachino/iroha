@@ -1,129 +1,20 @@
 <script lang="ts">
-  import PanelFrame from "../../components/PanelFrame.svelte";
-  import type { PublicBook } from "../../domain/public-book";
-  import PublicReadingTrend from "./PublicReadingTrend.svelte";
-  import PublicReadingYear from "./PublicReadingYear.svelte";
-  import {
-    monthlyCompletions,
-    visibleBooks,
-    yearlyCompletions,
-  } from "./public-reading";
-
   // The archive owns the calendar scope: the reading panel renders the year it
   // was given and asks for another one instead of filtering a multi-year list.
   // Undated books are not a year either, so they arrive as their own group: the
   // archive counts them from the index and fetches them when the group opens.
-  let {
-    books,
-    years = [],
-    selected,
-    onSelect,
-    undatedCount = 0,
-    undatedStartsOpen = false,
-    undatedBooks = [],
-    undatedLoading = false,
-    undatedFailed = false,
-    onRequestUndated,
-  }: {
-    books: PublicBook[];
-    years?: { year: number; books: number }[];
-    selected?: string;
-    onSelect?: (scope: string) => void;
-    undatedCount?: number;
-    undatedStartsOpen?: boolean;
-    undatedBooks?: PublicBook[];
-    undatedLoading?: boolean;
-    undatedFailed?: boolean;
-    onRequestUndated?: () => void;
-  } = $props();
+  // The selection state, the trend window and the quiet undated fetch live in
+  // the shared reading state (components/public-reading-state.svelte.ts), so
+  // Almanac's books composition runs the same behaviour behind its own look.
+  import PanelFrame from "../../components/PanelFrame.svelte";
+  import type { PublicReadingPanelProps } from "../components/public-reading";
+  import { createPublicReadingState } from "../components/public-reading-state.svelte";
+  import PublicReadingTrend from "./PublicReadingTrend.svelte";
+  import PublicReadingYear from "./PublicReadingYear.svelte";
 
-  let selection = $state("");
-  let trendRange = $state("recent");
-  // The trend needs every year's completion count. When the archive supplies
-  // the year index, that is the source: the list itself only holds one year.
-  const yearly = $derived(yearlyCompletions(books, years));
-  // The books the archive handed this panel for the selected year; undated
-  // ones arrive separately, so they are never guessed into a year here.
-  const selectedYear = $derived(selected || selection || yearly[0]?.[0] || "");
-  // Picking a year here asks the archive for that year; the panel never filters
-  // a list it does not own when a scope was supplied.
-  $effect(() => {
-    if (!onSelect) return;
-    const next = selection;
-    if (next && next !== selected) onSelect(next);
-  });
-  const visible = $derived(visibleBooks(books, selectedYear));
-  const monthly = $derived(monthlyCompletions(visible));
-  const maxMonth = $derived(Math.max(1, ...monthly.map(({ count }) => count)));
-  const decades = $derived([
-    ...new Set(yearly.map(([year]) => Math.floor(Number(year) / 10) * 10)),
-  ]);
-  const latestYear = $derived(Number(yearly[0]?.[0] ?? 0));
-  const earliestYear = $derived(Number(yearly[yearly.length - 1]?.[0] ?? 0));
-  const trendStart = $derived(
-    trendRange === "recent"
-      ? Math.max(earliestYear, latestYear - 9)
-      : Math.max(0, Number(trendRange)),
-  );
-  const trendEnd = $derived(
-    trendRange === "recent"
-      ? latestYear
-      : Math.min(latestYear, Number(trendRange) + 9),
-  );
-  const trend = $derived.by(() => {
-    if (!yearly.length) return [];
-    const counts = new Map(yearly);
-    return Array.from(
-      { length: trendEnd - trendStart + 1 },
-      (_, index) => {
-        const year = String(trendStart + index).padStart(4, "0");
-        return { year, count: counts.get(year) ?? 0 };
-      },
-    );
-  });
-  // The archive can re-create this panel when the scope changes (a year change
-  // remounts it), so the window cannot live only in the click that set it: it
-  // follows the selected year, and converges because the year then sits inside
-  // the window it chose.
-  $effect(() => {
-    const scoped = selected;
-    if (!scoped) return;
-    if (!yearly.length) return;
-    const year = Number(scoped);
-    if (!Number.isFinite(year)) return;
-    if (year < trendStart || year > trendEnd) {
-      trendRange = String(Math.floor(year / 10) * 10);
-    }
-  });
-  // A group that opens on arrival must fetch too: the reader's first look at
-  // the panel is already the open state.
-  $effect(() => {
-    if (undatedStartsOpen) onRequestUndated?.();
-  });
-  function chooseYear(year: string) {
-    selection = year;
-    if (Number(year) < trendStart || Number(year) > trendEnd) {
-      trendRange = String(Math.floor(Number(year) / 10) * 10);
-    }
-  }
-  function chooseTrendRange(range: string) {
-    trendRange = range;
-    const start =
-      range === "recent"
-        ? Math.max(earliestYear, latestYear - 9)
-        : Math.max(0, Number(range));
-    const end = range === "recent" ? latestYear : Number(range) + 9;
-    if (
-      !selectedYear ||
-      Number(selectedYear) < start ||
-      Number(selectedYear) > end
-    ) {
-      selection =
-        yearly.find(
-          ([year]) => Number(year) >= start && Number(year) <= end,
-        )?.[0] ?? selection;
-    }
-  }
+  let props: PublicReadingPanelProps = $props();
+
+  const reading = createPublicReadingState(() => props);
 </script>
 
 <PanelFrame label="Reading list">
@@ -136,33 +27,35 @@
       </p>
     </div>
     <div class="total">
-      <strong>{books.length}</strong><span
-        >books finished<br />{onSelect ? selectedYear : "all time"}</span
+      <strong>{props.books.length}</strong><span
+        >books finished<br />{props.onSelect
+          ? reading.selectedYear
+          : "all time"}</span
       >
     </div>
   </header>
 
   <PublicReadingTrend
-    {yearly}
-    {trend}
-    {trendRange}
-    {selectedYear}
-    {decades}
-    onChooseYear={chooseYear}
-    onChooseTrendRange={chooseTrendRange}
+    yearly={reading.yearly}
+    trend={reading.trend}
+    trendRange={reading.trendRange}
+    selectedYear={reading.selectedYear}
+    decades={reading.decades}
+    onChooseYear={reading.chooseYear}
+    onChooseTrendRange={reading.chooseTrendRange}
   />
 
   <PublicReadingYear
-    {selectedYear}
-    {visible}
-    {monthly}
-    {maxMonth}
-    {undatedCount}
-    {undatedStartsOpen}
-    {undatedBooks}
-    {undatedLoading}
-    {undatedFailed}
-    {onRequestUndated}
+    selectedYear={reading.selectedYear}
+    visible={reading.visible}
+    monthly={reading.monthly}
+    maxMonth={reading.maxMonth}
+    undatedCount={props.undatedCount}
+    undatedStartsOpen={props.undatedStartsOpen}
+    undatedBooks={props.undatedBooks}
+    undatedLoading={props.undatedLoading}
+    undatedFailed={props.undatedFailed}
+    onRequestUndated={props.onRequestUndated}
   />
 </PanelFrame>
 
