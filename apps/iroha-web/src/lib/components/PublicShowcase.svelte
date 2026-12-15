@@ -3,36 +3,38 @@
 
   import { formatDateOnly, formatDistance, formatDuration } from "$lib/format";
   import { site } from "$lib/public/site";
-  import type { Activity } from "$lib/public/types";
+  import type { Activity, ShowcaseInitialData } from "$lib/public/types";
   import { formatSport } from "$lib/format";
   import RetryNotice from "@iroha/shared/theme-ui/components/RetryNotice.svelte";
   import {
     effectivePublicLanguage,
+    getPublicShowcaseExtras,
     getPublicShowcaseFrame,
   } from "@iroha/shared/theme-ui/public-registry";
   import BrandMark from "$lib/components/BrandMark.svelte";
   import PublicShowcaseBooksPanel from "$lib/components/PublicShowcaseBooksPanel.svelte";
   import PublicShowcaseMediaPanel from "$lib/components/PublicShowcaseMediaPanel.svelte";
   import PublicShowcaseRunPanel from "$lib/components/PublicShowcaseRunPanel.svelte";
-  import {
-    createShowcaseState,
-    type ShowcaseInitialData,
-  } from "$lib/public/showcase-state.svelte";
+  import { createShowcaseState } from "$lib/public/showcase-state.svelte";
 
   let { initialData }: { initialData?: ShowcaseInitialData } = $props();
-
-  const state = createShowcaseState(() => initialData);
 
   // The frame — brand header, archive metadata, year control and tab bar —
   // belongs to the design language, so the registry selects it once at mount
   // by the same rule the (public) layout applies to the shell. The panels
-  // below stay here; they are the archive's own content.
-  const Frame = getPublicShowcaseFrame(effectivePublicLanguage());
+  // below stay here; they are the archive's own content — except the extra
+  // tab a language contributes beside the data tabs (Almanac's "How it
+  // works"), whose descriptor and panel both arrive from the registry, so
+  // this component never branches on the language itself.
+  const language = effectivePublicLanguage();
+  const Frame = getPublicShowcaseFrame(language);
+  const extras = getPublicShowcaseExtras(language);
+  const state = createShowcaseState(() => initialData, extras?.tab);
   // The shell decides the page's nameplate: Almanac's masthead owns the one
   // h1, so the archive's own states keep their content headings at h2 and
   // never repeat the site name; Grapher has no shell h1, so its headings
   // stay h1 there.
-  const almanacShell = effectivePublicLanguage() === "almanac";
+  const almanacShell = language === "almanac";
   const archiveContext = $derived(
     state.archiveTab === "run"
       ? `Observed year: ${state.selectedYear || "No records"} · ${state.sportFilter ? formatSport(state.sportFilter) : "All sports"}`
@@ -169,6 +171,8 @@
       <PublicShowcaseBooksPanel {state} />
     {:else if state.activeMedia}
       <PublicShowcaseMediaPanel {state} section={state.activeMedia} />
+    {:else if extras && state.archiveTab === extras.tab.id}
+      <extras.panel />
     {/if}
   {/if}
 {/if}

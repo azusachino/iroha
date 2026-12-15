@@ -7,6 +7,7 @@ import {
   getPublicMediaComposition,
   getPublicReadingComposition,
   getPublicRunComposition,
+  getPublicShowcaseExtras,
   getPublicShell,
   getPublicShowcaseFrame,
 } from "./public-registry";
@@ -53,6 +54,15 @@ describe("public-registry", () => {
     expect(almanac.statRow).toBeTypeOf("function");
   });
 
+  it("offers the How it works tab only under Almanac", () => {
+    // Grapher's showcase is unchanged: no extra tab, no extra panel.
+    expect(getPublicShowcaseExtras("grapher")).toBeUndefined();
+    const extras = getPublicShowcaseExtras("almanac");
+    expect(extras?.tab.id).toBe("how");
+    expect(extras?.tab.label).toBe("How it works");
+    expect(extras?.panel).toBeTypeOf("function");
+  });
+
   it("imports only the public shells and frames, never the cockpit registry", () => {
     // The tier-2 invariant: the public path resolves its shell and its
     // showcase frame through this file, so this file must not pull any
@@ -81,6 +91,8 @@ describe("public-registry", () => {
         "./almanac/StatFigure.svelte",
         "./almanac/StatRow.svelte",
         "./almanac/RuledSection.svelte",
+        "./almanac/HowItWorks.svelte",
+        "./almanac/how-it-works",
       ]),
     );
     for (const specifier of imports) {
