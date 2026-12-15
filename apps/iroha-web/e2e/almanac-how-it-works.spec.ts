@@ -145,7 +145,7 @@ for (const [width, mode] of [
   [1280, "light"],
   [390, "dark"],
 ] as const) {
-  test(`almanac how-it-works ${mode} ${width}px: no overflow, rendered contrast`, async ({
+  test(`almanac how-it-works ${mode} ${width}px: no inline overflow`, async ({
     page,
   }) => {
     const height = 800;

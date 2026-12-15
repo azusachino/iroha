@@ -8,10 +8,11 @@
  * type scale are read from the throwaway prototype's CSS custom properties;
  * the prototype itself is not part of the product.
  *
- * Nothing selects this block yet: the only selector is
- * `data-language="almanac"`, which the app does not set (Grapher stays the
- * only registered and default language until the registry slices land). The
- * layer is therefore inert — shipping it here cannot change any page.
+ * The first-paint script in app.html sets `data-language="almanac"` on
+ * `<html>` whenever the effective design language is Almanac — a stored
+ * choice, or the public archive routes' own default (ADR 0014) — and this
+ * block paints only on that attribute; Grapher stays the registered and
+ * default cockpit language, so pages under it never read these tokens.
  *
  * Mode is `data-theme` like Grapher: the unqualified block is dark (the
  * default mode) and `[data-theme="light"]` overrides. Every value is a

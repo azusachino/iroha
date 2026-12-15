@@ -80,10 +80,17 @@ func (s *Service) persistSleepSession(tx *gorm.DB, rawFile models.RawFile, sessi
 	}
 	if sourceObservation.ID != uuid.Nil {
 		var existing models.SleepObservation
-		if err := tx.First(&existing, "id = ?", sourceObservation.ID).Error; err != nil {
-			return err
+		lookupRes := tx.First(&existing, "id = ?", sourceObservation.ID)
+		if lookupRes.Error == nil {
+			sessionID = existing.SleepSessionID
+		} else if !errors.Is(lookupRes.Error, gorm.ErrRecordNotFound) {
+			return lookupRes.Error
 		}
-		sessionID = existing.SleepSessionID
+		// A missing sleep observation row means the owner's duplicate-session
+		// cleanup cascaded it away while keeping this source observation;
+		// leaving sessionID uuid.Nil lets the overlap matcher below attach the
+		// night to the surviving session and persistSleepObservation recreate
+		// the row.
 	}
 	if sessionID == uuid.Nil {
 		// One canonical session per night: match by overlapping intervals on the
