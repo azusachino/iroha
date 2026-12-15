@@ -54,14 +54,36 @@ func (s *Service) persistSleepSession(tx *gorm.DB, rawFile models.RawFile, sessi
 	sessionID := uuid.Nil
 	var sourceObservation models.SourceObservation
 	result := tx.Where("source_instance_id = ? and source_kind = ? and source_key = ?", sourceInstanceID, "sleep", sourceKey).First(&sourceObservation)
-	if result.Error == nil {
+	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+		// v7 stored this observation's key with the night's ended_at as a
+		// trailing |suffix; v8 dropped it. A v8 reprocess must refresh the
+		// same observation instead of adding a second one beside the stale
+		// key (the reprocess guard would keep the stale one selected), so
+		// adopt the legacy row for the same source instance, wake date and
+		// start, and re-key it to the current form.
+		legacyRes := tx.Table("tb_source_observations as o").
+			Select("o.*").
+			Joins("join tb_sleep_observations as so on so.id = o.id").
+			Where("o.source_instance_id = ? and o.source_kind = ? and so.wake_date = ? and so.started_at = ?",
+				sourceInstanceID, "sleep", session.WakeDate, session.StartedAt).
+			Order("o.updated_at desc, o.id desc").
+			First(&sourceObservation)
+		if legacyRes.Error == nil {
+			if err := tx.Model(&models.SourceObservation{}).Where("id = ?", sourceObservation.ID).Update("source_key", sourceKey).Error; err != nil {
+				return err
+			}
+		} else if !errors.Is(legacyRes.Error, gorm.ErrRecordNotFound) {
+			return legacyRes.Error
+		}
+	} else if result.Error != nil {
+		return result.Error
+	}
+	if sourceObservation.ID != uuid.Nil {
 		var existing models.SleepObservation
 		if err := tx.First(&existing, "id = ?", sourceObservation.ID).Error; err != nil {
 			return err
 		}
 		sessionID = existing.SleepSessionID
-	} else if !errors.Is(result.Error, gorm.ErrRecordNotFound) {
-		return result.Error
 	}
 	if sessionID == uuid.Nil {
 		// One canonical session per night: match by overlapping intervals on the

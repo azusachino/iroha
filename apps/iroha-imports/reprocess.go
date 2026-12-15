@@ -1,6 +1,9 @@
 package imports
 
 import (
+	"time"
+
+	"github.com/azusachino/iroha/apps/iroha-core/observations"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -34,15 +37,46 @@ from tb_activity_observations o
 where a.id = ? and o.id = a.selected_observation_id`, activityID).Error
 }
 
+// restoreSelectedSleep keeps the canonical row on its selected observation: a
+// lower-priority push has already overwritten the scalar columns and replaced
+// the canonical segments on its way in, so the scalars are copied back and the
+// stage timeline is rebuilt from the evidence the selected observation kept
+// for itself (tb_sleep_observation_segments).
 func restoreSelectedSleep(tx *gorm.DB, sessionID uuid.UUID) error {
-	return tx.Exec(`update tb_sleep_sessions s
+	if err := tx.Exec(`update tb_sleep_sessions s
 set wake_date = o.wake_date, started_at = o.started_at, ended_at = o.ended_at,
     time_in_bed_s = o.time_in_bed_s, asleep_s = o.asleep_s, efficiency = o.efficiency,
     is_main_sleep = o.is_main_sleep, core_s = o.core_s, deep_s = o.deep_s,
     rem_s = o.rem_s, awake_s = o.awake_s, unspecified_s = o.unspecified_s,
     source = o.source, updated_at = now()
 from tb_sleep_observations o
-where s.id = ? and o.id = s.selected_observation_id`, sessionID).Error
+where s.id = ? and o.id = s.selected_observation_id`, sessionID).Error; err != nil {
+		return err
+	}
+	var selected struct {
+		SelectedObservationID *uuid.UUID `gorm:"column:selected_observation_id"`
+	}
+	if err := tx.Table("tb_sleep_sessions").Select("selected_observation_id").Where("id = ?", sessionID).Take(&selected).Error; err != nil {
+		return err
+	}
+	if selected.SelectedObservationID == nil {
+		return nil
+	}
+	var stored []struct {
+		Stage     string
+		StartedAt time.Time
+		EndedAt   time.Time
+	}
+	if err := tx.Table("tb_sleep_observation_segments").Select("stage, started_at, ended_at").
+		Where("sleep_observation_id = ?", *selected.SelectedObservationID).
+		Order("seq").Scan(&stored).Error; err != nil {
+		return err
+	}
+	segments := make([]observations.SleepSegment, 0, len(stored))
+	for _, row := range stored {
+		segments = append(segments, observations.SleepSegment{Stage: row.Stage, StartedAt: row.StartedAt, EndedAt: row.EndedAt})
+	}
+	return replaceSleepSegments(tx, sessionID, segments)
 }
 
 // restoreSelectedDailySummary keeps the day's goals when the selected
