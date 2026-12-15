@@ -64,7 +64,9 @@ function detailPayload() {
       progress_percent: 100,
       play_count: 1,
     },
-    creators: [{ id: "creator-1", name: "Synthetic director", role: "direction" }],
+    creators: [
+      { id: "creator-1", name: "Synthetic director", role: "direction" },
+    ],
     relations: [],
     events: [
       {
@@ -111,7 +113,10 @@ async function installDetailFixture(page: Page) {
       return route.fulfill({ json: detailPayload() });
     }
     unknown.push(path);
-    return route.fulfill({ status: 404, json: { error: "Unknown fixture read" } });
+    return route.fulfill({
+      status: 404,
+      json: { error: "Unknown fixture read" },
+    });
   });
   await fakeSession(page, {
     setup_required: false,
@@ -129,9 +134,10 @@ async function noInlineOverflow(page: Page) {
     ),
     client: document.documentElement.clientWidth,
   }));
-  expect(overflow.scroll, "the page does not overflow inline").toBeLessThanOrEqual(
-    overflow.client,
-  );
+  expect(
+    overflow.scroll,
+    "the page does not overflow inline",
+  ).toBeLessThanOrEqual(overflow.client);
 }
 
 test("almanac stored: the library renders the Almanac composition with working controls", async ({
@@ -180,10 +186,9 @@ test("almanac stored: the library renders the Almanac composition with working c
     page.getByText("1 visible titles", { exact: true }),
   ).toBeVisible();
   await expect(
-    page.locator('[data-composition="almanac-media"]').getByText(
-      "Synthetic anime",
-      { exact: true },
-    ),
+    page
+      .locator('[data-composition="almanac-media"]')
+      .getByText("Synthetic anime", { exact: true }),
   ).toBeVisible();
   await familyNav.getByRole("button", { name: "All" }).click();
 
@@ -220,7 +225,9 @@ test("almanac stored: the library renders the Almanac composition with working c
     yearSelect.locator('option[value=""]', { hasText: "Lifetime" }),
   ).toHaveCount(1);
   for (const year of ["2025", "2026"]) {
-    await expect(yearSelect.locator("option", { hasText: year })).toHaveCount(1);
+    await expect(yearSelect.locator("option", { hasText: year })).toHaveCount(
+      1,
+    );
   }
   await yearSelect.selectOption("2025");
   await expect(
@@ -242,8 +249,12 @@ test("almanac stored: the library renders the Almanac composition with working c
   await expect(charts).toHaveCount(3);
 
   // The scope statements the page owns stay present.
-  await expect(page.getByText("Observed totals:", { exact: false })).toBeVisible();
-  await expect(page.getByText("Observed records:", { exact: false })).toBeVisible();
+  await expect(
+    page.getByText("Observed totals:", { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Observed records:", { exact: false }),
+  ).toBeVisible();
 
   await capture(page, "library-almanac-1280-light");
   expect(unknown).toEqual([]);
