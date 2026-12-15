@@ -234,6 +234,15 @@ export async function measureRenderedContrast(includeText = false) {
       continue;
     if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))
       continue;
+    // Inactive controls are exempt (WCAG 1.4.3): a disabled button's own
+    // dimming (the shared 0.5 disabled opacity) is not body text, and the
+    // paint-bound math above cannot bound through the dim anyway.
+    if (
+      el.closest(
+        "button:disabled, fieldset:disabled, input:disabled, select:disabled, textarea:disabled",
+      )
+    )
+      continue;
     const style = getComputedStyle(el);
     const required =
       parseFloat(style.fontSize) >= 24 ||

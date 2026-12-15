@@ -1,8 +1,16 @@
 <script lang="ts">
-  import GrapherMedia from "@iroha/shared/theme-ui/grapher/Media.svelte";
   import { createLibraryState } from "./library-state.svelte";
+  import { getThemeComponent } from "@iroha/shared/theme-ui/registry";
+  import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
 
   const l = createLibraryState();
+
+  // The registry resolves the Media composition for the current design
+  // language: Almanac's when selected, Grapher's otherwise. The data and the
+  // contract stay here; only the composition varies.
+  const themeContext = useTheme();
+  const language = $derived(themeContext ? themeContext.language() : "grapher");
+  const MediaComposition = $derived(getThemeComponent(language, "media"));
 </script>
 
 <svelte:head>
@@ -10,8 +18,8 @@
 </svelte:head>
 
 <section class="media-shell">
-  <GrapherMedia
-    theme="grapher"
+  <MediaComposition
+    theme={language}
     items={l.items}
     aggregates={l.aggregatesForView}
     aggregatesLoading={l.aggregatesResource.loading}

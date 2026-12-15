@@ -1,7 +1,7 @@
 package imports
 
 const (
-	DefaultParserVersion  = "health-2026-12-observations-v7"
+	DefaultParserVersion  = "health-2026-12-observations-v8"
 	KindGPX               = "gpx"
 	KindAppleHealthExport = "apple_health_export"
 	KindHealthAutoExport  = "health_auto_export"

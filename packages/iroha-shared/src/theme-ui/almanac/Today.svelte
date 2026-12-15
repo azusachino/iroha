@@ -1,9 +1,12 @@
 <script lang="ts">
   // Almanac's Today: the prototype's broadsheet page drawn from the real
-  // day's records — masthead, ruled three-column day (figures, activities,
-  // sleep), briefing with a drop cap, media ledger. It implements the same
-  // TodayThemeProps contract as Grapher's composition and reuses the shared
-  // ring shaping (activityRings/ringShape); it never re-derives its logic.
+  // day's records — masthead, the day's rings as a gauge in the figures
+  // column (the 2026-12-15 amendment reverses ADR-0014 D3), ruled
+  // three-column day (figures, activities, sleep), media ledger across the
+  // full row. It implements the same TodayThemeProps contract as Grapher's
+  // composition and reuses the shared ring shaping (activityRings/
+  // ringShape); it never re-derives its logic. The Briefing was removed by
+  // owner feedback on live rc10 (2026-12-15): it restated the figures.
   import type { TodayThemeProps } from "../../view-contracts/today-view";
   import type { ActivityRing } from "../../view-contracts/daily-view";
   import {
@@ -14,22 +17,14 @@
     formatPace,
   } from "../../format/format";
   import { sportLabel } from "../../domain/sport";
-  import { activityRings, ringShape } from "../components/RingGauge";
+  import { activityRings } from "../components/RingGauge";
   import Masthead from "./Masthead.svelte";
   import Rule from "./Rule.svelte";
   import RuledSection from "./RuledSection.svelte";
   import Figure from "./Figure.svelte";
-  import DropCap from "./DropCap.svelte";
   import Ledger from "./Ledger.svelte";
-  import {
-    briefingLede,
-    clockTime,
-    dateline,
-    figureGoal,
-    figureNote,
-    figureNumber,
-    volumeLine,
-  } from "./today";
+  import Rings from "./Rings.svelte";
+  import { clockTime, dateline, volumeLine } from "./today";
   import { todayFigureNotes } from "../components/today-notes";
 
   let {
@@ -46,22 +41,10 @@
     onOpenMedia,
   }: TodayThemeProps = $props();
 
-  // One canonical ring composition, shared with Grapher's gauge.
+  // One canonical ring composition, shared with Grapher's gauge, drawn by
+  // the Almanac gauge beside its own legend numbers.
   const rings = $derived<ActivityRing[]>(
     dRow?.ring ? activityRings(dRow.ring) : [],
-  );
-
-  const figures = $derived(
-    rings.map((ring) => {
-      const shape = ringShape(ring);
-      return {
-        ring,
-        shape,
-        value: figureNumber(ring.value),
-        goal: figureGoal(ring, shape.mode),
-        note: figureNote(ring, shape.mode, Math.round(shape.pct)),
-      };
-    }),
   );
 
   const hasMedia = $derived(mediaEvents.length > 0 || mediaUpdates.length > 0);
@@ -72,14 +55,6 @@
       hasRing: dRow?.ring != null,
       hasSteps: dRow?.steps != null,
       dailyUnavailable: unavailableSections.includes("daily"),
-    }),
-  );
-  const lede = $derived(
-    briefingLede({
-      rings,
-      mainNight,
-      sessions: acts.length,
-      mediaRecords: mediaEvents.length + mediaUpdates.length,
     }),
   );
 
@@ -126,16 +101,9 @@
 
   <div class="cols">
     <RuledSection label="The day in figures">
-      {#each figures as figure (figure.ring.label)}
-        <Figure
-          label={figure.ring.label}
-          value={figure.value}
-          goal={figure.goal}
-          note={figure.note}
-          pct={figure.shape.mode === "none" ? undefined : figure.shape.pct}
-          color={figure.ring.color}
-        />
-      {/each}
+      {#if rings.length}
+        <Rings {rings} />
+      {/if}
       {#if dRow?.steps != null}
         <Figure
           label="Steps"
@@ -201,15 +169,7 @@
     </RuledSection>
   </div>
 
-  <div class="two">
-    <RuledSection label="Briefing">
-      {#if lede}
-        <DropCap text={lede} />
-      {:else}
-        <p class="note">Nothing recorded to brief for this day.</p>
-      {/if}
-    </RuledSection>
-
+  <div class="media-band">
     <RuledSection label="Media ledger">
       {#if hasMedia}
         <Ledger events={mediaEvents} updates={mediaUpdates} {onOpenMedia} />
@@ -228,7 +188,6 @@
 <style>
   .almanac-today {
     min-width: 0;
-    background: var(--almanac-paper);
     color: var(--almanac-ink);
     font-family: var(--almanac-font-serif);
     padding: var(--space-3) 0 var(--space-6);
@@ -256,10 +215,7 @@
   .cols > :global(.ruled-section:last-child) {
     padding-inline-end: 0;
   }
-  .two {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 0 var(--space-6);
+  .media-band {
     margin-block-start: var(--space-5);
     min-width: 0;
   }
@@ -344,8 +300,7 @@
     color: var(--almanac-ink-muted);
   }
   @media (max-width: 768px) {
-    .cols,
-    .two {
+    .cols {
       grid-template-columns: 1fr;
     }
     .cols > :global(.ruled-section) {

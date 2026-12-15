@@ -1,5 +1,6 @@
 import type { PanelCoverage, PanelRow } from "../components/metric-panel";
 import { csvCell } from "../components/metric-series";
+import type { DesignLanguage } from "../theme/themes";
 import type {
   Expense,
   ExpenseCategory,
@@ -44,6 +45,9 @@ export function expenseMetricDimensions(
 
 export type ExpenseThemeProps = {
   section?: "all" | "spending" | "ledger";
+  /** The effective design language, for compositions that mark their
+   * surface; Grapher's renders without it. */
+  theme?: DesignLanguage;
   month: string;
   primaryCurrency: ExpenseCurrency;
   primaryExponent: number;

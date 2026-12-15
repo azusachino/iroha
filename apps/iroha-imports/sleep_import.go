@@ -15,12 +15,15 @@ import (
 	"gorm.io/gorm"
 )
 
+// One observation per source and night start: a later push of the same night
+// (same start, later end) updates it instead of adding a second observation.
+// The wake date pins the calendar night; two sources' copies of one night keep
+// separate observations and the session match below unites them.
 func sleepSessionSourceKey(session observations.Sleep) string {
 	return strings.Join([]string{
 		session.Source,
 		session.WakeDate.Format("2006-01-02"),
 		session.StartedAt.Format(time.RFC3339Nano),
-		session.EndedAt.Format(time.RFC3339Nano),
 	}, "|")
 }
 
@@ -51,20 +54,56 @@ func (s *Service) persistSleepSession(tx *gorm.DB, rawFile models.RawFile, sessi
 	sessionID := uuid.Nil
 	var sourceObservation models.SourceObservation
 	result := tx.Where("source_instance_id = ? and source_kind = ? and source_key = ?", sourceInstanceID, "sleep", sourceKey).First(&sourceObservation)
-	if result.Error == nil {
-		var existing models.SleepObservation
-		if err := tx.First(&existing, "id = ?", sourceObservation.ID).Error; err != nil {
-			return err
+	if errors.Is(result.Error, gorm.ErrRecordNotFound) {
+		// v7 stored this observation's key with the night's ended_at as a
+		// trailing |suffix; v8 dropped it. A v8 reprocess must refresh the
+		// same observation instead of adding a second one beside the stale
+		// key (the reprocess guard would keep the stale one selected), so
+		// adopt the legacy row for the same source instance, wake date and
+		// start, and re-key it to the current form.
+		legacyRes := tx.Table("tb_source_observations as o").
+			Select("o.*").
+			Joins("join tb_sleep_observations as so on so.id = o.id").
+			Where("o.source_instance_id = ? and o.source_kind = ? and so.wake_date = ? and so.started_at = ?",
+				sourceInstanceID, "sleep", session.WakeDate, session.StartedAt).
+			Order("o.updated_at desc, o.id desc").
+			First(&sourceObservation)
+		if legacyRes.Error == nil {
+			if err := tx.Model(&models.SourceObservation{}).Where("id = ?", sourceObservation.ID).Update("source_key", sourceKey).Error; err != nil {
+				return err
+			}
+		} else if !errors.Is(legacyRes.Error, gorm.ErrRecordNotFound) {
+			return legacyRes.Error
 		}
-		sessionID = existing.SleepSessionID
-	} else if !errors.Is(result.Error, gorm.ErrRecordNotFound) {
+	} else if result.Error != nil {
 		return result.Error
 	}
+	if sourceObservation.ID != uuid.Nil {
+		var existing models.SleepObservation
+		lookupRes := tx.First(&existing, "id = ?", sourceObservation.ID)
+		if lookupRes.Error == nil {
+			sessionID = existing.SleepSessionID
+		} else if !errors.Is(lookupRes.Error, gorm.ErrRecordNotFound) {
+			return lookupRes.Error
+		}
+		// A missing sleep observation row means the owner's duplicate-session
+		// cleanup cascaded it away while keeping this source observation;
+		// leaving sessionID uuid.Nil lets the overlap matcher below attach the
+		// night to the surviving session and persistSleepObservation recreate
+		// the row.
+	}
 	if sessionID == uuid.Nil {
-		// Look for an existing sleep session with matching started_at and ended_at
-		// (e.g. across Health Auto Export and native Apple Health export).
+		// One canonical session per night: match by overlapping intervals on the
+		// same wake date, so a later push (same start, later end) extends that
+		// night in place and an HAE and a native-export copy of one night share
+		// the session. Exact end matching forked a second session for every
+		// later push and left the earlier one standing (slice 69); a genuine nap
+		// does not overlap the night and stays its own session.
 		var matchingSession models.SleepSession
-		matchRes := tx.Where("started_at = ? and ended_at = ?", session.StartedAt, session.EndedAt).First(&matchingSession)
+		matchRes := tx.Where(
+			"wake_date = ? and started_at < ? and ended_at > ?",
+			session.WakeDate, session.EndedAt, session.StartedAt,
+		).Order("started_at").First(&matchingSession)
 		if matchRes.Error == nil {
 			sessionID = matchingSession.ID
 		} else if !errors.Is(matchRes.Error, gorm.ErrRecordNotFound) {

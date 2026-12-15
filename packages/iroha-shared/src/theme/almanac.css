@@ -8,10 +8,11 @@
  * type scale are read from the throwaway prototype's CSS custom properties;
  * the prototype itself is not part of the product.
  *
- * Nothing selects this block yet: the only selector is
- * `data-language="almanac"`, which the app does not set (Grapher stays the
- * only registered and default language until the registry slices land). The
- * layer is therefore inert — shipping it here cannot change any page.
+ * The first-paint script in app.html sets `data-language="almanac"` on
+ * `<html>` whenever the effective design language is Almanac — a stored
+ * choice, or the public archive routes' own default (ADR 0014) — and this
+ * block paints only on that attribute; Grapher stays the registered and
+ * default cockpit language, so pages under it never read these tokens.
  *
  * Mode is `data-theme` like Grapher: the unqualified block is dark (the
  * default mode) and `[data-theme="light"]` overrides. Every value is a
@@ -181,4 +182,72 @@ html:root[data-language="almanac"][data-theme="light"] {
   --chart-pace: #047857;
   --chart-heart-rate: #be123c;
   --chart-elevation: #0369a1;
+}
+
+/* Neutral surface and ink parity, scoped to the Almanac cockpit shell: the
+   host pages that have no composition of their own yet (to-go, manual,
+   admin) and the shared primitives they embed read these tokens from the
+   app's neutral layer, whose unqualified values are Grapher's navy and cool
+   white. On the shell they are paper and ink, so a plate, a hairline or a
+   muted label on the broadsheet is drawn in this language's own paint,
+   never Grapher's. The scope is deliberately the shell, not the document:
+   the public archive never renders the cockpit shell, so it keeps the
+   neutral layer's values. The values reference the primitives above, so
+   light and dark already follow the document's data-theme like every
+   almanac token; each mode is still spelled out, in this file's
+   dark-then-light rhythm. The document root carries data-theme — the shell
+   element's own data-theme holds the design language — so the light variant
+   keys off the document root. */
+[data-shell="almanac"] {
+  --surface-1: var(--almanac-paper);
+  --bg: var(--almanac-paper);
+  --surface: var(--almanac-paper);
+  --surface-2: color-mix(in srgb, var(--almanac-ink) 5%, var(--almanac-paper));
+  --border: var(--almanac-rule-soft);
+  --text: var(--almanac-ink);
+  --text-muted: var(--almanac-ink-muted);
+}
+
+/* Inside the shell and its portals the muted ink is darker than the
+   document's light value above: the ledger's chosen-row and the toolbar's
+   8% accent washes sit between the muted labels and the paper there, so
+   the shell's muted value is the one that holds 4.5:1 on them, not only
+   on bare paper. The darker value is scoped to these cockpit surfaces —
+   the public archive renders neither, and keeps the document value, so
+   its computed colours stay exactly as at base. */
+html:root[data-language="almanac"][data-theme="light"] [data-shell="almanac"] {
+  --bg: var(--almanac-paper);
+  --surface: var(--almanac-paper);
+  --surface-2: color-mix(in srgb, var(--almanac-ink) 5%, var(--almanac-paper));
+  --border: var(--almanac-rule-soft);
+  --text: var(--almanac-ink);
+  --almanac-ink-muted: #635c4e;
+  --text-muted: var(--almanac-ink-muted);
+}
+
+/* The command palette and the auth dialog render outside the shell subtree
+   (siblings of the shell in the cockpit layout), so the shell scope cannot
+   reach them by inheritance. A rendered surface that carries
+   data-almanac-surface reads the same parity tokens at its own root. The
+   language guard is what keeps Grapher's neutral layer in charge under the
+   default language, where the primitives above are undefined; the light
+   variant must come after the dark one, the file's mode rhythm. */
+:where(html[data-language="almanac"]) [data-almanac-surface] {
+  --bg: var(--almanac-paper);
+  --surface: var(--almanac-paper);
+  --surface-2: color-mix(in srgb, var(--almanac-ink) 5%, var(--almanac-paper));
+  --border: var(--almanac-rule-soft);
+  --text: var(--almanac-ink);
+  --text-muted: var(--almanac-ink-muted);
+}
+
+:where(html[data-language="almanac"][data-theme="light"])
+  [data-almanac-surface] {
+  --bg: var(--almanac-paper);
+  --surface: var(--almanac-paper);
+  --surface-2: color-mix(in srgb, var(--almanac-ink) 5%, var(--almanac-paper));
+  --border: var(--almanac-rule-soft);
+  --text: var(--almanac-ink);
+  --almanac-ink-muted: #635c4e;
+  --text-muted: var(--almanac-ink-muted);
 }

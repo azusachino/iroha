@@ -1,16 +1,20 @@
 // Today under the stored Almanac language: the visible design control in the
 // user menu switches the cockpit to Almanac and back and the choice survives
 // a reload, and Today then renders Almanac's composition — the masthead with
-// the current year and dateline, one ruled figure per activity ring with its
-// value and goal and no ring SVG, the activities and sleep columns, the
-// briefing with a drop cap, and the media ledger whose CJK titles wrap
-// without overflow at 390px — with exactly one h1 and rendered contrast in
-// light and dark. Another cockpit route keeps Grapher's composition under
-// Almanac. Every assertion on a located element first asserts it exists.
+// the current year and dateline, the day's activity rings as a ring gauge
+// with the value / goal numbers readable beside it (the 2026-12-15 amendment
+// reverses ADR-0014 D3), the steps figure, the activities and sleep columns,
+// and the media ledger across the full row whose CJK titles wrap without
+// overflow at 390px — with no Briefing section, no "goal from" provenance
+// text, exactly one h1, no background or outer border of its own (the
+// cockpit shell owns the surface), and rendered contrast in light and dark.
+// Another cockpit route keeps Grapher's composition under Almanac. Every
+// assertion on a located element first asserts it exists.
 // Fixtures live in almanac-today-fixtures.ts.
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { installAlmanacTodayFixtures } from "./almanac-today-fixtures";
+import { installNightFixtures } from "./night-fixtures";
 import { measureRenderedContrast } from "./rendered-contrast";
 
 // When E2E_SHOTS_DIR is set, the capture tests write the two Almanac Today
@@ -93,7 +97,7 @@ test("the design control switches Today to Almanac and back, and the choice surv
   expect(unknown).toEqual([]);
 });
 
-test("Today under Almanac renders the masthead, ruled figures, columns, briefing and ledger", async ({
+test("Today under Almanac renders the masthead, rings, figures, columns and ledger", async ({
   page,
 }) => {
   const { day, unknown } = await installAlmanacTodayFixtures(page);
@@ -111,30 +115,37 @@ test("Today under Almanac renders the masthead, ruled figures, columns, briefing
   ).toBeVisible();
   await expect(page.getByText(expectedDateline(day))).toBeVisible();
 
-  // The rings became ruled figures (D3): no ring SVG anywhere.
-  await expect(page.getByRole("img", { name: "Activity rings" })).toHaveCount(
-    0,
-  );
-
+  // The figures column opens with the day's rings: one gauge, three arcs,
+  // and the value / goal numbers readable beside it.
   const figures = page.getByRole("region", {
     name: "The day in figures",
     exact: true,
   });
   await expect(figures).toBeVisible();
-  const move = figures.locator(".fig", { hasText: "Move" });
-  await expect(move).toBeVisible();
-  await expect(move.getByText("512", { exact: true })).toBeVisible();
-  await expect(move.getByText("/ 600 kcal")).toBeVisible();
-  await expect(move.getByText("85% of goal")).toBeVisible();
-  const exercise = figures.locator(".fig", { hasText: "Exercise" });
-  await expect(exercise).toBeVisible();
-  await expect(exercise.getByText("38", { exact: true })).toBeVisible();
-  await expect(exercise.getByText("/ 45 min")).toBeVisible();
-  const stand = figures.locator(".fig", { hasText: "Stand" });
-  await expect(stand).toBeVisible();
-  await expect(stand.getByText("9", { exact: true })).toBeVisible();
-  await expect(stand.getByText("/ 12 h")).toBeVisible();
-  await expect(figures.locator(".prog")).toHaveCount(3);
+  const gauge = figures.getByRole("img", { name: "Activity rings" });
+  await expect(gauge).toBeVisible();
+  await expect(gauge.locator("circle.arc")).toHaveCount(3);
+  const arcs = await gauge
+    .locator("circle.arc")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => parseFloat(getComputedStyle(node).strokeDasharray)),
+    );
+  for (const arc of arcs)
+    expect(arc, "each ring draws its arc").toBeGreaterThan(0);
+  await expect(figures.getByText("512", { exact: true })).toBeVisible();
+  await expect(figures.getByText("/ 600 kcal")).toBeVisible();
+  await expect(figures.getByText("85% of goal")).toBeVisible();
+  await expect(figures.getByText("38", { exact: true })).toBeVisible();
+  await expect(figures.getByText("/ 45 min")).toBeVisible();
+  await expect(figures.getByText("9", { exact: true })).toBeVisible();
+  await expect(figures.getByText("/ 12 h")).toBeVisible();
+  // The Briefing is gone (owner feedback on rc10): it restated the figures.
+  await expect(page.getByRole("heading", { name: "Briefing" })).toHaveCount(0);
+  await expect(page.getByText(/goal from/i)).toHaveCount(0);
+  // Steps stays a ruled figure; the rings' progress rules are gone with the
+  // figures that carried them — the ring gauge is the progress.
+  await expect(figures.locator(".fig")).toHaveCount(1);
+  await expect(figures.locator(".prog")).toHaveCount(0);
   await expect(figures.getByText("13,509")).toBeVisible();
 
   const activities = page.getByRole("region", {
@@ -155,28 +166,6 @@ test("Today under Almanac renders the masthead, ruled figures, columns, briefing
   await expect(sleep.getByText(/23:00 → 07:20/)).toBeVisible();
   await expect(sleep.getByText(/97% efficiency/)).toBeVisible();
   await expect(sleep.getByText(/Deep 1 h 30 min/)).toBeVisible();
-
-  const briefing = page.getByRole("region", { name: "Briefing", exact: true });
-  await expect(briefing).toBeVisible();
-  const lede = briefing.locator("p.lede");
-  await expect(lede).toBeVisible();
-  await expect(lede).toContainText("512 of 600 kcal toward Move (85%).");
-  await expect(lede).toContainText("Slept 7 h 18 min at 97% efficiency.");
-  await expect(lede).toContainText("2 sessions logged.");
-  await expect(lede).toContainText("5 media records.");
-  // The lede begins "512 of 600 kcal...": a leading figure reads whole. The
-  // drop cap belongs to letters, so the ::first-letter pseudo carries no
-  // oversized glyph here and cannot split "512" into a "5" cap over a "12
-  // of 600" line; the lede's first word is the record's own number.
-  const ledeText = (await lede.textContent()) ?? "";
-  expect(ledeText.trim().split(/\s+/)[0]).toBe("512");
-  const plainSizes = await lede.evaluate((node) => ({
-    paragraph: parseFloat(getComputedStyle(node).fontSize),
-    firstLetter: parseFloat(getComputedStyle(node, "::first-letter").fontSize),
-  }));
-  expect(plainSizes.firstLetter).toBeLessThanOrEqual(plainSizes.paragraph);
-  // A briefing that begins with a letter keeps the cap — covered on the
-  // no-goals fixture day, whose lede starts "No goal recorded against Move.".
 
   const ledger = page.getByRole("region", {
     name: "Media ledger",
@@ -324,24 +313,86 @@ test("Today under Almanac: a day without a daily row says what is missing", asyn
   expect(unknown).toEqual([]);
 });
 
-test("Today under Almanac: a briefing that begins with a letter keeps its drop cap", async ({
+test("Today under Almanac: a day with no goal and no history says so beside its rings", async ({
   page,
 }) => {
-  const { noGoalsDay } = await installAlmanacTodayFixtures(page);
+  const { noGoalsDay, unknown } = await installAlmanacTodayFixtures(page);
   await storeAlmanac(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto(`/today?date=${noGoalsDay}`);
 
-  const lede = page
-    .getByRole("region", { name: "Briefing", exact: true })
-    .locator("p.lede");
-  await expect(lede).toContainText("No goal recorded against Move.");
-  const sizes = await lede.evaluate((node) => ({
-    paragraph: parseFloat(getComputedStyle(node).fontSize),
-    firstLetter: parseFloat(getComputedStyle(node, "::first-letter").fontSize),
-  }));
-  expect(sizes.firstLetter).toBeGreaterThan(sizes.paragraph * 2);
+  // The day carries values but no goals and no recorded history, so the
+  // gauge draws tracks only and every legend line keeps the honest note.
+  const figures = page.getByRole("region", {
+    name: "The day in figures",
+    exact: true,
+  });
+  await expect(figures).toBeVisible();
+  const gauge = figures.getByRole("img", { name: "Activity rings" });
+  await expect(gauge).toBeVisible();
+  await expect(gauge.locator("circle.arc")).toHaveCount(0);
+  await expect(
+    figures.getByText("no goal recorded · no recent history"),
+  ).toHaveCount(3);
+  await expect(figures.getByText("512", { exact: true })).toBeVisible();
+  await expect(page.getByText(/goal from/i)).toHaveCount(0);
+  expect(unknown).toEqual([]);
+});
+
+test("Today under Almanac is one page: no background or outer border of its own", async ({
+  page,
+}) => {
+  const { unknown } = await installAlmanacTodayFixtures(page);
+  await storeAlmanac(page);
+  // The cockpit shell owns the page surface (slice 57); Today paints no
+  // boxed paper block inside it, and the day scrubber rendered into the
+  // composition as its controls resolves the Almanac rule token, not
+  // Grapher's border colour.
+  for (const { width, height, scheme } of [
+    { width: 1280, height: 900, scheme: "light" },
+    { width: 390, height: 844, scheme: "dark" },
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.goto("/today");
+
+    const today = page.locator("section.almanac-today");
+    await expect(today).toBeVisible();
+    const surface = await today.evaluate((node) => {
+      const s = getComputedStyle(node);
+      // Resolve the Almanac soft rule through a probe element so the
+      // expected colour comes from the tokens themselves, not a hex copy
+      // in this spec.
+      const probe = document.createElement("span");
+      probe.style.color = "var(--almanac-rule-soft)";
+      node.appendChild(probe);
+      const ruleSoft = getComputedStyle(probe).color;
+      probe.remove();
+      const nav = node.querySelector<HTMLElement>(".scrubber .nav");
+      return {
+        background: s.backgroundColor,
+        borders: [
+          s.borderTopWidth,
+          s.borderRightWidth,
+          s.borderBottomWidth,
+          s.borderLeftWidth,
+        ],
+        navBorder: nav ? getComputedStyle(nav).borderTopColor : null,
+        ruleSoft,
+      };
+    });
+    expect(surface.background, "no background of its own").toBe(
+      "rgba(0, 0, 0, 0)",
+    );
+    for (const border of surface.borders) {
+      expect(border, "no outer border").toBe("0px");
+    }
+    expect(surface.navBorder, "controls use the Almanac rule token").toBe(
+      surface.ruleSoft,
+    );
+  }
+  expect(unknown).toEqual([]);
 });
 
 test("Today under Almanac holds rendered text contrast in light and dark", async ({
@@ -372,22 +423,26 @@ test("Today under Almanac holds rendered text contrast in light and dark", async
   }
 });
 
-test("another cockpit route still renders Grapher's composition under Almanac", async ({
+test("every cockpit route renders its own language's composition under Almanac", async ({
   page,
 }) => {
-  await installAlmanacTodayFixtures(page);
+  // Slice 50 pinned Motion, slice 63 pinned Overview and this case walked
+  // Night as the last unported route still rendering Grapher's composition
+  // under Almanac. Slice 65 completed the port — every cockpit route owns
+  // an Almanac composition — so the case now walks Night asserting the
+  // merged contract: its own composition, exactly one h1, and none of
+  // another page's composition (Today's nameplate) bleeding in.
+  await installNightFixtures(page);
   await storeAlmanac(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  await page.goto("/motion");
+  await page.goto("/night");
 
-  const header = page.getByRole("region", {
-    name: "Motion header",
-    exact: true,
-  });
-  await expect(header).toBeVisible();
-  const motionH1 = header.getByRole("heading", { name: "Motion" });
-  await expect(motionH1).toBeVisible();
+  await expect(
+    page.locator('[data-composition="almanac-sleep"]'),
+  ).toBeVisible();
+  const nightH1 = page.getByRole("heading", { name: "Night", exact: true });
+  await expect(nightH1).toBeVisible();
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(
     page.getByRole("heading", { name: "The Iroha Daily" }),

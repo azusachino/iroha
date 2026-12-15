@@ -2,18 +2,19 @@
   import { sportColor } from "@iroha/shared/domain/sport";
   import ActivityHeatmap from "@iroha/shared/theme-ui/components/ActivityHeatmap.svelte";
   import MonthlyBarChart from "@iroha/shared/components/MonthlyBarChart.svelte";
+  import RevealAreaChart from "@iroha/shared/theme-ui/components/RevealAreaChart.svelte";
   import YearProgressChart from "@iroha/shared/components/YearProgressChart.svelte";
   import SportBadge from "@iroha/shared/components/SportBadge.svelte";
   import {
     effectivePublicLanguage,
     getPublicRunComposition,
   } from "@iroha/shared/theme-ui/public-registry";
+  import { monthlyObservationsChart } from "@iroha/shared/theme-ui/components/reveal-charts";
+  import { formatSport } from "$lib/format";
   import {
-    formatHumanDuration,
-    formatMetricValue,
-    formatSport,
-  } from "$lib/format";
-  import { populationCaption } from "$lib/public/showcase-helpers";
+    runStatFigures,
+    type RunStatFigure,
+  } from "$lib/public/showcase-run-figures";
   import PublicRoutesSection from "$lib/components/PublicRoutesSection.svelte";
   import PublicActivityTable from "$lib/components/PublicActivityTable.svelte";
   import type { ShowcaseState } from "$lib/public/showcase-state.svelte";
@@ -82,71 +83,10 @@
     onLoadMore: state.loadMore,
   });
 
-  // The five figures, in the order the tiles render them: one derivation
-  // feeds both languages' stat rows, so the figures can never disagree with
-  // the tiles they replace. `accent` is Grapher's per-tile hue; Almanac's
-  // ruled row reads none of it.
-  type RunStatFigure = {
-    key: string;
-    label: string;
-    accent: string;
-    value: string;
-    sub?: string;
-    context?: string;
-  };
-  const statFigures: RunStatFigure[] = $derived([
-    {
-      key: "distance",
-      label: "Distance",
-      accent: "#00e5bf",
-      value: state.distanceValue,
-      sub: state.distanceSub,
-      context: state.summaryContext,
-    },
-    {
-      key: "activities",
-      label: "Activities",
-      accent: "#f59e0b",
-      value: formatMetricValue(
-        state.selectedYearTotals.activity_count,
-        "count",
-      ),
-      context: state.summaryContext,
-    },
-    {
-      key: "running",
-      label: "Running count",
-      accent: "#38bdf8",
-      value: formatMetricValue(state.selectedYearRunningCount, "count"),
-      context: state.selectedYear
-        ? `${state.selectedYear} · All running records`
-        : "No records",
-    },
-    {
-      key: "moving",
-      label: "Moving time",
-      accent: "#f43f5e",
-      sub: populationCaption(
-        state.selectedYearTotals.moving_time_known_count,
-        state.selectedYearTotals.activity_count,
-        "Moving time",
-      ),
-      context: state.summaryContext,
-      value: formatHumanDuration(state.selectedYearTotals.moving_time_s),
-    },
-    {
-      key: "elapsed",
-      label: "Elapsed time",
-      accent: "#a78bfa",
-      sub: populationCaption(
-        state.selectedYearTotals.duration_known_count,
-        state.selectedYearTotals.activity_count,
-        "Elapsed time",
-      ),
-      context: state.summaryContext,
-      value: formatHumanDuration(state.selectedYearTotals.duration_s),
-    },
-  ]);
+  // The five figures, in the order the tiles render them: one mapping feeds
+  // both languages' stat rows (public/showcase-run-figures.ts), so the
+  // figures can never disagree with the tiles they replace.
+  const statFigures: RunStatFigure[] = $derived(runStatFigures(state));
 </script>
 
 <div
@@ -208,16 +148,33 @@
         />
       </PanelFrame>
       <PanelFrame label={monthlyLabel}>
-        <MonthlyBarChart
-          embedded
-          heading={!isAlmanac}
-          points={state.monthSlots.map((slot) => ({
-            label: slot.label,
-            value: slot.bucket?.[state.monthMetric] ?? 0,
-          }))}
-          metric={state.monthMetric}
-          year={state.selectedYear}
-        />
+        {#if isAlmanac}
+          <!-- Almanac draws no bar charts (owner brief, 2026-12-15): the
+               monthly observations read as a reveal-on-scroll area chart
+               over the same slots, with the same accessible name — and the
+               same exact-values data table the other reveal charts keep. -->
+          <RevealAreaChart
+            {...monthlyObservationsChart(
+              state.monthSlots,
+              state.monthMetric,
+              state.selectedYear,
+            )}
+            categoryLabel="Month"
+            height={220}
+            labelFontToken="--almanac-font-serif"
+          />
+        {:else}
+          <MonthlyBarChart
+            embedded
+            heading={!isAlmanac}
+            points={state.monthSlots.map((slot) => ({
+              label: slot.label,
+              value: slot.bucket?.[state.monthMetric] ?? 0,
+            }))}
+            metric={state.monthMetric}
+            year={state.selectedYear}
+          />
+        {/if}
       </PanelFrame>
     </div>
   {/if}

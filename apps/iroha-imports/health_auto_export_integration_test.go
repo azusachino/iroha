@@ -479,3 +479,50 @@ func processHaeJob(t *testing.T, service *Service, db *gorm.DB, importID, queueI
 		t.Fatalf("import status = %q, want completed", job.Status)
 	}
 }
+
+// A later HAE push for the same night (same start, later end) must extend the
+// night, not leave a second canonical session behind (slice 69).
+func TestIntegrationHealthAutoExportLaterPushSameNightKeepsOneSession(t *testing.T) {
+	db := openImportsIntegrationDB(t)
+	instanceID := uuid.New()
+	now := time.Now().UTC()
+	if err := db.Create(&models.SourceInstance{ID: instanceID, Provider: "health_auto_export", InstanceKey: "iphone-hae:nap:" + instanceID.String(), CreatedAt: now, UpdatedAt: now}).Error; err != nil {
+		t.Fatalf("create source instance: %v", err)
+	}
+	var cleanup []uuid.UUID
+	var queueIDs []uuid.UUID
+	t.Cleanup(func() {
+		for _, q := range queueIDs {
+			_ = db.Exec("delete from tb_jobs where id = ?", q).Error
+		}
+		_ = db.Exec("delete from tb_source_coverage_assertions where source_instance_id = ?", instanceID).Error
+		_ = db.Exec("delete from tb_source_observation_receipts where source_instance_id = ?", instanceID).Error
+		_ = db.Exec("update tb_sleep_sessions set selected_observation_id = null where first_raw_file_id in ?", cleanup).Error
+		_ = db.Exec("delete from tb_sleep_sessions where first_raw_file_id in ?", cleanup).Error
+		_ = db.Exec("delete from tb_source_observations where source_instance_id = ?", instanceID).Error
+		_ = db.Exec("delete from tb_import_snapshots where raw_file_id in ?", cleanup).Error
+		_ = db.Exec("delete from tb_import_jobs where raw_file_id in ?", cleanup).Error
+		_ = db.Exec("delete from tb_source_receipts where source_instance_id = ?", instanceID).Error
+		_ = db.Exec("delete from tb_raw_files where id in ?", cleanup).Error
+		_ = db.Exec("delete from tb_source_instances where id = ?", instanceID).Error
+	})
+	push := func(end string, asleep string) {
+		body := []byte(`{"data":{"metrics":[{"name":"sleep_analysis","units":"hr","data":[
+			{"sleepStart":"2031-03-11 23:56:00 +0800","sleepEnd":"` + end + `","asleep":0,"totalSleep":` + asleep + `,"core":4,"deep":0.7,"rem":2,"awake":0.1}]}]}}`)
+		service := NewServiceWithRegistry(db, nil, DefaultParserVersion, nil, nil, mustProviderRegistry(t))
+		rawID, importID, queueID := createHaeEvidence(t, db, body, instanceID, time.Now().UTC())
+		cleanup = append(cleanup, rawID)
+		queueIDs = append(queueIDs, queueID)
+		processHaeJob(t, service, db, importID, queueID)
+	}
+	push("2031-03-12 05:59:00 +0800", "5.9")
+	push("2031-03-12 06:56:00 +0800", "6.85")
+
+	var sessions int64
+	if err := db.Raw(`select count(*) from tb_sleep_sessions where first_raw_file_id in ?`, cleanup).Scan(&sessions).Error; err != nil {
+		t.Fatalf("count sessions: %v", err)
+	}
+	if sessions != 1 {
+		t.Errorf("canonical sleep sessions for one night = %d, want 1", sessions)
+	}
+}

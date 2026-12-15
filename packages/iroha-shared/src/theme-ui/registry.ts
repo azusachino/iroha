@@ -17,7 +17,17 @@ import GrapherReports from "./grapher/Reports.svelte";
 import GrapherShell from "./grapher/Shell.svelte";
 import GrapherSleep from "./grapher/Sleep.svelte";
 import GrapherToday from "./grapher/Today.svelte";
+import AlmanacReports from "./almanac/Reports.svelte";
+import AlmanacActivities from "./almanac/Activities.svelte";
+import AlmanacDashboard from "./almanac/Dashboard.svelte";
+import AlmanacShell from "./almanac/Shell.svelte";
+import AlmanacSleep from "./almanac/Sleep.svelte";
 import AlmanacToday from "./almanac/Today.svelte";
+import AlmanacActivityDetail from "./almanac/ActivityDetail.svelte";
+import AlmanacMedia from "./almanac/Media.svelte";
+import AlmanacMediaDetail from "./almanac/MediaDetail.svelte";
+import AlmanacDaily from "./almanac/Daily.svelte";
+import AlmanacExpenses from "./almanac/Expenses.svelte";
 
 export const GRAPHER_COMPONENTS = {
   shell: GrapherShell,
@@ -43,15 +53,44 @@ export const GRAPHER_THEME: ThemeDefinition<ThemeComponents> = {
   components: GRAPHER_COMPONENTS,
 };
 
-// Almanac is a preview: it owns Today's composition (its first cockpit
-// page, slice 50); every other accessor falls back to Grapher's composition
-// until its own lands.
+// Almanac is a preview: it owns the cockpit shell (the frame every page
+// sits in, slice 57) and a composition for every cockpit page route —
+// Today (slice 50), the Motion page (59), the Motion record detail (60),
+// the Media library and record detail (62), Sleep's Night overview (61),
+// Reports' monthly ledger (64), the Overview dashboard (63), the
+// Daily/Patterns composition (58) and Expenses' ledger (65). Accessors
+// for routes a language does not own fall back to Grapher's composition.
+// The Night detail route renders shared charts directly and owns no
+// composition.
 export const ALMANAC_THEME: ThemeDefinition<ThemeComponents> = {
   identity: THEME_IDENTITIES.almanac,
   implementation: "preview",
   primitives: { periodControl: { appearance: "almanac" } },
-  routes: ["today"],
-  components: { today: AlmanacToday },
+  routes: [
+    "today",
+    "activity-detail",
+    "media",
+    "media-detail",
+    "sleep",
+    "reports",
+    "activities",
+    "dashboard",
+    "daily",
+    "expenses",
+  ],
+  components: {
+    today: AlmanacToday,
+    shell: AlmanacShell,
+    "activity-detail": AlmanacActivityDetail,
+    media: AlmanacMedia,
+    "media-detail": AlmanacMediaDetail,
+    sleep: AlmanacSleep,
+    reports: AlmanacReports,
+    activities: AlmanacActivities,
+    dashboard: AlmanacDashboard,
+    daily: AlmanacDaily,
+    expenses: AlmanacExpenses,
+  },
 };
 
 export const THEME_DEFINITIONS: readonly ThemeDefinition<ThemeComponents>[] = [
@@ -90,4 +129,14 @@ export function hasThemeRoute(
   route: ThemeRoute,
 ): boolean {
   return theme.routes.includes(route);
+}
+
+/** The cockpit shell for the effective language, with the same one fallback
+ * as `getThemeComponent`: a language that owns no shell renders Grapher's,
+ * so the frame around the cockpit never comes back undefined. */
+export function getThemeShell(
+  language: DesignLanguage,
+): ThemeComponents["shell"] {
+  const component = getThemeDefinition(language).components.shell;
+  return component ?? GRAPHER_COMPONENTS.shell;
 }

@@ -60,7 +60,11 @@ Rollup columns on the session make the common query (nightly trends, stage mix) 
 
 Apple Health exports and Health Auto Export (HAE) are independent evidence. When both sources describe the same session, Iroha prioritizes native Apple Health observations over HAE while retaining both source observations. Compatible missing fields from HAE can be backfilled onto the canonical session without losing provenance. Zero is a value, not evidence of absence.
 
-Matching compares exact start and end intervals. Unique matches link both source observations under a single canonical `tb_sleep_sessions` record. Granular stages from native Apple Health (`tb_sleep_segments`) are preserved.
+Matching unites the observations of one night instead of comparing intervals exactly. Two observations match when they share a wake date and their intervals overlap, so a later push of the same night
+(same start, a later end) extends that night in place rather than adding a session, and an HAE and a native-export copy of one night (ends differing by an hour) resolve to a single canonical
+`tb_sleep_sessions` record carrying both source observations. A genuine nap does not overlap the night and stays its own session. The canonical session's values come from the selected observation
+under the source priority ladder: native Apple Health export wins over HAE, and within one source the latest push wins. Granular stages from native Apple Health (`tb_sleep_segments`) are preserved.
+Each source's observation is keyed by `sourceName | wake_date | started_at`, so a later push of the same night updates that source's observation instead of adding a second one.
 
 Efficiency requires an identified in-bed denominator and asleep duration, with their provenance and validity exposed to the reader. HAE efficiency calculation uses the explicit `inBedStart → inBedEnd` span from Format v2 when available. Where required evidence is unavailable, the value is represented as unknown rather than manufacturing 100%.
 
@@ -69,7 +73,7 @@ Efficiency requires an identified in-bed denominator and asleep duration, with t
 Reuse the existing import machinery unchanged in spirit:
 
 - Extend `tb_apple_source_items.item_type` beyond `"workout"` to `"sleep_session"`.
-- Stable source key per session: `sourceName | wake_date | started_at | ended_at` (survives re-exports; independent of zip hash).
+- Stable source key per session: `sourceName | wake_date | started_at` (survives re-exports and later pushes of the same night; independent of zip hash).
 - `content_hash` over the session's segments so an unchanged night skips re-persist and a changed night upserts — same skip/upsert/insert logic as workouts.
 - Reprocessing creates a new interpretation snapshot and refreshes the stable source observation; sessions and segments supported by another source remain intact.
 

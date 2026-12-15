@@ -17,6 +17,8 @@ import { undatedCountFor, undatedStartsOpenFor } from "./showcase-view";
 export function createShowcaseTabs(options: {
   scope: () => string;
   meta: () => Meta;
+  // The extra tab a design language contributes (see archiveSectionsFor).
+  extraSection?: { id: string; label: string; context: string };
 }) {
   const mediaSections = createMediaSections(options.scope);
   const books = createBooksPart(options.scope);
@@ -25,7 +27,7 @@ export function createShowcaseTabs(options: {
   let archiveTab = $state<string>("run");
 
   const archiveSections = $derived(
-    archiveSectionsFor(mediaSections, options.meta()),
+    archiveSectionsFor(mediaSections, options.meta(), options.extraSection),
   );
   const archiveTabIds = $derived(archiveSections.map((section) => section.id));
   // A read-time lookup, so a tab click is seen by the panel in the same turn.

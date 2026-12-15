@@ -3,7 +3,7 @@
   import { getMedia, type MediaDetail } from "$lib/api";
   import { mediaWorkTotal, progressPercent } from "$lib/format";
   import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
-  import GrapherMediaDetail from "@iroha/shared/theme-ui/grapher/MediaDetail.svelte";
+  import { getThemeComponent } from "@iroha/shared/theme-ui/registry";
   import { createAsyncResource } from "$lib/asyncResource.svelte";
   import RetryNotice from "@iroha/shared/theme-ui/components/RetryNotice.svelte";
   import { untrack } from "svelte";
@@ -17,6 +17,10 @@
   const error = $derived(resource.error);
   let detailPanel = $state<HTMLElement>();
   const theme = useTheme();
+  const language = $derived(theme ? theme.language() : "grapher");
+  const MediaDetailComposition = $derived(
+    getThemeComponent(language, "media-detail"),
+  );
 
   // Re-fetch whenever the route param changes. SvelteKit reuses this component
   // across /library/[id] navigations, so onMount would fire only once and
@@ -87,7 +91,7 @@
     />{/if}
   {#if loading && detail}<p role="status">Updating library item…</p>{/if}
   {#if detail}
-    <GrapherMediaDetail
+    <MediaDetailComposition
       {detail}
       progress={progressValue()}
       hasKnownTotal={hasKnownTotal()}
