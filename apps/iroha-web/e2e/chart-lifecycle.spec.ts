@@ -3,22 +3,43 @@ import { PUBLIC_BASE_URL } from "../playwright.config";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { installReportsFixtures } from "./reports-fixtures";
 import { installNightFixtures } from "./night-fixtures";
+import { installLibraryFixtures } from "./library-fixtures";
 import { fakeSession } from "./session";
 import { inspectPilotCharts } from "./pilot-charts";
 import type { Route } from "@playwright/test";
 
-// The slice-40 lifecycle question, broadened: svelte 5.60 schedules dirty
-// effects by dependency, not declaration order, so a chart whose paint
-// depends on an init effect and a data effect can stay blank on first render
-// or after the plot element's data changes. Every ECharts consumer on a real
-// page must report painted series through the public API, not just a canvas.
+// First-paint series guard: every ECharts chart mounted on a real page must
+// carry real series data through the public API on first render and again
+// after its page's scope switch — not just a canvas on screen. The guard
+// observes painted series, not effect scheduling: a one-shot repaint race is
+// not observable from a page-level test (a later effect repaints before the
+// test can look), so the year-chart race stays covered by
+// public-year-switch.spec.ts.
 
 type ChartSnapshot = Awaited<ReturnType<typeof inspectPilotCharts>>;
+
+// ECharts data points arrive either raw numbers or BarChart's option items
+// ({ value, itemStyle, ... }), so unwrap to the plotted value before calling
+// a point observed.
+function observedValue(point: unknown): unknown {
+  return point != null && typeof point === "object" && "value" in point
+    ? (point as { value: unknown }).value
+    : point;
+}
+
+function hasObservedData(series: { data?: unknown[] }): boolean {
+  return (
+    series.data?.some((point) => {
+      const value = observedValue(point);
+      return value !== null && value !== undefined;
+    }) ?? false
+  );
+}
 
 async function expectChartsPainted(
   page: Page,
   minimum: number,
-  options: { allowEmptySeries?: boolean } = {},
+  options: { allowEmptySeriesLabels?: (string | RegExp)[] } = {},
 ) {
   const snapshot: ChartSnapshot = await page.evaluate(inspectPilotCharts);
   expect(snapshot.verified).toBe(true);
@@ -33,21 +54,45 @@ async function expectChartsPainted(
       `${chart.label ?? "chart"} series`,
     ).toBeGreaterThan(0);
     for (const series of chart.series) {
-      const hasData = (series.data ?? []).some(
-        (point) => point !== null && point !== undefined,
-      );
-      if (hasData) painted.push(`${chart.label ?? "chart"}`);
+      if (hasObservedData(series)) painted.push(`${chart.label ?? "chart"}`);
       // An all-null series is honest when its source observed nothing for the
-      // whole window; a scheduling bug instead consumes a change that HAD data.
+      // whole window; a scheduling bug instead consumes a change that HAD
+      // data. The exemption is scoped to charts named here by their
+      // accessible name, never page-wide.
       else
         expect(
-          options.allowEmptySeries,
-          `${chart.label ?? "chart"} series empty without an exemption`,
+          options.allowEmptySeriesLabels?.some((pattern) =>
+            typeof pattern === "string"
+              ? pattern === (chart.label ?? "")
+              : pattern.test(chart.label ?? ""),
+          ),
+          `${chart.label ?? "chart"} series empty without a named exemption`,
         ).toBe(true);
     }
   }
   expect(painted.length, "series with observed data").toBeGreaterThan(0);
   return snapshot;
+}
+
+// The Reports page renders two charts whose accessible name starts with
+// "Distance chart" — the movement trend (ReportComparison.svelte) and the
+// observed month's distance by sport (grapher/Reports.svelte). Neither is a
+// legitimately empty card in the fixture, so both must carry non-null series
+// data; a regression leaving either all-null must fail here.
+function expectPaintedDistanceCharts(snapshot: ChartSnapshot) {
+  const distanceCharts = snapshot.charts.filter((chart) =>
+    /^Distance chart/.test(chart.label ?? ""),
+  );
+  expect(
+    distanceCharts.length,
+    "movement trend and distance by sport charts",
+  ).toBe(2);
+  for (const chart of distanceCharts) {
+    expect(
+      chart.series.some(hasObservedData),
+      `${chart.label} carries non-null series data`,
+    ).toBe(true);
+  }
 }
 
 test("run tab charts paint at first render and again after a year switch", async ({
@@ -80,10 +125,14 @@ test("run tab charts paint at first render and again after a year switch", async
   ).toBe(true);
 });
 
-test("media tab bar charts paint with series data on first render", async ({
+test("public media tab bar charts paint with series data on first render", async ({
   page,
 }) => {
   await installPilotFixtures(page, "public");
+  // This page mounts the shared theme-ui BarChart through
+  // PublicMediaCharts.svelte — not MediaBarChart, which only the cockpit
+  // /library view (grapher/Media.svelte) renders and which has its own test
+  // below.
   // The media rows follow the PublicMediaEntry contract (date, basis,
   // precision) the same way public-media-charts.spec.ts builds them.
   await page.route("**/public/v1/meta*", (route) =>
@@ -135,6 +184,24 @@ test("media tab bar charts paint with series data on first render", async ({
     page.getByRole("region", { name: "Anime completions by month" }),
   ).toBeVisible();
   await expectChartsPainted(page, 4);
+});
+
+test("cockpit library MediaBarCharts paint with series data on first render", async ({
+  page,
+}) => {
+  // grapher/Media.svelte mounts MediaBarChart — the component the public
+  // Anime tab does not render — on the signed-in /library view, for the
+  // completions, score distribution and kind breakdown cards.
+  await installLibraryFixtures(page);
+  await page.goto("/library");
+  await expect(
+    page.getByRole("img", { name: "Completions by year" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("img", { name: "Score distribution" }),
+  ).toBeVisible();
+  await expect(page.getByRole("img", { name: "By kind" })).toBeVisible();
+  await expectChartsPainted(page, 3);
 });
 
 test("sleep timeline chart paints on a night detail's first render", async ({
@@ -285,10 +352,14 @@ test("reports charts paint at first render and repaint after a month switch", as
   await expect(
     page.getByText("Observed: 2026-08", { exact: true }),
   ).toBeVisible();
-  // The trend window's sleep, media and expense sources observe nothing in
-  // this fixture, so their trend series are legitimately all-null; the
-  // movement trend and the observed month's distance chart carry data.
-  await expectChartsPainted(page, 4, { allowEmptySeries: true });
+  // The trend window's sleep and media sources observe nothing in this
+  // fixture, so those two trend series are legitimately all-null and are
+  // exempted by their accessible name; the movement trend and the observed
+  // month's distance charts carry data and are asserted below.
+  let snapshot = await expectChartsPainted(page, 4, {
+    allowEmptySeriesLabels: [/^Average asleep chart/, /^Events chart/],
+  });
+  expectPaintedDistanceCharts(snapshot);
 
   await page
     .getByRole("combobox", { name: "Filter by month" })
@@ -296,5 +367,8 @@ test("reports charts paint at first render and repaint after a month switch", as
   await expect(
     page.getByText("Observed: 2026-09", { exact: true }),
   ).toBeVisible();
-  await expectChartsPainted(page, 4, { allowEmptySeries: true });
+  snapshot = await expectChartsPainted(page, 4, {
+    allowEmptySeriesLabels: [/^Average asleep chart/, /^Events chart/],
+  });
+  expectPaintedDistanceCharts(snapshot);
 });
