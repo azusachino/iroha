@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { ActivityRing, DailyPeriod } from "../../view-contracts/daily-view";
+import type {
+  ActivityRing,
+  DailyPeriod,
+} from "../../view-contracts/daily-view";
 import {
   axisLabel,
   dailyStepsLabel,
@@ -81,11 +84,35 @@ describe("daily view helpers", () => {
   });
 
   it("summaryFigures falls back to HRV when no resting HR is recorded", () => {
-    const { figures } = summaryFigures(
-      [period({ resting_hr: null })],
+    const { figures } = summaryFigures([period({ resting_hr: null })], "month");
+    expect(figures.at(-1)?.label).toBe("HRV (SDNN)");
+  });
+
+  // The literals are the focal band base 515c816d rendered with this
+  // fixture (verified by the DOM parity probe), so the shared derivation
+  // keeps Grapher's steps-null band byte-identical.
+  it("summaryFigures keeps the non-steps figures when the latest steps are missing", () => {
+    const { figures, empty } = summaryFigures(
+      [
+        period({
+          steps: null,
+          distance: 1.5,
+          resting_hr: 54,
+          moveClosedPct: null,
+        }),
+      ],
       "month",
     );
-    expect(figures.at(-1)?.label).toBe("HRV (SDNN)");
+    expect(empty).toBe("Steps unavailable for the latest period.");
+    expect(figures.map((figure) => figure.label)).toEqual([
+      "Distance",
+      "Resting HR",
+    ]);
+    expect(figures.map((figure) => figure.value)).toEqual([
+      "1.5 km",
+      "54.0 bpm",
+    ]);
+    expect(figures.every((figure) => figure.sub === "Sep 2026")).toBe(true);
   });
 
   it("summaryFigures says what the scope is missing instead of inventing a figure", () => {
@@ -102,7 +129,12 @@ describe("daily view helpers", () => {
     expect(shortSeriesSummary([period()])).toBe(
       "Single period recorded: Sep 2026 · 9,000 steps.",
     );
-    expect(shortSeriesSummary([period(), period({ label: "Aug 2026", period: "2026-08" })])).toBe(
+    expect(
+      shortSeriesSummary([
+        period(),
+        period({ label: "Aug 2026", period: "2026-08" }),
+      ]),
+    ).toBe(
       "Two periods recorded: Sep 2026 (9,000 steps) and Aug 2026 (9,000 steps).",
     );
   });

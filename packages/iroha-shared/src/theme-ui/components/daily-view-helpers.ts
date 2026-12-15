@@ -29,7 +29,10 @@ export function figureValue(
 
 /** The series chart's category label: the period label as the scope names
  * it, with a day-grain label shortened to "9/14". */
-export function axisLabel(label: string, gran: "day" | "month" | "year"): string {
+export function axisLabel(
+  label: string,
+  gran: "day" | "month" | "year",
+): string {
   if (gran !== "day") return label;
   const date = new Date(`${label}T00:00:00Z`);
   return `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
@@ -57,35 +60,35 @@ export interface DailySummaryFigure {
 export interface DailySummary {
   /** The figures, in reading order; empty when the row has nothing. */
   figures: DailySummaryFigure[];
-  /** The row's note when no figure can be stated at all. */
+  /** The row's note when the scope has no periods, or the latest period
+   * recorded no steps (its other figures still render beside the note). */
   empty?: string;
 }
 
-/** The summary row's figures: the latest period's steps, then the other
- * signals that period recorded. */
+/** The summary row's figures: the latest period's steps when it recorded
+ * them, then the other signals that period recorded; with the steps
+ * figure omitted and the empty note set when it recorded none. */
 export function summaryFigures(
   chrono: DailyPeriod[],
   gran: "day" | "month" | "year",
 ): DailySummary {
   const latest = chrono.at(-1);
-  if (chrono.length === 0) {
+  if (!latest) {
     return {
       figures: [],
       empty: "No pattern periods recorded in this scope.",
     };
   }
-  if (latest?.steps == null) {
-    return { figures: [], empty: "Steps unavailable for the latest period." };
-  }
-  const figures: DailySummaryFigure[] = [
-    {
+  const figures: DailySummaryFigure[] = [];
+  if (latest.steps != null) {
+    figures.push({
       key: "steps",
       label: dailyStepsLabel(gran),
       value: figureValue(latest.steps),
       sub: latest.label,
       unit: gran === "day" ? "steps" : "steps/d",
-    },
-  ];
+    });
+  }
   if (latest.distance != null) {
     figures.push({
       key: "distance",
@@ -117,7 +120,13 @@ export function summaryFigures(
       sub: latest.label,
     });
   }
-  return { figures };
+  return {
+    figures,
+    empty:
+      latest.steps == null
+        ? "Steps unavailable for the latest period."
+        : undefined,
+  };
 }
 
 /** What the series chart says when the scope holds fewer periods than a
@@ -129,12 +138,16 @@ export function shortSeriesSummary(chrono: DailyPeriod[]): string {
   if (chrono.length === 1) {
     const only = chrono[0];
     const stepsText =
-      only.steps == null ? "steps unavailable" : `${figureValue(only.steps)} steps`;
+      only.steps == null
+        ? "steps unavailable"
+        : `${figureValue(only.steps)} steps`;
     return `Single period recorded: ${only.label} · ${stepsText}.`;
   }
   const [first, second] = chrono;
   const firstSteps =
-    first.steps == null ? "steps unavailable" : `${figureValue(first.steps)} steps`;
+    first.steps == null
+      ? "steps unavailable"
+      : `${figureValue(first.steps)} steps`;
   const secondSteps =
     second.steps == null
       ? "steps unavailable"
