@@ -18,7 +18,8 @@
   import ArchiveTotals from "$lib/components/ArchiveTotals.svelte";
   import LoadingBoundary from "$lib/components/LoadingBoundary.svelte";
   import RouteFootprint from "$lib/components/RouteFootprint.svelte";
-  import GrapherDashboard from "@iroha/shared/theme-ui/grapher/Dashboard.svelte";
+  import { getThemeComponent } from "@iroha/shared/theme-ui/registry";
+  import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
   import { createAsyncResource } from "$lib/asyncResource.svelte";
 
   const RECENT_ACTIVITY_LIMIT = 5;
@@ -97,6 +98,15 @@
     void loadSleep();
     void loadMedia();
   });
+
+  // The registry resolves the Dashboard composition for the current design
+  // language: Almanac's when selected, Grapher's otherwise. The data and the
+  // contract stay here; only the composition varies.
+  const themeContext = useTheme();
+  const language = $derived(themeContext ? themeContext.language() : "grapher");
+  const DashboardComposition = $derived(
+    getThemeComponent(language, "dashboard"),
+  );
 </script>
 
 <svelte:head>
@@ -109,8 +119,8 @@
     preserveLayout
     label="Loading overview…"
   >
-    <GrapherDashboard
-      theme="grapher"
+    <DashboardComposition
+      theme={language}
       {summary}
       {activeDays}
       {heatmapEndDay}
@@ -138,7 +148,7 @@
           onLoad={() => void loadRoutes()}
         />
       {/snippet}
-    </GrapherDashboard>
+    </DashboardComposition>
   </LoadingBoundary>
   <ArchiveTotals
     activityCount={overviewResource.loading || overviewResource.error

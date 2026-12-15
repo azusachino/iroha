@@ -376,22 +376,22 @@ test("Today under Almanac holds rendered text contrast in light and dark", async
 test("another cockpit route still renders Grapher's composition under Almanac", async ({
   page,
 }) => {
-  // Motion is Almanac's own composition since slice 59, so the unported
-  // route this case walks is Overview (Dashboard), whose data the pilot
-  // fixtures serve fully.
+  // Motion is Almanac's own composition since slice 59 and Overview is
+  // since slice 63, so the unported route this case walks is Night
+  // (Sleep), whose overview read the pilot fixtures serve.
   await installPilotFixtures(page, "overview");
   await storeAlmanac(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  await page.goto("/overview");
+  await page.goto("/night");
 
   const header = page.getByRole("region", {
-    name: "Overview header",
+    name: "Night header",
     exact: true,
   });
   await expect(header).toBeVisible();
-  const overviewH1 = header.getByRole("heading", { name: "Overview" });
-  await expect(overviewH1).toBeVisible();
+  const nightH1 = header.getByRole("heading", { name: "Night" });
+  await expect(nightH1).toBeVisible();
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(
     page.getByRole("heading", { name: "The Iroha Daily" }),

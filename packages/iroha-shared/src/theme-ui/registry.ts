@@ -18,6 +18,7 @@ import GrapherShell from "./grapher/Shell.svelte";
 import GrapherSleep from "./grapher/Sleep.svelte";
 import GrapherToday from "./grapher/Today.svelte";
 import AlmanacActivities from "./almanac/Activities.svelte";
+import AlmanacDashboard from "./almanac/Dashboard.svelte";
 import AlmanacShell from "./almanac/Shell.svelte";
 import AlmanacToday from "./almanac/Today.svelte";
 
@@ -46,17 +47,19 @@ export const GRAPHER_THEME: ThemeDefinition<ThemeComponents> = {
 };
 
 // Almanac is a preview: it owns the cockpit shell (the frame every page
-// sits in, slice 57) and Today's composition (its first cockpit page,
-// slice 50); every other accessor falls back to Grapher's composition
+// sits in, slice 57), Today's composition (its first cockpit page,
+// slice 50), the Motion page (slice 59) and the Overview dashboard
+// (slice 63); every other accessor falls back to Grapher's composition
 // until its own lands.
 export const ALMANAC_THEME: ThemeDefinition<ThemeComponents> = {
   identity: THEME_IDENTITIES.almanac,
   implementation: "preview",
   primitives: { periodControl: { appearance: "almanac" } },
-  routes: ["today", "activities"],
+  routes: ["today", "activities", "dashboard"],
   components: {
     today: AlmanacToday,
     activities: AlmanacActivities,
+    dashboard: AlmanacDashboard,
     shell: AlmanacShell,
   },
 };
