@@ -34,7 +34,7 @@ const carriedGoal = {
   stand_goal_as_of: "2026-09-10",
 };
 
-test("Patterns draws a carried goal and names the day it was recorded", async ({
+test("Patterns draws a carried goal beside its recorded value", async ({
   page,
 }) => {
   await installPatternsFixtures(page);
@@ -58,9 +58,12 @@ test("Patterns draws a carried goal and names the day it was recorded", async ({
       nodes.map((node) => parseFloat(getComputedStyle(node).strokeDasharray)),
     );
   expect(arcs.every((value) => value > 0)).toBe(true);
-  // The label says the goal was carried from the day it was recorded, so a
-  // carried value never looks like a goal measured on this day.
-  await expect(page.getByText(/goal from Sep 10/)).toHaveCount(3);
+  // The provenance line is gone (owner decision 2026-12-15, with the
+  // ADR-0014 amendment): the legend states the value and the goal only.
+  await expect(page.getByText(/goal from/i)).toHaveCount(0);
+  await expect(page.getByText("/300 kcal")).toBeVisible();
+  await expect(page.getByText("/30 min")).toBeVisible();
+  await expect(page.getByText("/10 h")).toBeVisible();
   await expect(page.getByText(/Missing goals last recorded/)).toHaveCount(0);
 });
 

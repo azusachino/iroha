@@ -179,7 +179,7 @@ test("the activity ring draws a coloured arc for each ring with a goal", async (
   expect(fixture.unknown).toEqual([]);
 });
 
-test("a carried goal draws its arcs and names the day it was recorded", async ({
+test("a carried goal draws its arcs beside its recorded value", async ({
   page,
 }) => {
   const fixture = await todayFixtures(page, { ring: "carried" });
@@ -192,9 +192,12 @@ test("a carried goal draws its arcs and names the day it was recorded", async ({
       nodes.map((node) => parseFloat(getComputedStyle(node).strokeDasharray)),
     );
   for (const arc of arcs) expect(arc).toBeGreaterThan(0);
-  // "goal from Nov 7" names the last day the goal was recorded, so the ring
-  // never presents a carried goal as this day's own.
-  await expect(page.getByText(/goal from Nov 7/)).toHaveCount(3);
+  // The provenance line is gone (owner decision 2026-12-15, with the
+  // ADR-0014 amendment): the legend states the value and the goal only.
+  await expect(page.getByText(/goal from/i)).toHaveCount(0);
+  await expect(page.getByText("/600 kcal")).toBeVisible();
+  await expect(page.getByText("/30 min")).toBeVisible();
+  await expect(page.getByText("/12 h")).toBeVisible();
   expect(fixture.unknown).toEqual([]);
 });
 

@@ -31,9 +31,10 @@ export async function installAlmanacTodayFixtures(page: Page) {
   const day = tokyoToday();
   const previousDay = shiftDay(day, -1);
   // Two more fixture days behind ?date=: the same records with every ring
-  // goal stripped (its lede leads with a letter, so the drop cap still
-  // applies), and a day with sessions and sleep but no daily row at all (the
-  // figures column must say what is missing instead of drawing blank).
+  // goal stripped (the rings draw tracks only and every legend line keeps
+  // the honest "no goal recorded · no recent history" note), and a day with
+  // sessions and sleep but no daily row at all (the figures column must say
+  // what is missing instead of drawing blank).
   const noGoalsDay = shiftDay(day, -2);
   const bareDay = shiftDay(day, -3);
   const unknown: string[] = [];

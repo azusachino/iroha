@@ -1,11 +1,10 @@
 // Pure helpers for Almanac's Today composition: the masthead's dateline and
-// volume line, ledger clock times, the ruled figures' goal and provenance
-// wording, and the briefing lede. DB-free and unit-testable; every sentence
-// states only what the day's own records carry — never an invented comparison.
+// volume line, ledger clock times, and the rings' goal and provenance
+// wording. DB-free and unit-testable; every sentence states only what the
+// day's own records carry — never an invented comparison.
 import { DEFAULT_TIMEZONE } from "../../format/date";
-import { formatDateShort, formatHumanDuration } from "../../format/format";
 import type { ActivityRing } from "../../view-contracts/daily-view";
-import { ringShape, type RingMode } from "../components/RingGauge";
+import type { RingMode } from "../components/RingGauge";
 
 const DASH = "—";
 
@@ -72,66 +71,16 @@ export function figureGoal(
   return undefined;
 }
 
-/** The muted provenance line under a figure. A carried goal names the day it
- * was recorded, so an inherited target never reads as this day's own. */
-export function figureNote(
-  ring: ActivityRing,
-  mode: RingMode,
-  pct: number,
-): string {
-  if (mode === "goal") {
-    if (ring.goalAsOf) return `goal from ${formatDateShort(ring.goalAsOf)}`;
-    return pct >= 100 ? "goal met" : `${pct}% of goal`;
-  }
+/** The muted provenance line under a ring figure. The "goal from <date>"
+ * wording was removed by owner decision (2026-12-15, with the ADR-0014
+ * amendment): a goal reads as the goal, a median as the habit reference it
+ * is. */
+export function figureNote(mode: RingMode, pct: number): string {
   if (mode === "baseline") {
     return "no goal recorded · 28-day median";
   }
-  return "no goal recorded · no recent history";
-}
-
-export type BriefingLedeInput = {
-  rings: ActivityRing[];
-  mainNight?: { asleep_s: number; efficiency: number } | null;
-  sessions: number;
-  mediaRecords: number;
-};
-
-/** The briefing's lede: the day's own facts in the prototype's editorial
- * voice. Every clause derives from the passed records; a missing ring goal is
- * said, not glossed. Empty only when the day carries nothing at all. */
-export function briefingLede(input: BriefingLedeInput): string {
-  const sentences: string[] = [];
-  const move = input.rings[0];
-  if (move) {
-    const shape = ringShape(move);
-    if (shape.mode === "goal") {
-      sentences.push(
-        shape.closed
-          ? "Move goal met."
-          : `${figureNumber(move.value)} of ${figureNumber(move.goal)} kcal toward Move (${Math.round(shape.pct)}%).`,
-      );
-    } else if (shape.mode === "baseline") {
-      sentences.push(
-        `${figureNumber(move.value)} kcal against a ${figureNumber(move.baseline ?? 0)} kcal 28-day median for Move; no goal recorded.`,
-      );
-    } else {
-      sentences.push("No goal recorded against Move.");
-    }
+  if (mode === "none") {
+    return "no goal recorded · no recent history";
   }
-  if (input.mainNight) {
-    sentences.push(
-      `Slept ${formatHumanDuration(input.mainNight.asleep_s)} at ${Math.round(input.mainNight.efficiency * 100)}% efficiency.`,
-    );
-  }
-  if (input.sessions === 1) {
-    sentences.push("1 session logged.");
-  } else {
-    sentences.push(`${input.sessions} sessions logged.`);
-  }
-  if (input.mediaRecords === 1) {
-    sentences.push("1 media record.");
-  } else if (input.mediaRecords > 0) {
-    sentences.push(`${input.mediaRecords} media records.`);
-  }
-  return sentences.join(" ");
+  return pct >= 100 ? "goal met" : `${pct}% of goal`;
 }
