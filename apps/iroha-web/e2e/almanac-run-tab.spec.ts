@@ -3,7 +3,8 @@
 // tiles show for the same fixture, each chart panel sits under a small-caps
 // ruled section label, every chart carries series data, a year switch
 // through the Almanac year row redraws the figures, the cumulative chart and
-// the monthly chart, nothing overflows at 390px, and rendered contrast holds
+// the monthly chart, the figures' number→unit gaps stay normal word spaces,
+// nothing overflows at 390px, and rendered contrast holds
 // in light and dark. The charts, heatmap, sport bars, route map and activity
 // table are the same components with the same data; only the wrappers swap.
 // Under Grapher nothing changes; public-year-switch.spec.ts and the frame
@@ -19,6 +20,7 @@ import {
   cardBorder,
   figureFor,
   installPerYearArchive,
+  measureNumberUnitGap,
   positiveValues,
   runStatLabels,
   runYearDistance,
@@ -352,6 +354,40 @@ test("every run figure renders on one line at 1280 and 390", async ({
       ).toBeLessThanOrEqual(1.3);
       expect(fit.clipped, `${label} is not clipped at ${width}`).toBe(false);
     }
+  }
+});
+
+test("a figure's number and unit keep a normal word space", async ({
+  page,
+}) => {
+  await storeAlmanac(page);
+  await installPilotFixtures(page, "public");
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(PUBLIC_BASE_URL);
+  const panel = page.getByRole("tabpanel", { name: "Run" });
+  await expect(panel).toBeVisible();
+
+  // Tabular figures align the digits, but they must not swallow the word
+  // between the number and its unit: measured from the rendered ranges, the
+  // space in "12.50 km" stays a normal word space (≤ 0.35em of the figure's
+  // font size) at both widths, not Lora's 0.60em tabular space.
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const figure = figureFor(panel, "Distance");
+    await expect(figure).toBeVisible();
+    const gap = await figure.evaluate(measureNumberUnitGap);
+    expect(gap, "the Distance figure carries a number and its unit").not.toBe(
+      null,
+    );
+    expect(
+      gap!.text,
+      "the figure reads 12.50 km with no stray whitespace",
+    ).toBe("12.50 km");
+    expect(gap!.gap, "the measured space has width").toBeGreaterThan(0);
+    expect(
+      gap!.ratio,
+      `the number→unit space in "${gap!.text}" is ${gap!.gap}px / ${gap!.fontSize}px = ${gap!.ratio.toFixed(2)}em at ${width}`,
+    ).toBeLessThanOrEqual(0.35);
   }
 });
 

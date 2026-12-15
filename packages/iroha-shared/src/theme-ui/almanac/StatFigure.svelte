@@ -19,11 +19,40 @@
     /** An optional muted scope line under the figure. */
     context?: string;
   } = $props();
+
+  // Lora's tabular figures monospace the word space too, so a value like
+  // "12.50 km" or "1 h 02 min" would spread number and unit 0.60em apart.
+  // Split the figure into digit runs and the rest: only the digit runs
+  // render tabular, so figures still line up digit for digit while the
+  // spaces and unit words render at the font's normal widths.
+  const DIGIT_RUN = /[0-9]+(?:[.,][0-9]+)*/g;
+  function figureSegments(text: string): { part: string; tabular: boolean }[] {
+    const segments: { part: string; tabular: boolean }[] = [];
+    let last = 0;
+    for (const match of text.matchAll(DIGIT_RUN)) {
+      const start = match.index;
+      if (start > last) {
+        segments.push({ part: text.slice(last, start), tabular: false });
+      }
+      segments.push({ part: match[0], tabular: true });
+      last = start + match[0].length;
+    }
+    if (last < text.length) {
+      segments.push({ part: text.slice(last), tabular: false });
+    }
+    return segments.length > 0 ? segments : [{ part: text, tabular: false }];
+  }
 </script>
 
 <p class="stat">
   <span class="stat-key">{label}</span>
-  <span class="stat-value">{value}</span>
+  <span class="stat-value">
+    {#each figureSegments(value) as segment}{#if segment.tabular}<span
+          class="stat-digits"
+        >
+          {segment.part}
+        </span>{:else}{segment.part}{/if}{/each}
+  </span>
   {#if context}<span class="stat-context">{context}</span>{/if}
   {#if sub}<span class="stat-sub">{sub}</span>{/if}
 </p>
@@ -59,9 +88,16 @@
     font-size: var(--stat-figure-size, var(--almanac-type-display));
     font-weight: 700;
     line-height: 1.05;
-    font-variant-numeric: tabular-nums;
+    /* Tabular figures apply to the digit runs only (`figureSegments` wraps
+       them in `.stat-digits`): on the whole value Lora would monospace the
+       word space as well and pry number and unit apart. `nowrap` keeps the
+       figure one line — the token is sized to fit, which the run tab's spec
+       measures at both widths. */
     white-space: nowrap;
     color: var(--almanac-ink);
+  }
+  .stat-digits {
+    font-variant-numeric: tabular-nums;
   }
   .stat-context,
   .stat-sub {
@@ -83,7 +119,10 @@
       padding-inline-start: 0;
     }
     .stat-value {
-      font-size: var(--stat-figure-size-narrow, var(--stat-figure-size, var(--almanac-type-headline)));
+      font-size: var(
+        --stat-figure-size-narrow,
+        var(--stat-figure-size, var(--almanac-type-headline))
+      );
     }
   }
 </style>

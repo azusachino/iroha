@@ -56,6 +56,39 @@ export function figureFor(panel: Locator, label: string) {
     .locator(".stat-value");
 }
 
+/** The rendered width of the space between a figure's number and its unit,
+ * measured from the DOM ranges over one `.stat-value` element: the value's
+ * exact text, the gap's pixel width, the figure's font size and their ratio
+ * in em. Returns null when the value carries no number→unit pair (a
+ * digits-only count has no gap to measure). */
+export function measureNumberUnitGap(
+  el: HTMLElement,
+): { text: string; gap: number; fontSize: number; ratio: number } | null {
+  const nodes: Text[] = [];
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    nodes.push(node as Text);
+  }
+  const text = nodes.map((node) => node.data).join("");
+  const match = /\d\s+\D/.exec(text);
+  if (!match) return null;
+  const locate = (offset: number) => {
+    for (const node of nodes) {
+      if (offset <= node.data.length) return { node, offset };
+      offset -= node.data.length;
+    }
+    throw new Error("offset outside the figure's text");
+  };
+  const start = locate(match.index + 1);
+  const end = locate(match.index + match[0].length - 1);
+  const range = document.createRange();
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
+  const gap = range.getBoundingClientRect().width;
+  const fontSize = parseFloat(getComputedStyle(el).fontSize);
+  return { text, gap, fontSize, ratio: gap / fontSize };
+}
+
 // One Grapher stat tile for one label, read off its value line.
 export function tileFor(page: Page, label: string) {
   return page
