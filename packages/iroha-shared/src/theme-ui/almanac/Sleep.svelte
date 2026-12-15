@@ -109,7 +109,9 @@
 
   {#if recordedNights}
     <div class="night-figures">
-      <StatRow ariaLabel="Sleep summary" figures={figures} />
+      <!-- The stage splits' durations ("Deep 2:00:00") run long: the row
+           takes the smaller figure pair, like the run tab's five columns. -->
+      <StatRow ariaLabel="Sleep summary" figures={figures} longValues />
       {#if emptyNotes.length}
         <p class="note">{emptyNotes.join(" · ")}</p>
       {/if}

@@ -46,6 +46,19 @@ const sports = [
   "preparation_and_recovery",
 ];
 const publicBase = PUBLIC_BASE_URL;
+// The "other" category owns no mark: categoryColor falls back to the
+// muted-ink pair, and each language voices that pair deliberately —
+// Grapher's slate rgb(75, 95, 94)/rgb(148, 163, 184), Almanac's own warm
+// muted ink rgb(107, 101, 90)/rgb(163, 154, 134). The public host defaults
+// to Almanac and the cockpit to Grapher, so this one entry is per-language
+// and is excluded from the cross-host equality, with both voices pinned.
+const otherIndex = categories.indexOf("other");
+const otherNeutral = {
+  light: { grapher: "rgb(75, 95, 94)", almanac: "rgb(107, 101, 90)" },
+  dark: { grapher: "rgb(148, 163, 184)", almanac: "rgb(163, 154, 134)" },
+} as const;
+const sharedColors = (colors: string[]) =>
+  colors.filter((_, index) => index !== otherIndex);
 for (const mode of ["light", "dark"] as const) {
   test(`Shared palette ${mode} has distinct readable identities on both hosts`, async ({
     page,
@@ -126,7 +139,9 @@ for (const mode of ["light", "dark"] as const) {
       colorScheme: mode === "light" ? "dark" : "light",
     });
     expect(await readPalette()).toEqual(publicColors);
-    expect(publicColors).toEqual(privateColors);
+    expect(sharedColors(publicColors)).toEqual(sharedColors(privateColors));
+    expect(publicColors[otherIndex]).toBe(otherNeutral[mode].almanac);
+    expect(privateColors[otherIndex]).toBe(otherNeutral[mode].grapher);
     expect(new Set(privateColors.slice(0, categories.length)).size).toBe(
       categories.length,
     );

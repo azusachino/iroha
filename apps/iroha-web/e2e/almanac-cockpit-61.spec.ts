@@ -6,11 +6,16 @@
 // to a year, and a table row still opens the session's detail route. The
 // detail route /night/[id] renders the shared charts directly (no registry
 // composition) but every surface reads on the Almanac shell: flat paper
-// tiles with square corners, no glass gradient, no shadow, and the nap badge
-// in the language's own accent rather than Grapher's hardcoded violet. At
-// 390px dark nothing overflows inline. With nothing stored both routes
-// render Grapher's composition unchanged. The Almanac cases fail while the
-// page imports Grapher's composition directly.
+// tiles with square corners, no glass gradient, no shadow, the nap badge
+// in the language's own accent rather than Grapher's hardcoded violet, and
+// the generic --border/--text-muted tokens resolving to the Almanac hairline
+// rule and muted ink (not the Grapher navy rgb(36, 48, 71) and slate
+// rgb(148, 163, 184) the app defaults carry). At 390px dark nothing
+// overflows inline — measured on document.body and on each ruled figure
+// itself, whose long duration values once ran past their column. With
+// nothing stored both routes render Grapher's composition unchanged,
+// including its own tile colours. The Almanac cases fail while the page
+// imports Grapher's composition directly.
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { installNightFixtures } from "./night-fixtures";
@@ -117,6 +122,23 @@ test("almanac stored: /night renders the Almanac composition and its controls wo
   await expect(statRow).toContainText("7:00:00");
   await expect(statRow).toContainText("88%");
 
+  // The ruled figures fit their columns at the archive width too: the long
+  // duration values ("Deep 2:00:00") once ran past their ruled column at
+  // the display figure size.
+  const overviewValues = statRow.locator("p.stat").locator(".stat-value");
+  const overviewFigureCount = await overviewValues.count();
+  expect(overviewFigureCount, "the row's figures render").toBeGreaterThan(0);
+  for (let index = 0; index < overviewFigureCount; index++) {
+    const fit = await overviewValues.nth(index).evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+    }));
+    expect(
+      fit.scroll,
+      `figure ${index + 1} of ${overviewFigureCount} fits its ruled column`,
+    ).toBeLessThanOrEqual(fit.client);
+  }
+
   // A single month derives no rhythm rollup buckets; its one night is too
   // short for the bar chart, so the page says what the night recorded.
   await expect(
@@ -177,14 +199,45 @@ test("almanac stored at 390 dark: /night has no horizontal overflow", async ({
     page.locator('[data-composition="almanac-sleep"]'),
   ).toBeVisible();
 
+  // documentElement alone once read 390 while the body ran 405: the
+  // overflowing figure widened the body without widening the root, so both
+  // are measured, and each ruled figure is measured against its own box —
+  // "Deep 2:00:00" once ran 197px inside a 154px column.
   const overflow = await page.evaluate(() => ({
-    scroll: document.documentElement.scrollWidth,
-    client: document.documentElement.clientWidth,
+    root: {
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    },
+    body: {
+      scroll: document.body.scrollWidth,
+      client: document.body.clientWidth,
+    },
   }));
   expect(
-    overflow.scroll,
-    "the page does not overflow inline",
-  ).toBeLessThanOrEqual(overflow.client);
+    overflow.root.scroll,
+    "the root does not overflow inline",
+  ).toBeLessThanOrEqual(overflow.root.client);
+  expect(
+    overflow.body.scroll,
+    "the body does not overflow inline",
+  ).toBeLessThanOrEqual(overflow.body.client);
+
+  const statValues = page
+    .getByRole("region", { name: "Sleep summary" })
+    .locator("p.stat")
+    .locator(".stat-value");
+  const figureCount = await statValues.count();
+  expect(figureCount, "the row's figures render").toBeGreaterThan(0);
+  for (let index = 0; index < figureCount; index++) {
+    const fit = await statValues.nth(index).evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+    }));
+    expect(
+      fit.scroll,
+      `figure ${index + 1} of ${figureCount} fits its ruled column at 390`,
+    ).toBeLessThanOrEqual(fit.client);
+  }
 
   await capture(page, "night-390-dark");
 });
@@ -244,12 +297,15 @@ test("almanac stored: /night/[id] reads on the Almanac shell with no Grapher sur
   const napColor = await badge.evaluate((node) => getComputedStyle(node).color);
   expect(napColor).toBe("rgb(39, 80, 107)");
 
+  // The shot is the detail route itself, captured while /night/[id] is
+  // still displayed — the old call ran after the back click and filed the
+  // overview under the detail's name.
+  await capture(page, "night-detail-1280-light");
+
   // The back link still returns to the overview, and the table is there.
   await page.getByRole("link", { name: /Back to Night/ }).click();
   await expect(page).toHaveURL(/\/night\?date=2026-08$/);
   await expect(overviewTable).toBeVisible();
-
-  await capture(page, "night-detail-1280-light");
 });
 
 test("almanac stored at 390 dark: /night/[id] has no horizontal overflow", async ({
@@ -274,6 +330,51 @@ test("almanac stored at 390 dark: /night/[id] has no horizontal overflow", async
     overflow.scroll,
     "the page does not overflow inline",
   ).toBeLessThanOrEqual(overflow.client);
+
+  // Every surface the detail paints through the generic tokens resolves to
+  // the Almanac pair on the shell: the tiles and ruled boxes rim in the
+  // soft hairline (rgb(58, 53, 42) in dark), the notes and labels read the
+  // muted ink (rgb(163, 154, 134)) — never the Grapher navy rgb(36, 48, 71)
+  // or slate rgb(148, 163, 184) the app defaults carry under these tokens.
+  const rule = "rgb(58, 53, 42)";
+  const muted = "rgb(163, 154, 134)";
+  const ruled = [
+    ".hero-card",
+    ".architecture-card",
+    ".evidence-card",
+    ".metric-grid div",
+  ];
+  for (const selector of ruled) {
+    const border = await page
+      .locator(selector)
+      .first()
+      .evaluate((node) => getComputedStyle(node).borderTopColor);
+    expect(
+      border,
+      `${selector} rims in the Almanac hairline, not Grapher navy`,
+    ).toBe(rule);
+  }
+  const mutedText = [
+    ".back-link",
+    ".metric-grid span",
+    ".chart-note",
+    ".stage-summary span",
+    /* StageEvidence's own ledger — not the first `table th` on the page,
+       which is the shared SleepTimelineChart exact-values table whose
+       component sets its table in --text by design. */
+    ".segment-table th",
+    ".evidence-note",
+  ];
+  for (const selector of mutedText) {
+    const color = await page
+      .locator(selector)
+      .first()
+      .evaluate((node) => getComputedStyle(node).color);
+    expect(
+      color,
+      `${selector} reads the Almanac muted ink, not Grapher slate`,
+    ).toBe(muted);
+  }
 
   await capture(page, "night-detail-390-dark");
 });
@@ -300,4 +401,25 @@ test("with nothing stored, /night renders Grapher's composition", async ({
     exact: true,
   });
   await expect(table).toBeVisible();
+
+  // Grapher's detail route keeps Grapher's own colours: the Almanac token
+  // mapping lives under [data-language="almanac"], which nothing here sets,
+  // so the navy rim and slate text the cockpit ships under Grapher stay.
+  await installDetailRoutes(page);
+  await page.goto(`/night/${detailSession.id}`);
+  await expect(
+    page.getByRole("heading", { name: "Sleep architecture" }),
+  ).toBeVisible();
+  const heroBorder = await page
+    .locator(".hero-card")
+    .evaluate((node) => getComputedStyle(node).borderTopColor);
+  expect(heroBorder, "Grapher's navy rim is unchanged").toBe(
+    "rgb(215, 227, 226)",
+  );
+  const backColor = await page
+    .locator(".back-link")
+    .evaluate((node) => getComputedStyle(node).color);
+  expect(backColor, "Grapher's slate muted text is unchanged").toBe(
+    "rgb(75, 95, 94)",
+  );
 });
