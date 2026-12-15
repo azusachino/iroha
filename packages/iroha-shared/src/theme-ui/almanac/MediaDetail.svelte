@@ -151,16 +151,11 @@
 
 <style>
   .almanac-media-detail {
-    /* The generic surface/ink pair comes from the shell scope
-       ([data-shell="almanac"]); what remains here is this composition's
-       own raised surfaces — the tile wash and the stronger surface-3 the
-       progress ledger sits on — valued from the rule, which the shell
-       block does not define. Under Grapher this block never renders. */
-    --surface-2: color-mix(
-      in srgb,
-      var(--almanac-rule-soft) 40%,
-      var(--almanac-paper)
-    );
+    /* The generic surface/ink pair — --surface-2 included — comes from the
+       shell scope ([data-shell="almanac"]); what remains here is this
+       composition's own raised surface-3, the wash the progress ledger
+       sits on, valued from the rule, which the shell block does not
+       define. Under Grapher this block never renders. */
     --surface-3: color-mix(
       in srgb,
       var(--almanac-rule-soft) 55%,

@@ -6,7 +6,7 @@ Status: implementation contract for registered design languages and adopted comp
 design compositions, the design-language picker, and both `/design` workbench pages. Grapher is the single design language and will be tuned toward a Grafana-style dashboard look. The registry
 mechanism stays, so the history below describes the retired languages.
 
-**Amendment (2026-12-15): Almanac joins as a preview and defaults on the public archive.** The registry holds a second language, the `preview` Almanac ([ADR 0014](adr/0014-almanac-is-the-public-archive-default.md)): the public archive routes (`/`, `/showcase`) default to it at first paint, the cockpit keeps Grapher as its default, and a stored choice wins on every surface — where stored it selects Almanac's cockpit shell (the frame every page sits in, `theme-ui/almanac/Shell.svelte`, resolved through the registry's `getThemeShell`) and, since round 8, an Almanac composition for every cockpit page route except Expenses, which keeps Grapher's composition on the Almanac surface until its slice lands.
+**Amendment (2026-12-15): Almanac joins as a preview and defaults on the public archive.** The registry holds a second language, the `preview` Almanac ([ADR 0014](adr/0014-almanac-is-the-public-archive-default.md)): the public archive routes (`/`, `/showcase`) default to it at first paint, the cockpit keeps Grapher as its default, and a stored choice wins on every surface — where stored it selects Almanac's cockpit shell (the frame every page sits in, `theme-ui/almanac/Shell.svelte`, resolved through the registry's `getThemeShell`) and, since round 8, an Almanac composition for every cockpit page route.
 
 ## Goal
 

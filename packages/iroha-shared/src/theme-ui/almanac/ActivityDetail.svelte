@@ -141,16 +141,10 @@
 <style>
   .almanac-activity-detail {
     /* The generic surface/ink pair comes from the shell scope
-       ([data-shell="almanac"]), which also covers the page's own route and
-       chart panels arriving through the children snippet. What remains
-       here is this composition's own tile wash, valued from the rule — a
-       page-specific token the shell block does not define. Under Grapher
-       this block never renders. */
-    --surface-2: color-mix(
-      in srgb,
-      var(--almanac-rule-soft) 40%,
-      var(--almanac-paper)
-    );
+       ([data-shell="almanac"]) — which defines --surface-2 and also
+       covers the page's own route and chart panels arriving through the
+       children snippet — so nothing here remaps it. Under Grapher this
+       block never renders. */
     /* An explicit minmax(0, 1fr) track: without it the implicit auto track
        sizes to the widest item's min-content, and an ECharts canvas holding
        a stale inline pixel width pins the whole document to that width
