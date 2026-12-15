@@ -11,19 +11,26 @@
     siteName,
     version,
     signInHref,
+    signedIn = false,
   }: {
     children: Snippet;
     siteName: string;
     version: string;
     signInHref: string;
+    signedIn?: boolean;
   } = $props();
+
+  // The link's text is its accessible name. The session-free default is
+  // "Sign in", the safe answer for an anonymous visitor, an error or a
+  // pending request; the owner who is already signed in reads "Open cockpit".
+  const signInLabel = $derived(signedIn ? "Open cockpit" : "Sign in");
 </script>
 
 <div class="public-site">
   <header class="public-top-bar">
     <div class="public-top-bar-inner">
       <span class="public-site-name">{siteName}</span>
-      <a class="public-sign-in" href={signInHref}>Sign in</a>
+      <a class="public-sign-in" href={signInHref}>{signInLabel}</a>
     </div>
   </header>
   <main id="main-content" class="public-main" tabindex="-1">
@@ -31,7 +38,7 @@
   </main>
   <footer class="public-footer">
     <span>{siteName} · iroha v{version}</span>
-    <a class="public-sign-in" href={signInHref}>Sign in</a>
+    <a class="public-sign-in" href={signInHref}>{signInLabel}</a>
   </footer>
 </div>
 
