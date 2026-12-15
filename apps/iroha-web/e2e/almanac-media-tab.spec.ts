@@ -7,198 +7,23 @@
 // light and dark, and chart marks that resolve to concrete colours in both
 // modes. Under Grapher nothing changes; public-media.spec.ts and
 // public-media-charts.spec.ts keep covering that default.
+// Fixtures and helpers live in almanac-media-fixtures.ts.
 import { mkdirSync } from "node:fs";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { PUBLIC_BASE_URL } from "../playwright.config";
-import type { PublicMediaEntry } from "@iroha/shared/domain/public-media";
-import { installPilotFixtures } from "./pilot-fixtures";
 import { inspectPilotCharts } from "./pilot-charts";
 import { measureRenderedContrast } from "./rendered-contrast";
+import {
+  expectChartsRendered,
+  installAlmanacMediaFixtures,
+  statTile,
+  storeAlmanac,
+  tableRow,
+} from "./almanac-media-fixtures";
 
 // When E2E_SHOTS_DIR is set, the capture tests write the two Almanac media
-// shots there instead of the default review directory.
-const shotsDir =
-  process.env.E2E_SHOTS_DIR ??
-  "/home/haru/Projects/project-github/harus-workstation/.tmp/iroha-improve/shots-almanac-52";
-mkdirSync(shotsDir, { recursive: true });
-
-function storeAlmanac(page: Page) {
-  return page.addInitScript(() => {
-    localStorage.setItem("iroha-design-language", "almanac");
-  });
-}
-
-const coverPath = (id: string) => `/public/v1/media/${id}/cover?v=1`;
-
-// One CJK title, coverless, with a long original title: it must wrap inside
-// its row at 390px, and its lettered paper block carries its first grapheme.
-const anime: PublicMediaEntry[] = [
-  {
-    id: "am-1",
-    title: "Frieren: Beyond Journey's End",
-    format: "anime_season",
-    status: "completed",
-    progress_units: 28,
-    progress_total: 28,
-    date: "2026-03-04",
-    date_basis: "completed",
-    date_precision: "day",
-    cover_url: coverPath("am-1"),
-  },
-  {
-    id: "am-2",
-    title: "相反的你和我",
-    original_title:
-      "相反的你和我，我们不可能成为恋人！绝对不行。（※似乎可行？）",
-    original_language: "zh",
-    format: "anime_season",
-    status: "in_progress",
-    progress_units: 1,
-    progress_total: 12,
-    date: "2026-06-15",
-    date_basis: "started",
-    date_precision: "day",
-  },
-  {
-    id: "am-3",
-    title: "Dune",
-    format: "movie",
-    status: "completed",
-    progress_units: 1,
-    progress_total: 1,
-    // A month date carries a representative first day; the bars place it in
-    // May, never on the day it did not state.
-    date: "2026-05-01",
-    date_basis: "completed",
-    date_precision: "month",
-    cover_url: coverPath("am-3"),
-  },
-];
-
-const undatedAnime: PublicMediaEntry[] = [
-  {
-    id: "am-undated",
-    title: "A Show With No Date",
-    format: "ova",
-    status: "completed",
-    progress_units: 1,
-    progress_total: 1,
-  },
-];
-
-const manga: PublicMediaEntry[] = [
-  {
-    id: "mm-1",
-    title: "Klara and the Sun",
-    original_title: "克拉拉与太阳",
-    original_language: "zh",
-    format: "manga",
-    status: "in_progress",
-    progress_units: 3,
-    progress_total: null,
-    date: "2026-02-10",
-    date_basis: "started",
-    date_precision: "day",
-    cover_url: coverPath("mm-1"),
-  },
-  {
-    id: "mm-2",
-    title: "A Light Novel",
-    format: "light_novel",
-    status: "completed",
-    progress_units: 6,
-    progress_total: 6,
-    date: "2026-04-05",
-    date_basis: "completed",
-    date_precision: "day",
-  },
-];
-
-const parts: Record<string, PublicMediaEntry[]> = { anime, manga };
-
-const meta = {
-  generated_at: "2026-08-14T12:00:00Z",
-  years: [
-    { year: 2026, activities: 2, books: 1, anime: 3, games: 2, manga: 2 },
-    { year: 2025, activities: 1, books: 2, anime: 1, games: 0, manga: 1 },
-  ],
-  undated: { books: 0, anime: 1, games: 0, manga: 0 },
-  score_buckets: {
-    anime: {
-      "2026": [0, 1, 0, 0, 1, 0, 0, 0, 0, 0],
-      all: [0, 1, 0, 0, 2, 0, 0, 0, 0, 0],
-    },
-    manga: { "2026": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0] },
-  },
-  score_unrated: {
-    anime: { "2026": 1, all: 2 },
-    manga: { "2026": 1 },
-  },
-} as const;
-
-/** Route the media parts, the meta index and the covers with this spec's
- * fixtures; `installPilotFixtures` answers the run/books surface it owns. */
-async function installAlmanacMediaFixtures(page: Page) {
-  await installPilotFixtures(page, "public");
-  const requestedYears: string[] = [];
-  await page.route("**/public/v1/meta*", (route: Route) =>
-    route.fulfill({ json: meta }),
-  );
-  for (const family of ["anime", "manga"]) {
-    await page.route(`**/public/v1/${family}*`, (route: Route) => {
-      const year = new URL(route.request().url()).searchParams.get("year");
-      requestedYears.push(`${family}:${year}`);
-      const rows =
-        year === "undated"
-          ? undatedAnime
-          : year === "2025"
-            ? []
-            : (parts[family] ?? []);
-      return route.fulfill({ json: rows });
-    });
-  }
-  // Any family the spec does not route answers empty, so the archive never
-  // waits on the real server.
-  await page.route("**/public/v1/games*", (route: Route) =>
-    route.fulfill({ json: [] }),
-  );
-  await page.route("**/public/v1/media/**", (route: Route) =>
-    route.fulfill({
-      contentType: "image/svg+xml",
-      body: "<svg xmlns='http://www.w3.org/2000/svg' width='60' height='80'><rect width='60' height='80' fill='#7c6f5f'/></svg>",
-    }),
-  );
-  return { requestedYears };
-}
-
-const chartRegions = (label: string) => [
-  { name: `${label} completions by month` },
-  { name: `${label} score distribution` },
-  { name: `${label} formats` },
-  { name: `${label} titles by year` },
-];
-
-/** A chart-data table cell: the row whose header is `name`, its first value. */
-function tableRow(table: ReturnType<Page["getByRole"]>, name: string) {
-  return table.getByRole("row", { name }).getByRole("cell");
-}
-
-/** The four charts drew a canvas and carry their data tables. */
-async function expectChartsRendered(page: Page, label: string) {
-  for (const { name } of chartRegions(label)) {
-    const region = page.getByRole("region", { name });
-    await expect(region).toBeVisible();
-    await expect(region.locator("canvas")).toBeVisible();
-  }
-}
-
-/** The stat row's tile for one key, read off its serif figure. */
-function statTile(statRow: ReturnType<Page["getByRole"]>, label: string) {
-  return statRow
-    .locator("p.stat")
-    .filter({ hasText: label })
-    .locator(".stat-value");
-}
+// shots there instead of skipping capture; nothing runs without it.
+const shotsDir = process.env.E2E_SHOTS_DIR;
 
 test("anime tab under Almanac: stat row, four charts, ruled list, undated group, empty year", async ({
   page,
@@ -245,6 +70,23 @@ test("anime tab under Almanac: stat row, four charts, ruled list, undated group,
   await expect(
     scores.getByRole("combobox", { name: "Score chart scope" }),
   ).toBeVisible();
+  // The Scores label and its Scope control share one header row: their
+  // bounding boxes overlap vertically at 1280px. A heading whose flex rule
+  // never applies stacks the control under the label instead.
+  const scoresHeading = scores.getByRole("heading", { name: "Scores" });
+  await expect(scoresHeading).toBeVisible();
+  const headingBox = await scoresHeading.boundingBox();
+  const scopeBox = await scores
+    .getByRole("combobox", { name: "Score chart scope" })
+    .boundingBox();
+  expect(headingBox).not.toBeNull();
+  expect(scopeBox).not.toBeNull();
+  if (headingBox && scopeBox) {
+    const overlap =
+      Math.min(headingBox.y + headingBox.height, scopeBox.y + scopeBox.height) -
+      Math.max(headingBox.y, scopeBox.y);
+    expect(overlap, "heading and Scope control share a row").toBeGreaterThan(0);
+  }
 
   const formats = page.getByRole("region", { name: "Anime formats" });
   await formats.getByText("View chart data").click();
@@ -348,7 +190,7 @@ test("manga tab under Almanac: the same composition on the second family", async
 
 test("anime tab under Almanac: rendered contrast and concrete chart colours in light and dark", async ({
   page,
-}, info) => {
+}) => {
   await installAlmanacMediaFixtures(page);
   await storeAlmanac(page);
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -402,7 +244,8 @@ test("anime tab under Almanac: rendered contrast and concrete chart colours in l
       expect(pair.ratio!, pair.text).toBeGreaterThanOrEqual(pair.required);
     }
 
-    if (mode === "light") {
+    if (mode === "light" && shotsDir) {
+      mkdirSync(shotsDir, { recursive: true });
       await page.screenshot({
         path: `${shotsDir}/anime-1280-light.png`,
         fullPage: true,
@@ -449,8 +292,11 @@ test("anime tab under Almanac at 390px dark: CJK titles wrap, nothing overflows"
     expect(box.width).toBeLessThan(300);
   }
 
-  await page.screenshot({
-    path: `${shotsDir}/anime-390-dark.png`,
-    fullPage: true,
-  });
+  if (shotsDir) {
+    mkdirSync(shotsDir, { recursive: true });
+    await page.screenshot({
+      path: `${shotsDir}/anime-390-dark.png`,
+      fullPage: true,
+    });
+  }
 });

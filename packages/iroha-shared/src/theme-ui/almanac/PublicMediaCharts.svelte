@@ -121,7 +121,7 @@
   </section>
 
   <section class="media-chart" aria-label={`${familyLabel} score distribution`}>
-    <div class="chart-heading">
+    <div class="media-chart-heading">
       <h3>Scores</h3>
       {#if scoreBars && hasAllScores}
         <label class="score-select">
