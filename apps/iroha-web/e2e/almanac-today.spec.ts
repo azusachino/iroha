@@ -441,7 +441,7 @@ test("every cockpit route renders its own language's composition under Almanac",
   await expect(
     page.locator('[data-composition="almanac-sleep"]'),
   ).toBeVisible();
-  const nightH1 = page.getByRole("heading", { name: "Night" });
+  const nightH1 = page.getByRole("heading", { name: "Night", exact: true });
   await expect(nightH1).toBeVisible();
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(
