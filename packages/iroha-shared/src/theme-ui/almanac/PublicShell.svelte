@@ -28,9 +28,9 @@
     <p class="public-ear">
       <a class="public-sign-in" href={signInHref}>Sign in</a>
     </p>
-    <!-- The archive's content still owns the page's single h1, so the
-         nameplate renders as a p until that content is ported. -->
-    <Masthead kicker="Public archive" title={siteName} as="p" />
+    <!-- The archive's frame no longer renders a heading of its own: the
+         page's single h1 is the nameplate, so the site name reads once. -->
+    <Masthead kicker="Public archive" title={siteName} as="h1" />
   </header>
   <div class="public-rule">
     <Rule variant="double" />

@@ -5,8 +5,11 @@
   import { site } from "$lib/public/site";
   import type { Activity } from "$lib/public/types";
   import { formatSport } from "$lib/format";
-  import RouteHeader from "@iroha/shared/components/RouteHeader.svelte";
   import RetryNotice from "@iroha/shared/theme-ui/components/RetryNotice.svelte";
+  import {
+    effectivePublicLanguage,
+    getPublicShowcaseFrame,
+  } from "@iroha/shared/theme-ui/public-registry";
   import BrandMark from "$lib/components/BrandMark.svelte";
   import PublicShowcaseBooksPanel from "$lib/components/PublicShowcaseBooksPanel.svelte";
   import PublicShowcaseMediaPanel from "$lib/components/PublicShowcaseMediaPanel.svelte";
@@ -19,6 +22,20 @@
   let { initialData }: { initialData?: ShowcaseInitialData } = $props();
 
   const state = createShowcaseState(() => initialData);
+
+  // The frame — brand header, archive metadata, year control and tab bar —
+  // belongs to the design language, so the registry selects it once at mount
+  // by the same rule the (public) layout applies to the shell. The panels
+  // below stay here; they are the archive's own content.
+  const Frame = getPublicShowcaseFrame(effectivePublicLanguage());
+  const archiveContext = $derived(
+    state.archiveTab === "run"
+      ? `Observed year: ${state.selectedYear || "No records"} · ${state.sportFilter ? formatSport(state.sportFilter) : "All sports"}`
+      : (state.archiveSections.find(
+          (section) => section.id === state.archiveTab,
+        )?.context ?? ""),
+  );
+  const generatedAt = $derived(formatDateOnly(state.meta.generated_at));
 </script>
 
 <svelte:head>
@@ -65,50 +82,29 @@
       </div>
     </header>
   {:else}
-    <RouteHeader
-      title={site.name}
-      context={state.archiveTab === "run"
-        ? `Observed year: ${state.selectedYear || "No records"} · ${state.sportFilter ? formatSport(state.sportFilter) : "All sports"}`
-        : (state.archiveSections.find(
-            (section) => section.id === state.archiveTab,
-          )?.context ?? "")}
+    <Frame
+      siteName={site.name}
+      context={archiveContext}
+      {generatedAt}
+      version={site.version}
+      years={state.scopeOptions}
+      scope={state.scope}
+      onSelectYear={state.selectScope}
+      tabs={state.archiveSections}
+      selectedTab={state.archiveTab}
+      onSelectTab={(tab) => (state.archiveTab = tab)}
+      onTabKeydown={state.navigateArchiveTabs}
     >
-      {#snippet titleSnippet()}
-        <div class="brand-lockup">
-          <a
-            class="brand"
-            href={page.url.pathname === "/showcase" ? "/showcase" : "/"}
-            aria-label={`${site.name} home`}
-          >
-            <BrandMark size={22} />
-          </a>
-          <h1 class="brand-title">{site.name}</h1>
-        </div>
+      {#snippet brand()}
+        <a
+          class="brand"
+          href={page.url.pathname === "/showcase" ? "/showcase" : "/"}
+          aria-label={`${site.name} home`}
+        >
+          <BrandMark size={22} />
+        </a>
       {/snippet}
-      {#if state.scopeOptions.length > 0}
-        <label class="scope-select">
-          <span>Year</span>
-          <select
-            value={state.scope}
-            aria-label="Archive year"
-            onchange={(event) => state.selectScope(event.currentTarget.value)}
-          >
-            {#each state.scopeOptions as option (option.value)}
-              <option value={option.value}>{option.label}</option>
-            {/each}
-          </select>
-        </label>
-      {/if}
-      {#snippet actions()}
-        <div class="public-actions">
-          <div class="hero-meta" aria-label="Archive metadata">
-            <span>Live</span><span>
-              Updated {formatDateOnly(state.meta.generated_at)}
-            </span><span>iroha v{site.version}</span>
-          </div>
-        </div>
-      {/snippet}
-    </RouteHeader>
+    </Frame>
   {/if}
 
   {#snippet selectedRecord(activity: Activity)}
@@ -158,22 +154,6 @@
         <a href={page.url.pathname}>View the full archive</a>
       </section>
     {/if}
-    <div class="archive-tabs" role="tablist" aria-label="Archive sections">
-      {#each state.archiveSections as { id: tab, label } (tab)}
-        <button
-          type="button"
-          role="tab"
-          id={`archive-tab-${tab}`}
-          aria-selected={state.archiveTab === tab}
-          aria-controls={`archive-panel-${tab}`}
-          tabindex={state.archiveTab === tab ? 0 : -1}
-          onclick={() => (state.archiveTab = tab)}
-          onkeydown={(event) => state.navigateArchiveTabs(event)}
-        >
-          {label}
-        </button>
-      {/each}
-    </div>
     {#if state.archiveTab === "run"}
       <PublicShowcaseRunPanel {state} />
     {:else if state.archiveTab === "books"}
@@ -185,30 +165,6 @@
 {/if}
 
 <style>
-  .archive-tabs {
-    display: flex;
-    gap: 1.5rem;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 1.5rem;
-  }
-  .archive-tabs button {
-    padding: 0.75rem 0.25rem;
-    border: 0;
-    border-bottom: 2px solid transparent;
-    background: transparent;
-    color: var(--text-muted);
-    cursor: pointer;
-    font: inherit;
-  }
-  .archive-tabs button[aria-selected="true"] {
-    border-bottom-color: var(--accent);
-    color: var(--text);
-    font-weight: 600;
-  }
-  .archive-tabs button:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
-  }
   .public-loading {
     display: grid;
     place-items: center;
@@ -262,7 +218,10 @@
     flex: none;
     border-radius: 6px;
   }
-  .brand:hover .brand-title {
+  /* The archive's nameplate h1 lives inside the selected frame component,
+     so the hover colour reaches it through a global descendant while the
+     hero's own span keeps the scoped path. */
+  .brand:hover :global(.brand-title) {
     color: var(--accent);
   }
   .brand:focus-visible {
@@ -275,11 +234,6 @@
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 0.4rem;
-  }
-  .brand-lockup {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
   }
   .hero h1 {
     margin: 0;
@@ -297,25 +251,6 @@
     color: var(--text-muted);
     font-size: var(--type-body);
     line-height: 1.5;
-  }
-  .scope-select {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--text-muted);
-    font-size: var(--type-caption);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-  }
-  .scope-select select {
-    font: inherit;
-    letter-spacing: normal;
-    text-transform: none;
-    color: var(--text);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm, 0.4rem);
-    padding: 0.3rem 0.5rem;
   }
   .hero-meta {
     display: flex;
@@ -339,30 +274,10 @@
     overflow-wrap: anywhere;
     transition: color 0.15s ease;
   }
-  .public-actions {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0.35rem;
-  }
-  .public-actions .hero-meta {
-    letter-spacing: normal;
-    text-transform: none;
-  }
-  .public-actions .hero-meta span + span {
-    padding-left: 0;
-    border-left: 0;
-  }
   @media (max-width: 640px) {
     .hero-meta span + span {
       padding-left: 0;
       border-left: 0;
-    }
-  }
-
-  @media (max-width: 640px) {
-    .public-actions {
-      align-items: flex-start;
     }
   }
 </style>
