@@ -7,7 +7,7 @@
     monthlyCompletions,
     visibleBooks,
     yearlyCompletions,
-  } from "./public-reading";
+  } from "../components/public-reading";
 
   // The archive owns the calendar scope: the reading panel renders the year it
   // was given and asks for another one instead of filtering a multi-year list.

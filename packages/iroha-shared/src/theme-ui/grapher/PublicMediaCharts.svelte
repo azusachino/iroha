@@ -11,7 +11,7 @@
     mediaScoreBars,
     monthlyMediaCompletions,
     yearlyMediaTotals,
-  } from "./public-media";
+  } from "../components/public-media-charts";
 
   let {
     family,

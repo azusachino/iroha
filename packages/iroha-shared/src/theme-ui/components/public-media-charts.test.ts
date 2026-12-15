@@ -5,7 +5,7 @@ import {
   mediaScoreBars,
   monthlyMediaCompletions,
   yearlyMediaTotals,
-} from "./public-media";
+} from "./public-media-charts";
 
 function entry(overrides: Partial<PublicMediaEntry>): PublicMediaEntry {
   return {

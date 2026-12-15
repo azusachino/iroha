@@ -129,7 +129,7 @@ const (
 // byFamily composes one archive expression from the form a book row takes and
 // the form every other published family takes. Books are the exception because
 // the reading tab lists a book only by its day-precision completion date
-// (packages/iroha-shared/src/theme-ui/grapher/public-reading.ts), so filing one
+// (packages/iroha-shared/src/theme-ui/components/public-reading.ts), so filing one
 // by a coarse date or by its provider's list-entry time would put it in a year
 // the tab cannot show and drop it out of the undated group. Every caller reads
 // the date from here, so the scope, the year index, the undated count, the score
