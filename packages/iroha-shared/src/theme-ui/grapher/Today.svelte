@@ -20,6 +20,7 @@
   import RingGauge from "../components/RingGauge.svelte";
   import { activityRings } from "../components/RingGauge";
   import MediaUpdateList from "../components/MediaUpdateList.svelte";
+  import { todayFigureNotes } from "../components/today-notes";
 
   let {
     unavailableSections = [],
@@ -72,23 +73,13 @@
   });
 
   const emptyNotes = $derived.by<string[]>(() => {
-    const notes: string[] = [];
-
-    if (!dRow?.ring) {
-      notes.push(
-        unavailableSections.includes("daily")
-          ? "Activity rings unavailable for this day."
-          : "No activity rings recorded for this day.",
-      );
-    }
-
-    if (dRow?.steps == null) {
-      notes.push(
-        unavailableSections.includes("daily")
-          ? "Steps unavailable for this day."
-          : "No steps recorded for this day.",
-      );
-    }
+    // The figures' missing pieces come from the shared wording, so Almanac's
+    // figures column says exactly what this focal band says.
+    const notes: string[] = todayFigureNotes({
+      hasRing: dRow?.ring != null,
+      hasSteps: dRow?.steps != null,
+      dailyUnavailable: unavailableSections.includes("daily"),
+    });
 
     if (!mainNight) {
       notes.push(
