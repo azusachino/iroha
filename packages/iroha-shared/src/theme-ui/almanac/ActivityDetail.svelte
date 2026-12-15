@@ -140,22 +140,17 @@
 
 <style>
   .almanac-activity-detail {
-    /* The composition paints the paper for everything inside it — including
-       the page's own route and chart panels, which arrive through the
-       children snippet and read the generic surface tokens. Scoping the
-       generic tokens to the composition's subtree (never the document) is
-       what styles those shared components through Almanac's tokens: the
-       panels resolve to paper, hairlines and ink, flat, with no card
-       shadow. Under Grapher this block never renders. */
-    --surface: var(--almanac-paper);
+    /* The generic surface/ink pair comes from the shell scope
+       ([data-shell="almanac"]), which also covers the page's own route and
+       chart panels arriving through the children snippet. What remains
+       here is this composition's own tile wash, valued from the rule — a
+       page-specific token the shell block does not define. Under Grapher
+       this block never renders. */
     --surface-2: color-mix(
       in srgb,
       var(--almanac-rule-soft) 40%,
       var(--almanac-paper)
     );
-    --border: var(--almanac-rule-soft);
-    --text: var(--almanac-ink);
-    --text-muted: var(--almanac-ink-muted);
     /* An explicit minmax(0, 1fr) track: without it the implicit auto track
        sizes to the widest item's min-content, and an ECharts canvas holding
        a stale inline pixel width pins the whole document to that width

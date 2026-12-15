@@ -151,11 +151,11 @@
 
 <style>
   .almanac-media-detail {
-    /* The composition paints the paper for everything inside it: the shared
-       progress-history chart and provider update list read the generic
-       tokens, so they resolve to paper, hairlines and ink, flat, with no
-       card shadow. Under Grapher this block never renders. */
-    --surface: var(--almanac-paper);
+    /* The generic surface/ink pair comes from the shell scope
+       ([data-shell="almanac"]); what remains here is this composition's
+       own raised surfaces — the tile wash and the stronger surface-3 the
+       progress ledger sits on — valued from the rule, which the shell
+       block does not define. Under Grapher this block never renders. */
     --surface-2: color-mix(
       in srgb,
       var(--almanac-rule-soft) 40%,
@@ -166,10 +166,6 @@
       var(--almanac-rule-soft) 55%,
       var(--almanac-paper)
     );
-    --border: var(--almanac-rule-soft);
-    --text: var(--almanac-ink);
-    --text-muted: var(--almanac-ink-muted);
-    --bg: var(--almanac-paper);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--gap-section, var(--space-4));
