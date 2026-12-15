@@ -17,6 +17,8 @@ import AlmanacStatFigure from "./almanac/StatFigure.svelte";
 import AlmanacStatRow from "./almanac/StatRow.svelte";
 import type { StatFigureData } from "./almanac/StatRow.svelte";
 import AlmanacRuledSection from "./almanac/RuledSection.svelte";
+import AlmanacHowItWorks from "./almanac/HowItWorks.svelte";
+import { HOW_IT_WORKS_TAB } from "./almanac/how-it-works";
 
 // The public archive's own registry: it maps a design language to its
 // public shell and its showcase frame, and imports only those public
@@ -92,6 +94,29 @@ const PUBLIC_RUN_COMPOSITIONS: Record<
   },
 };
 
+// The showcase tab a language adds beside the archive's data tabs: the tab
+// descriptor the showcase state appends to its section list and the panel
+// composition rendered when it is selected. Grapher adds none — its showcase
+// is unchanged — so the web component routes this choice through here rather
+// than branching on the language itself.
+export interface PublicShowcaseExtras {
+  /** The extra tab appended to the archive's section list. */
+  tab: { id: string; label: string; context: string };
+  /** The panel composition rendered when the tab is selected. */
+  panel: Component;
+}
+
+const PUBLIC_SHOWCASE_EXTRAS: Record<
+  DesignLanguage,
+  PublicShowcaseExtras | undefined
+> = {
+  grapher: undefined,
+  almanac: {
+    tab: HOW_IT_WORKS_TAB,
+    panel: AlmanacHowItWorks,
+  },
+};
+
 export type PublicShellComponent = (typeof PUBLIC_SHELLS)[DesignLanguage];
 export type PublicShowcaseFrameComponent =
   (typeof PUBLIC_SHOWCASE_FRAMES)[DesignLanguage];
@@ -141,6 +166,14 @@ export function getPublicRunComposition(
   language: DesignLanguage,
 ): PublicRunComposition {
   return PUBLIC_RUN_COMPOSITIONS[language];
+}
+
+// The extra showcase tab a language contributes, or undefined when the
+// language's showcase keeps only the data tabs (Grapher).
+export function getPublicShowcaseExtras(
+  language: DesignLanguage,
+): PublicShowcaseExtras | undefined {
+  return PUBLIC_SHOWCASE_EXTRAS[language];
 }
 
 // The effective design language for the public path: the first-paint script

@@ -57,10 +57,17 @@ export function createBooksUndatedPart() {
   return createUndatedPart<Book>("books");
 }
 
-export function archiveSectionsFor(mediaSections: MediaSection[], meta: Meta) {
+export function archiveSectionsFor(
+  mediaSections: MediaSection[],
+  meta: Meta,
+  // The extra tab a design language contributes (Almanac's "How it works"),
+  // selected by the caller through the public registry. Undefined keeps the
+  // list the archive's data tabs only.
+  extraSection?: { id: string; label: string; context: string },
+) {
   const mediaFamilies = familiesWithRecords(meta);
   const mediaTabIds: string[] = mediaSections.map((section) => section.id);
-  return [
+  const sections = [
     { id: "run", label: "Run", context: "" },
     { id: "books", label: "Books", context: "A record of books and reading" },
     ...mediaSections,
@@ -74,6 +81,7 @@ export function archiveSectionsFor(mediaSections: MediaSection[], meta: Meta) {
       label: section.label,
       context: section.context,
     }));
+  return extraSection ? [...sections, extraSection] : sections;
 }
 
 export type ArchiveSection = ReturnType<typeof archiveSectionsFor>[number];

@@ -208,16 +208,29 @@ test("anime tab under Almanac: rendered contrast and concrete chart colours in l
         .trim(),
     );
     // A resolved mark is a paintable value, never an unresolved var() or an
-    // absent colour, and it is the mode's own accent.
+    // absent colour. Ordinal charts (area, dot row) read the mode's own
+    // accent; the formats ring is nominal, so its slices carry the shared
+    // nominal palette's hues — every one a resolved paint value, never a
+    // fallback. The chart carries its series data, not an empty option: each
+    // datum maps to an object with a `value` field, so read it.
     const inspection = await page.evaluate(inspectPilotCharts);
     expect(inspection.verified).toBe(true);
     expect(inspection.charts).toHaveLength(4);
     for (const chart of inspection.charts) {
+      // The ring draws no axes; the area and dot-row charts do.
+      const isRing = (chart.xAxis ?? []).length === 0;
       for (const series of chart.series) {
-        expect(series.color).toMatch(/^(#|rgb|rgba|hsl|oklch|color)/);
-        expect(series.color, mode).toBe(accent);
-        // The chart carries its series data, not an empty option. BarChart
-        // maps each value to an object with a `value` field, so read it.
+        const marks = isRing ? (series.colors ?? []) : [series.color];
+        for (const color of marks) {
+          expect(color).toMatch(/^(#|rgb|rgba|hsl|oklch|color)/);
+          if (!isRing) expect(color, mode).toBe(accent);
+        }
+        if (isRing) {
+          expect(series.color, `ring series mark in ${mode}`).toMatch(
+            /^(#|rgb|rgba|hsl|oklch|color)/,
+          );
+        }
+        // The chart carries its series data, not an empty option.
         const counts = (series.data ?? []).map((point: unknown) =>
           typeof point === "number"
             ? point
@@ -248,6 +261,14 @@ test("anime tab under Almanac: rendered contrast and concrete chart colours in l
       mkdirSync(shotsDir, { recursive: true });
       await page.screenshot({
         path: `${shotsDir}/anime-1280-light.png`,
+        fullPage: true,
+      });
+      // The manga tab shares this spec's fixtures, so its shot comes off
+      // this same capture pass rather than a third contrast test.
+      await page.getByRole("tab", { name: "Manga" }).click();
+      await expectChartsRendered(page, "Manga");
+      await page.screenshot({
+        path: `${shotsDir}/manga-1280-light.png`,
         fullPage: true,
       });
     }
@@ -296,6 +317,14 @@ test("anime tab under Almanac at 390px dark: CJK titles wrap, nothing overflows"
     mkdirSync(shotsDir, { recursive: true });
     await page.screenshot({
       path: `${shotsDir}/anime-390-dark.png`,
+      fullPage: true,
+    });
+    // The manga tab's phone shot rides the same pass: same fixtures, same
+    // viewport, its own charts and list.
+    await page.getByRole("tab", { name: "Manga" }).click();
+    await expectChartsRendered(page, "Manga");
+    await page.screenshot({
+      path: `${shotsDir}/manga-390-dark.png`,
       fullPage: true,
     });
   }

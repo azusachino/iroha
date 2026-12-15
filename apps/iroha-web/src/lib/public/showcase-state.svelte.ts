@@ -13,7 +13,12 @@ import type {
 } from "$lib/public/showcase-helpers";
 import { displayActivityTitle } from "$lib/public/showcase-helpers";
 import { publicPartPath } from "$lib/public/scope";
-import type { Activity, Meta, Summary } from "$lib/public/types";
+import type {
+  Activity,
+  Meta,
+  ShowcaseInitialData,
+  Summary,
+} from "$lib/public/types";
 
 import { createRoutesPart } from "./showcase-routes.svelte";
 import { createShowcaseTabs } from "./showcase-tabs.svelte";
@@ -35,18 +40,12 @@ import {
   summaryContextFor,
 } from "./showcase-view";
 
-export interface ShowcaseInitialData {
-  summary?: Summary | null;
-  activities?: Activity[];
-  meta?: Meta;
-  scope?: string;
-  error?: string;
-}
-
 // All state, effects, and data loading for the public archive. The template
 // owns the layout; this owns what each panel and the header read.
 export function createShowcaseState(
   readInitialData: () => ShowcaseInitialData | undefined,
+  // The extra tab the effective language contributes via the public registry.
+  extraSection?: { id: string; label: string; context: string },
 ) {
   // The archive takes the server's initial payload once; later years arrive
   // through loadData, so the prop is read at creation only.
@@ -99,6 +98,7 @@ export function createShowcaseState(
   const tabs = createShowcaseTabs({
     scope: () => scope,
     meta: () => meta,
+    extraSection,
   });
 
   const activeDays = $derived(activeDaysFromActivities(activities));
