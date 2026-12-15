@@ -25,7 +25,7 @@ export function howItWorksStages(): HowItWorksStage[] {
       id: "sources",
       label: "Sources",
       sentence:
-        "Apple Health exports and Health Auto Export daily intake join GPX, FIT and TCX files and the AniList and Bangumi media connectors.",
+        "Apple Health exports and Health Auto Export daily intake join GPX route files, AniList and Bangumi watch history, and WeRead reading progress.",
     },
     {
       id: "intake",

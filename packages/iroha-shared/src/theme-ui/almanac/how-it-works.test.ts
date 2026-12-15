@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { HOW_IT_WORKS_TAB, howItWorksStages } from "./how-it-works";
 
 // Nothing private may reach the public page: no machine names, no cluster
-// names, no local hostnames, no credential words, no addresses.
-const PRIVATE_PATTERN = /(harus|k3s|\.local|tailscale|token|password|@)/i;
+// names, no local hostnames, no credential words, no addresses, and no
+// internal project names — the reading gateway is named by what the reader
+// recognizes, not by what it is called here.
+const PRIVATE_PATTERN = /(harus|k3s|\.local|tailscale|token|password|@|drifter)/i;
 
 describe("how-it-works stages", () => {
   const stages = howItWorksStages();
@@ -40,6 +42,20 @@ describe("how-it-works stages", () => {
       expect(stage.label).not.toMatch(PRIVATE_PATTERN);
       expect(stage.sentence).not.toMatch(PRIVATE_PATTERN);
     }
+  });
+
+  it("sources names only parsers that exist, and reading by its user-facing name", () => {
+    const sources = stages.find((stage) => stage.id === "sources")?.sentence ?? "";
+    expect(sources).toMatch(/GPX/);
+    expect(sources).toMatch(/Apple Health/);
+    expect(sources).toMatch(/Health Auto Export/);
+    expect(sources).toMatch(/AniList/);
+    expect(sources).toMatch(/Bangumi/);
+    expect(sources).toMatch(/WeRead reading progress/);
+    // FIT and TCX have no parser (parsers.IsImplemented) and never reach
+    // this archive, so the page must not promise them.
+    expect(sources).not.toMatch(/FIT/);
+    expect(sources).not.toMatch(/TCX/);
   });
 
   it("describes the extra tab under a stable id", () => {
