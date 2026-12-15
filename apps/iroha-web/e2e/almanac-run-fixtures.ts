@@ -22,15 +22,27 @@ export const runStatLabels = [
 ] as const;
 
 // The six section labels the tab shows: the heatmap's, the three ruled
-// sections', and the routes and table headings.
+// sections' — the year-bearing ones carry the selected year so the panel
+// has exactly one heading that follows a switch — and the routes and table
+// headings. The pilot fixture's latest year is 2026.
 export const sectionLabels = [
   "Activity history",
-  "Cumulative distance",
-  "Monthly observations",
-  "Activities by sport",
+  "Cumulative distance — 2026",
+  "Monthly observations — 2026",
+  "Activities by sport — 2026",
   "Routes & cities",
   "Activities",
 ] as const;
+
+/** The border width of the nearest section ancestor around a panel's
+ * content: `0px` when the content sits on bare paper, `1px` when a Grapher
+ * PanelFrame card still wraps it. */
+export function cardBorder(content: Locator) {
+  return content.evaluate((el) => {
+    const section = el.closest("section");
+    return section ? getComputedStyle(section).borderTopWidth : "0px";
+  });
+}
 
 // One run panel's figure for one label, read off its serif value. The
 // label matches case-sensitively on a word boundary: the paragraph's text

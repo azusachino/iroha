@@ -16,6 +16,7 @@ import { inspectPilotCharts } from "./pilot-charts";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { measureRenderedContrast } from "./rendered-contrast";
 import {
+  cardBorder,
   figureFor,
   installPerYearArchive,
   positiveValues,
@@ -82,10 +83,16 @@ test("run tab charts carry series data under the ruled sections", async ({
   const panel = page.getByRole("tabpanel", { name: "Run" });
   await expect(panel).toBeVisible();
   await expect(
-    panel.getByRole("heading", { name: "Cumulative distance", exact: true }),
+    panel.getByRole("heading", {
+      name: "Cumulative distance — 2026",
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
-    panel.getByRole("heading", { name: "Monthly observations", exact: true }),
+    panel.getByRole("heading", {
+      name: "Monthly observations — 2026",
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     panel.getByRole("img", {
@@ -166,6 +173,35 @@ test("the Almanac year row redraws the figures, the cumulative chart and the mon
       await expect(figure).toHaveText(grapherValues[year][index]);
     }
 
+    // One heading per year-bearing panel, and it names the switched-to
+    // year: the ruled label is the panel's only heading after the switch.
+    for (const prefix of [
+      "Cumulative distance",
+      "Monthly observations",
+      "Activities by sport",
+    ]) {
+      const heading = almanacPanel.getByRole("heading", {
+        name: `${prefix} — ${year}`,
+        exact: true,
+      });
+      await expect(heading).toBeVisible();
+      await expect(heading).toHaveCount(1);
+    }
+    if (year === "2024") {
+      for (const prefix of [
+        "Cumulative distance",
+        "Monthly observations",
+        "Activities by sport",
+      ]) {
+        await expect(
+          almanacPanel.getByRole("heading", {
+            name: `${prefix} — 2025`,
+            exact: true,
+          }),
+        ).toHaveCount(0);
+      }
+    }
+
     const cumulativeLabel = `Cumulative distance for ${year}`;
     await expect(
       page.getByRole("img", { name: cumulativeLabel, exact: true }),
@@ -203,19 +239,119 @@ test("the Almanac year row redraws the figures, the cumulative chart and the mon
   expect(requests).toContain("/public/v1/activities?year=2024");
 });
 
-test("the six section labels are present under the ruled sections", async ({
+test("each of the six panels is one ruled label with no bordered card", async ({
   page,
 }) => {
+  // The per-year archive (not the empty pilot routes) so the routes panel
+  // renders its city cards: the year's fixture maps runs in Berlin.
+  await installPerYearArchive(page);
   await storeAlmanac(page);
-  await installPilotFixtures(page, "public");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto(PUBLIC_BASE_URL);
   const panel = page.getByRole("tabpanel", { name: "Run" });
   await expect(panel).toBeVisible();
+
+  // Exactly one heading per panel, and it is the ruled label: small caps,
+  // not the large sans heading the components draw under Grapher.
   for (const label of sectionLabels) {
     const heading = panel.getByRole("heading", { name: label, exact: true });
+    await expect(heading).toHaveCount(1);
     await expect(heading).toBeVisible();
+    const look = await heading.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        transform: style.textTransform,
+        spacing: parseFloat(style.letterSpacing),
+        fontSize: parseFloat(style.fontSize),
+      };
+    });
+    expect(look.transform, `${label} reads as the ruled small-caps label`).toBe(
+      "uppercase",
+    );
+    // The ruled label spaces its caps at 0.18em (the browser reports the
+    // resolved pixel value).
+    expect(
+      look.spacing,
+      `${label} is letter-spaced like the ruled label`,
+    ).toBeCloseTo(look.fontSize * 0.18, 1);
+  }
+
+  // No bordered card: none of the six panels' content sits inside Grapher's
+  // PanelFrame card — the nearest section around each panel's content draws
+  // no border (the heatmap's grid, both charts, a sport row, a city card
+  // and the records region).
+  const heatmap = panel.getByRole("img", {
+    name: /^Activity history, last 365 days/,
+  });
+  await expect(heatmap).toBeVisible();
+  expect(await cardBorder(heatmap)).toBe("0px");
+  const cumulative = panel.getByRole("img", {
+    name: "Cumulative distance for 2026",
+    exact: true,
+  });
+  await expect(cumulative).toBeVisible();
+  expect(await cardBorder(cumulative)).toBe("0px");
+  const monthly = panel.getByRole("img", {
+    name: "Monthly distance for 2026",
+    exact: true,
+  });
+  await expect(monthly).toBeVisible();
+  expect(await cardBorder(monthly)).toBe("0px");
+  const bySport = panel.getByRole("region", {
+    name: "Activities by sport — 2026",
+    exact: true,
+  });
+  await expect(bySport).toBeVisible();
+  const sportRow = bySport.getByRole("button", { name: /Run/ }).first();
+  await expect(sportRow).toBeVisible();
+  expect(await cardBorder(sportRow)).toBe("0px");
+  const cityCard = panel.getByRole("button", { name: /Berlin/ }).first();
+  await expect(cityCard).toBeVisible();
+  expect(await cardBorder(cityCard)).toBe("0px");
+  const records = panel.getByRole("region", {
+    name: "Public activity records — horizontally scrollable",
+  });
+  await expect(records).toBeVisible();
+  expect(await cardBorder(records)).toBe("0px");
+});
+
+test("every run figure renders on one line at 1280 and 390", async ({
+  page,
+}) => {
+  await storeAlmanac(page);
+  await installPilotFixtures(page, "public");
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(PUBLIC_BASE_URL);
+  const panel = page.getByRole("tabpanel", { name: "Run" });
+  await expect(panel).toBeVisible();
+
+  // The five ruled figures fit their columns at both widths: one line each
+  // (height within 1.3 line heights) and never clipped by the row's
+  // `nowrap`.
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const statRow = panel.getByRole("region", { name: "Running in numbers" });
+    await expect(statRow).toBeVisible();
+    for (const label of runStatLabels) {
+      const value = figureFor(panel, label);
+      await expect(value).toBeVisible();
+      const fit = await value.evaluate((el) => {
+        const style = getComputedStyle(el);
+        const lineHeight =
+          parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.05;
+        const rect = el.getBoundingClientRect();
+        return {
+          lines: rect.height / lineHeight,
+          clipped: el.scrollWidth > el.clientWidth + 1,
+        };
+      });
+      expect(
+        fit.lines,
+        `${label} renders on one line at ${width}`,
+      ).toBeLessThanOrEqual(1.3);
+      expect(fit.clipped, `${label} is not clipped at ${width}`).toBe(false);
+    }
   }
 });
 
@@ -267,7 +403,10 @@ test("run tab under Almanac: rendered contrast in light and dark", async ({
     const statRow = panel.getByRole("region", { name: "Running in numbers" });
     await expect(statRow).toBeVisible();
     await expect(
-      panel.getByRole("heading", { name: "Cumulative distance", exact: true }),
+      panel.getByRole("heading", {
+        name: "Cumulative distance — 2026",
+        exact: true,
+      }),
     ).toBeVisible();
 
     await expect

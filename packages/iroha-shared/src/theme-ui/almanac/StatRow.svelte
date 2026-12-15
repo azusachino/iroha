@@ -30,9 +30,20 @@
     /** Columns at the archive width; the row folds to two at the phone width. */
     columns?: number;
   } = $props();
+
+  // A row of five (the run tab's figures, values like "1 h 02 min") fits a
+  // smaller serif than the media tabs' four columns of short counts, whose
+  // figures keep `StatFigure`'s own display token. The column count is the
+  // width signal the caller already gives the row, so the token adapts the
+  // figure to the column it lands in; the phone fold passes the narrow one.
+  const rowStyle = $derived(
+    columns >= 5
+      ? `--stat-columns: ${columns}; --stat-figure-size: var(--almanac-type-headline); --stat-figure-size-narrow: var(--almanac-type-subhead)`
+      : `--stat-columns: ${columns}`,
+  );
 </script>
 
-<section class="stat-row" style="--stat-columns: {columns}" aria-label={ariaLabel}>
+<section class="stat-row" style={rowStyle} aria-label={ariaLabel}>
   {#each figures as figure (figure.key)}
     <StatFigure
       label={figure.label}

@@ -51,10 +51,16 @@
     display: block;
     margin-block-start: var(--space-1);
     font-family: var(--almanac-font-serif);
-    font-size: var(--almanac-type-display);
+    /* The row may pass a figure token (`StatRow` does for a five-column row,
+       whose values must fit its narrower ruled columns on one line); the
+       default is the archive's display figure, what the four-column media
+       row has always shown. `nowrap` keeps the figure one line — the token
+       is sized to fit, which the run tab's spec measures at both widths. */
+    font-size: var(--stat-figure-size, var(--almanac-type-display));
     font-weight: 700;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
     color: var(--almanac-ink);
   }
   .stat-context,
@@ -77,7 +83,7 @@
       padding-inline-start: 0;
     }
     .stat-value {
-      font-size: var(--almanac-type-headline);
+      font-size: var(--stat-figure-size-narrow, var(--stat-figure-size, var(--almanac-type-headline)));
     }
   }
 </style>
