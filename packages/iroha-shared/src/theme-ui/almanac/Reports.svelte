@@ -94,13 +94,12 @@
 
   <RuledSection label={`The month in figures — ${monthLabel(view.month)}`}>
     {#if summaryFigures.length}
-      <div class="figures">
-        <StatRow
-          figures={summaryFigures}
-          ariaLabel="Monthly summary"
-          columns={Math.max(summaryFigures.length, 1)}
-        />
-      </div>
+      <StatRow
+        figures={summaryFigures}
+        ariaLabel="Monthly summary"
+        columns={Math.max(summaryFigures.length, 1)}
+        longValues
+      />
     {/if}
     {#if view.emptySections.length}
       <p class="note">
@@ -340,12 +339,6 @@
   }
   .almanac-reports > * {
     min-width: 0;
-  }
-
-  /* The figures row's serif steps down a token at the phone fold: long
-     values do not carry StatFigure's headline figure in a 390px cell. */
-  .figures {
-    --stat-figure-size-narrow: var(--almanac-type-subhead);
   }
 
   .reports-head {

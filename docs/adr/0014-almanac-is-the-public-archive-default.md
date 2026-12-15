@@ -39,7 +39,7 @@ D1, D2 and D4 are unchanged.
 - **A stored choice still wins.** A stored `iroha-design-language` that names a known id is kept on every route, on the public archive and in the cockpit, so the owner can preview Almanac or opt out.
 - **The public routes are pinned.** The script's route list is pinned to `src/routes/(public)` by `theme-registry.test.ts`, the same way its known-language list is pinned to `THEME_IDS`, so a new public route cannot silently open in the cockpit's default.
 - **The public registry maps languages to public compositions.** `theme-ui/public-registry.ts` maps each language to its public shell, showcase frame, media, reading and run compositions, importing only public components so the public first load never pulls a cockpit chunk.
-- **Almanac is a preview with a Grapher fallback.** The registry holds Almanac as a `preview` definition that owns no routes and no renderers; a host without a document, an unknown stored id, or a missing attribute falls back to Grapher.
+- **Almanac is a preview with a Grapher fallback for what it does not own.** The registry holds Almanac as a `preview` definition; since round 8 it owns the cockpit shell and every cockpit page composition except Expenses (whose slice is still in verification), and a route a preview does not own falls back to Grapher's renderer.
 - **The theme boundary holds.** Design identities, the registries and the per-language compositions live under `packages/iroha-shared/src/theme-ui/`; the apps adapt data and routes but never fork a theme composition.
 
 ## Alternatives considered
@@ -58,7 +58,7 @@ D1 defaults the showcase first and keeps Today a selectable preview, so the cock
 ## Consequences
 
 - A visitor with no stored choice sees the public archive in Almanac; the cockpit still opens in Grapher everywhere except the Today preview switch, which writes a stored choice.
-- The Almanac shell, frame, media, books and run compositions are live; the cockpit's shell port and the other cockpit routes remain follow-up work until the owner promotes them.
+- Round 8 ported the whole cockpit: every cockpit route now has an Almanac composition beside Grapher's, selected by the stored choice. The cockpit's default stays Grapher until the owner switches it; the Expenses composition joins when its slice lands.
 - Grapher's public specs opt into Grapher explicitly through the shared `useDesignLanguage` e2e helper, and the default itself is pinned by a spec that proves nothing stored renders Almanac on `/` and `/showcase` and Grapher on `/today`.
 - CJK titles render in the system serif stack per D2; no CJK webfont is bundled and no request leaves the app's origin for one.
 
