@@ -29,11 +29,12 @@ html:root[data-language="almanac"] {
   --almanac-rule-soft: #3a352a;
   --almanac-accent: #e8664f;
   --almanac-accent-2: #7fb0cf;
-  /* Serif stack for display and body. Uses the bundled Lora/Crimson Pro
-     stack for now; the fonts slice owns the final Almanac serif decision. */
+  /* Serif stack for display and body, Latin first: the self-hosted Lora
+     (upright and italic, see fonts.css), then the system CJK serif stack for
+     CJK titles. No CJK webfont by owner decision (2026-12-15, D2). */
   --almanac-font-serif:
-    "Lora", "Crimson Pro", Iowan Old Style, "Apple Garamond", Baskerville,
-    "Times New Roman", "YuMincho", "Hiragino Mincho ProN", serif;
+    "Lora", "Noto Serif CJK SC", "Noto Serif CJK JP", "Source Han Serif SC",
+    "Songti SC", "Hiragino Mincho ProN", serif;
   /* Type scale: masthead title, figure numerals, headline, subhead. */
   --almanac-type-masthead: clamp(2.125rem, 5vw, 3.375rem);
   --almanac-type-display: 2.75rem;
@@ -115,8 +116,8 @@ html:root[data-language="almanac"][data-theme="light"] {
   --almanac-accent: #b4311f;
   --almanac-accent-2: #27506b;
   --almanac-font-serif:
-    "Lora", "Crimson Pro", Iowan Old Style, "Apple Garamond", Baskerville,
-    "Times New Roman", "YuMincho", "Hiragino Mincho ProN", serif;
+    "Lora", "Noto Serif CJK SC", "Noto Serif CJK JP", "Source Han Serif SC",
+    "Songti SC", "Hiragino Mincho ProN", serif;
   --almanac-type-masthead: clamp(2.125rem, 5vw, 3.375rem);
   --almanac-type-display: 2.75rem;
   --almanac-type-headline: 1.875rem;
