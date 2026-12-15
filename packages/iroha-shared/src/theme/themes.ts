@@ -1,4 +1,4 @@
-export const THEME_IDS = ["grapher"] as const;
+export const THEME_IDS = ["grapher", "almanac"] as const;
 
 export type DesignLanguage = (typeof THEME_IDS)[number];
 
@@ -68,6 +68,32 @@ export const THEME_IDENTITIES = {
       },
     },
   },
+  almanac: {
+    id: "almanac",
+    label: "Iroha Almanac",
+    hint: "ruled pages and ledgers",
+    description: "An editorial almanac: ruled pages, serif voices, recorded days.",
+    mark: "❦",
+    swatch: "#b4311f",
+    lenses: {
+      expenses: {
+        question: "What did the ledger record?",
+        lead: "The month's spending set as ruled entries on one page.",
+        time: "One month, read top to bottom by day.",
+        interaction: "Read the entries, then follow one category's rule across the month.",
+        detail: "The ledger and table are the record; the entries are the summary.",
+        avoid: "Do not compare currencies as if they were one value.",
+      },
+      reports: {
+        question: "What did the year record?",
+        lead: "Twelve ruled months, one column each, side by side.",
+        time: "Twelve monthly entries ending at the selected month.",
+        interaction: "Read the entries in order, then inspect the selected month.",
+        detail: "Exact section facts and method metadata follow the columns.",
+        avoid: "Do not read an empty month as a zero.",
+      },
+    },
+  },
 } as const satisfies Record<DesignLanguage, ThemeIdentity>;
 
 export type ThemePrimitives<Language extends DesignLanguage = DesignLanguage> =
@@ -80,7 +106,9 @@ export type ThemeDefinition<Components> = {
   implementation: ThemeImplementationStatus;
   primitives: ThemePrimitives;
   routes: readonly ThemeRoute[];
-  components: Components;
+  /** A preview language owns a subset of the renderers; the registry's
+   * accessor falls back to a curated language's renderer for the rest. */
+  components: Partial<Components>;
 };
 
 export function isDesignLanguage(

@@ -42,14 +42,27 @@
             favicon.href =
               t === "light" ? "/favicon-light.svg?v=3" : "/favicon.svg?v=3";
           }
-          // Grapher is the only design language; drop any stored choice
-          // from the retired languages.
-          document.documentElement.dataset.language = "grapher";
+          // Grapher is the default design language; a stored choice stays
+          // when it is one of the registry's known ids and is dropped when
+          // it is not.
+          var KNOWN_LANGUAGES = ["grapher", "almanac"];
+          var language = null;
           try {
-            localStorage.removeItem("iroha-design-language");
+            language = localStorage.getItem("iroha-design-language");
           } catch (e) {
             void e;
           }
+          if (language === null || KNOWN_LANGUAGES.indexOf(language) === -1) {
+            if (language !== null) {
+              try {
+                localStorage.removeItem("iroha-design-language");
+              } catch (e) {
+                void e;
+              }
+            }
+            language = "grapher";
+          }
+          document.documentElement.dataset.language = language;
         } catch (e) {
           void e;
           document.documentElement.dataset.theme = "dark";

@@ -184,8 +184,18 @@ function contrastOnPaper(mode: keyof typeof modes, name: string): number {
 
 for (const mode of Object.keys(modes) as (keyof typeof modes)[]) {
   describe(`almanac tokens (${mode})`, () => {
-    it("defines every custom property the Grapher block defines", () => {
-      const grapher = tokens(block(themesCss, grapherBlocks[mode]) ?? "");
+    it("defines every custom property the Grapher layer defines", () => {
+      // Grapher light mode is the base (dark) block plus the light
+      // overrides, so Almanac's light block is checked against the union of
+      // both Grapher blocks, not Grapher's light block alone.
+      const grapher = tokens(block(themesCss, grapherBlocks.dark) ?? "");
+      if (mode === "light") {
+        for (const [name, value] of tokens(
+          block(themesCss, grapherBlocks.light) ?? "",
+        )) {
+          grapher.set(name, value);
+        }
+      }
       expect(grapher.size).toBeGreaterThan(0);
       const missing = [...grapher.keys()].filter(
         (name) => !almanacTokens[mode].has(name),
