@@ -49,8 +49,9 @@ Sleep arrives in one of two shapes depending on **Summarize Data**, never both:
 | ON        | One entry per night: `sleepStart`, `sleepEnd`, `totalSleep`, `core`, `deep`, `rem`, `awake`, `inBed`, in **hours** | Parsed into a sleep session with stage durations. No stage-by-stage timeline.                    |
 | OFF       | One entry per stage interval: `startDate`, `endDate`, `value` (`Core`, `Deep`, `REM`, `Awake`, ...)                | **Rejected.** The import job fails with "enable Summarize Data"; nothing from that upload lands. |
 
-Observed in real exports by third parties (not in HAE's docs): `asleep` and `inBed` are always `0`, `totalSleep` equals `core + deep + rem`, and `awake` is not part of `totalSleep`. Iroha falls back
-to `totalSleep` for time asleep and to `sleepEnd − sleepStart` for time in bed.
+Observed in real exports (not in HAE's docs): `inBed` is `0`, `totalSleep` equals `core + deep + rem`, and `awake` is not part of `totalSleep`. Older third-party reports said `asleep` was always
+`0` too, but the 2026-12-13 export carried a non-zero `asleep` (1.40h) beside `totalSleep` (6.69h): `asleep` there is unstaged sleep *additional to* the staged total, not the night's total sleep.
+Iroha therefore reads time asleep as `totalSleep` when HAE sent it, else `asleep`, else `core + deep + rem`, and time in bed as `inBedStart → inBedEnd` when present, else non-zero `inBed` hours, else `sleepEnd − sleepStart` (the bed window is widened to include the in-bed timestamps).
 
 Stage-by-stage timelines are available from the full Apple Health export.
 

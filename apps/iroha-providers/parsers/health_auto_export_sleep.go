@@ -89,14 +89,22 @@ func parseHaeSleep(metric haeMetric) ([]observations.Sleep, time.Time, time.Time
 		wakeDate := time.Date(endedAt.Year(), endedAt.Month(), endedAt.Day(), 0, 0, 0, 0, time.UTC)
 
 		inBedH, _ := getFloat(pt, "inBed")
-		asleepH, _ := getFloat(pt, "asleep")
-		if asleepH == 0 {
-			asleepH, _ = getFloat(pt, "totalSleep")
-		}
 		coreH, _ := getFloat(pt, "core")
 		deepH, _ := getFloat(pt, "deep")
 		remH, _ := getFloat(pt, "rem")
 		awakeH, _ := getFloat(pt, "awake")
+		// HAE's unstaged `asleep` is additional to, not part of, `totalSleep`
+		// (= core+deep+rem): the 2026-12-13 night arrived as asleep=1.4 next to
+		// totalSleep=6.69 and read as a 1.4h nap. Prefer the staged total when
+		// HAE sent it, then the plain asleep summary, then the staged sum.
+		totalSleepH, _ := getFloat(pt, "totalSleep")
+		asleepH, _ := getFloat(pt, "asleep")
+		switch {
+		case totalSleepH > 0:
+			asleepH = totalSleepH
+		case asleepH == 0:
+			asleepH = coreH + deepH + remH
+		}
 
 		timeInBedS := int(math.Round(inBedH * 3600))
 		// Prefer the supplied interval when both endpoints are valid.
