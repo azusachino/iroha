@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { auth, logout } from "$lib/auth.svelte";
   import AccountDialog from "./AccountDialog.svelte";
+  import DesignLanguageMenu from "./DesignLanguageMenu.svelte";
 
   const POPOVER_ID = "user-account-menu";
 
@@ -91,7 +92,9 @@
       return;
     }
     const items = Array.from(
-      popover.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+      popover.querySelectorAll<HTMLElement>(
+        '[role="menuitem"], [role="menuitemradio"]',
+      ),
     );
     if (items.length === 0) return;
     const current = items.indexOf(document.activeElement as HTMLElement);
@@ -178,6 +181,7 @@
     >
       <LogOut size={15} aria-hidden="true" /> Log out
     </button>
+    <DesignLanguageMenu />
   </div>
 </div>
 

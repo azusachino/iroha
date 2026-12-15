@@ -101,6 +101,46 @@ export interface MediaYearPoint {
   count: number;
 }
 
+/** The counts an Almanac stat row shows for one family tab. */
+export interface MediaFamilyStats {
+  /** The selected year's entries: the row the formats chart sums. */
+  titles: number;
+  /** Entries the source itself marks completed. */
+  completed: number;
+  /** Entries the source itself marks in progress. */
+  inProgress: number;
+  /** The meta index's count for the family across published years: the
+   * titles-by-year chart's total, not the selected year's part. */
+  filed: number;
+}
+
+/**
+ * The stat row's four counts, derived from the same wire data the charts read:
+ * the selected year's entries and the meta year index. `filed` reuses the
+ * yearly chart's own selection (a four-digit year and a numeric family count)
+ * so the two surfaces can never disagree about the archive's total.
+ */
+export function mediaFamilyStats(
+  entries: PublicMediaEntry[],
+  years: { year: number }[],
+  family: string,
+): MediaFamilyStats {
+  let completed = 0;
+  let inProgress = 0;
+  for (const entry of entries) {
+    if (entry.status === "completed") completed += 1;
+    else if (entry.status === "in_progress") inProgress += 1;
+  }
+  let filed = 0;
+  for (const row of years) {
+    const count = (row as unknown as Record<string, unknown>)[family];
+    if (typeof count === "number" && /^\d{4}$/.test(String(row.year))) {
+      filed += count;
+    }
+  }
+  return { titles: entries.length, completed, inProgress, filed };
+}
+
 /**
  * Titles filed under each year, oldest first so the bars read left to right.
  * The meta index is the source: a family's list may hold only one year, and

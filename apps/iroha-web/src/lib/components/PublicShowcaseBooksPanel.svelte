@@ -1,8 +1,17 @@
 <script lang="ts">
-  import PublicReading from "@iroha/shared/theme-ui/grapher/PublicReading.svelte";
+  import {
+    effectivePublicLanguage,
+    getPublicReadingComposition,
+  } from "@iroha/shared/theme-ui/public-registry";
   import type { ShowcaseState } from "$lib/public/showcase-state.svelte";
 
   let { state }: { state: ShowcaseState } = $props();
+
+  // The language picks the reading composition once at mount — the trend
+  // chart and the year list — by the same rule the shell, the frame and the
+  // media panel use: nothing on the public path changes html[data-language],
+  // so the tab never flashes a second language.
+  const Reading = getPublicReadingComposition(effectivePublicLanguage());
 </script>
 
 <div
@@ -25,7 +34,7 @@
   {:else if state.tabs.books.items.length === 0}
     <p class="muted">No reading records yet.</p>
   {:else}
-    <PublicReading
+    <Reading
       books={state.tabs.books.items}
       years={state.meta.years ?? []}
       selected={state.scope}

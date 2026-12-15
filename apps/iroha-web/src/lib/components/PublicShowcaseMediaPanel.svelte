@@ -1,12 +1,20 @@
 <script lang="ts">
-  import PublicMediaList from "@iroha/shared/theme-ui/components/PublicMediaList.svelte";
-  import PublicMediaCharts from "@iroha/shared/theme-ui/grapher/PublicMediaCharts.svelte";
+  import {
+    effectivePublicLanguage,
+    getPublicMediaComposition,
+  } from "@iroha/shared/theme-ui/public-registry";
   import { toMediaRows } from "$lib/public/media";
   import type { ShowcaseState } from "$lib/public/showcase-state.svelte";
   import type { MediaSection } from "$lib/public/showcase-parts.svelte";
 
   let { state, section }: { state: ShowcaseState; section: MediaSection } =
     $props();
+
+  // The language picks the media composition once at mount — the charts and
+  // the title list — by the same rule the shell and the frame use: nothing on
+  // the public path changes html[data-language], so the tab never flashes a
+  // second language.
+  const Media = getPublicMediaComposition(effectivePublicLanguage());
 </script>
 
 <div
@@ -29,7 +37,7 @@
     <p class="muted">{section.unavailable}</p>
   {:else}
     <!-- Charts above the list; an empty year shows notes, never blanks. -->
-    <PublicMediaCharts
+    <Media.charts
       family={section.id}
       familyLabel={section.label}
       entries={section.part.items}
@@ -45,7 +53,7 @@
           : section.empty}
       </p>
     {:else}
-      <PublicMediaList
+      <Media.list
         label={`${section.label} list`}
         rows={toMediaRows(section.part.items)}
       />
@@ -74,7 +82,7 @@
           No {section.label.toLowerCase()} records with no date.
         </p>
       {:else}
-        <PublicMediaList
+        <Media.list
           label={`${section.label} list, date unavailable`}
           rows={toMediaRows(section.undated.rows)}
         />

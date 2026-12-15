@@ -3,6 +3,13 @@ import { PUBLIC_BASE_URL } from "../playwright.config";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { inspectPilotCharts } from "./pilot-charts";
 import { fakeSession } from "./session";
+import { useDesignLanguage } from "./design-language";
+
+// This spec pins Grapher's public markup, which is no longer the default on
+// the archive: store Grapher before every load (ADR 0014).
+test.beforeEach(async ({ page }) => {
+  await useDesignLanguage(page, "grapher");
+});
 
 test("public reading section renders the sanitized book list", async ({
   page,

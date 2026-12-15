@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { PUBLIC_BASE_URL } from "../playwright.config";
 import { installPilotFixtures } from "./pilot-fixtures";
+import { useDesignLanguage } from "./design-language";
 
 for (const mode of ["light", "dark"] as const) {
   for (const width of [320, 1280]) {
@@ -70,6 +71,8 @@ for (const mode of ["light", "dark"] as const) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
       await installPilotFixtures(page, "public");
+      // Grapher's tiles are no longer the archive default; opt in (ADR 0014).
+      await useDesignLanguage(page, "grapher");
       await page.goto(PUBLIC_BASE_URL);
       await expect(
         page.getByText("12.50 km", { exact: true }).first(),

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { PUBLIC_BASE_URL } from "../playwright.config";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { inspectPilotCharts } from "./pilot-charts";
+import { useDesignLanguage } from "./design-language";
 
 test("public chart startup completes without partial ECharts models", async ({
   page,
@@ -9,6 +10,8 @@ test("public chart startup completes without partial ECharts models", async ({
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await installPilotFixtures(page, "public");
+  // Grapher's startup is no longer the archive default; opt in (ADR 0014).
+  await useDesignLanguage(page, "grapher");
   await page.goto(PUBLIC_BASE_URL);
   await expect(
     page.getByRole("heading", { name: "Activities", exact: true }),

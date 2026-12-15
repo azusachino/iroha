@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { PUBLIC_BASE_URL } from "../playwright.config";
+import { useDesignLanguage } from "./design-language";
 
 test("Expenses failed initial load does not claim its ledger period is still loading", async ({
   page,
@@ -26,6 +27,8 @@ for (const pilot of ["overview", "public"] as const) {
   }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
+    // Grapher's public header is no longer the archive default; opt in (ADR 0014).
+    await useDesignLanguage(page, "grapher");
     await installPilotFixtures(page, pilot);
     await page.goto(pilot === "public" ? PUBLIC_BASE_URL : `/${pilot}`);
     await expect(page.getByRole("img").first()).toBeVisible();

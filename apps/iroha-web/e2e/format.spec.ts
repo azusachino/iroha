@@ -3,6 +3,7 @@ import type { Activity, ActivitySummary } from "@iroha/shared/domain/activity";
 import type { PublicActivity } from "@iroha/shared/domain/public-activity";
 import { PUBLIC_BASE_URL } from "../playwright.config";
 import { fakeSession } from "./session";
+import { useDesignLanguage } from "./design-language";
 
 // Synthetic projection: no raw-file IDs, source payloads or private samples
 // enter the anonymous API fixture.
@@ -94,6 +95,8 @@ for (const host of ["private", "public"] as const) {
       page,
     }) => {
       await page.emulateMedia({ colorScheme: mode });
+      // Grapher's public summaries are no longer the archive default; opt in (ADR 0014).
+      await useDesignLanguage(page, "grapher");
       const errors: string[] = [];
       page.on("pageerror", (error) =>
         errors.push(error.stack ?? error.message),

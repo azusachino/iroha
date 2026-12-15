@@ -7,6 +7,10 @@
  * selected design language stable when light/dark mode changes.
  */
 
+/* Language token layers. Each is selected only by its own data-language
+   value; importing them here ships them with the shared theme CSS. */
+@import "./almanac.css";
+
 :root {
   --surface-1: var(--surface);
   --control-target-min: 1.5rem;

@@ -9,6 +9,7 @@ import {
 import { measurePilotPage } from "./pilot-measurements";
 import { inspectPilotCharts } from "./pilot-charts";
 import { PUBLIC_BASE_URL } from "../playwright.config";
+import { useDesignLanguage } from "./design-language";
 
 const pilots: Pilot[] = ["overview", "expenses", "public"];
 const paths: Record<Pilot, string> = {
@@ -28,6 +29,9 @@ for (const pilot of pilots) {
       test(`${pilot} ${mode} ${width}`, async ({ page }, info) => {
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({ colorScheme: mode });
+        // The pilot baseline records Grapher, which is no longer the archive
+        // default on the public pilot; opt in (ADR 0014).
+        await useDesignLanguage(page, "grapher");
         const fixture = await installPilotFixtures(page, pilot);
         const errors: string[] = [];
         page.on("pageerror", (error) =>
@@ -146,6 +150,9 @@ for (const pilot of pilots) {
 for (const pilot of pilots) {
   for (const scenario of ["empty", "error"] as Scenario[]) {
     test(`${pilot} ${scenario}`, async ({ page }, info) => {
+      // The pilot baseline records Grapher, which is no longer the archive
+      // default on the public pilot; opt in (ADR 0014).
+      await useDesignLanguage(page, "grapher");
       const fixture = await installPilotFixtures(page, pilot, scenario);
       const errors: string[] = [];
       page.on("pageerror", (error) =>

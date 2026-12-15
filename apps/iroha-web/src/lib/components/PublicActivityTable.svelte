@@ -42,6 +42,7 @@
     activityHref,
     onToggleSort,
     onLoadMore,
+    embedded = false,
   }: {
     filteredCount: number;
     totalSortedCount: number;
@@ -52,6 +53,10 @@
     activityHref: (id: string) => string;
     onToggleSort: (id: PublicSortKey, event: MouseEvent) => void;
     onLoadMore: () => void;
+    /** Drop the section's own heading and Grapher's bordered PanelFrame:
+     * the caller's wrapper (the public archive's ruled section) labels the
+     * panel; the records region and its caption semantics stay. */
+    embedded?: boolean;
   } = $props();
 
   const columns = $derived(
@@ -63,123 +68,127 @@
   let recordsScroll = $state<HTMLDivElement>();
 </script>
 
-<section class="section-heading">
-  <h2>Activities</h2>
-</section>
+{#if !embedded}
+  <section class="section-heading">
+    <h2>Activities</h2>
+  </section>
+{/if}
+
+{#snippet records()}
+  <p class="muted small">
+    All record columns are preserved. Swipe horizontally, or focus the table
+    region and use arrow keys, to reach later columns.
+  </p>
+  <button
+    class="scroll-hint"
+    type="button"
+    aria-controls="public-records-scroll"
+    onclick={() => recordsScroll?.focus({ preventScroll: true })}
+  >
+    Focus public records to scroll all columns
+  </button>
+  <div
+    class="table-wrap"
+    id="public-records-scroll"
+    bind:this={recordsScroll}
+    role="region"
+    aria-label="Public activity records — horizontally scrollable"
+    tabindex="-1"
+  >
+    <table aria-label="Public activity records">
+      <thead>
+        <tr>
+          {#each columns as column (column.id)}
+            {@const activeSort = sorting.find((sort) => sort.id === column.id)}
+            <th
+              aria-sort={sorting[0]?.id === column.id
+                ? sorting[0].desc
+                  ? "descending"
+                  : "ascending"
+                : "none"}
+            >
+              <button
+                type="button"
+                class="sort-header"
+                onclick={(event) => onToggleSort(column.id, event)}
+              >
+                {column.header}
+                {#if activeSort}{activeSort.desc ? "▼" : "▲"}{/if}
+              </button>
+            </th>
+          {/each}
+        </tr>
+      </thead>
+      <tbody>
+        {#each visibleActivities as activity (activity.id)}
+          <tr>
+            <td class="nowrap">
+              <a class="activity-link" href={activityHref(activity.id)}>
+                {formatDate(activity.started_at, activity.timezone)}
+              </a>
+            </td>
+            <td>
+              <div class="activity-cell">
+                <SportBadge sport={activity.sport_type} />
+                {#if !isSystemSportTitle(activity.title, activity.sport_type)}
+                  <span class="activity-title">{activity.title}</span>
+                {/if}
+              </div>
+            </td>
+            {#if columns.length > 2}
+              <td>
+                {#if isNonDistanceSport(activity.sport_type, activity.distance_m)}
+                  {formatDuration(
+                    activity.duration_s ?? activity.moving_time_s,
+                  )}
+                {:else}
+                  {formatDistance(activity.distance_m)}
+                {/if}
+              </td>
+              <td>
+                {#if isNonDistanceSport(activity.sport_type, activity.distance_m)}
+                  {#if activity.avg_hr}Avg HR: {formatHr(
+                      activity.avg_hr,
+                    )}{:else if activity.max_hr}Max HR: {formatHr(
+                      activity.max_hr,
+                    )}{:else}—{/if}
+                {:else if isCycling(activity.sport_type)}
+                  {formatCyclingSpeed(
+                    activity.distance_m,
+                    activity.duration_s ?? activity.moving_time_s,
+                  )}
+                {:else if isSwimming(activity.sport_type)}
+                  {formatSwimmingPace(
+                    activity.distance_m,
+                    activity.duration_s ?? activity.moving_time_s,
+                  )}
+                {:else}
+                  {formatPace(activity.avg_pace_s_per_km)}
+                  {#if activity.avg_hr}· {formatHr(activity.avg_hr)}{/if}
+                {/if}
+              </td>
+            {/if}
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  </div>
+  {#if hasMore}
+    <div class="load-more">
+      <button type="button" onclick={onLoadMore}>Load more</button>
+      <span class="muted small">
+        Showing {visibleActivities.length} of {totalSortedCount}
+      </span>
+    </div>
+  {/if}
+{/snippet}
 
 {#if filteredCount === 0}
   <p class="muted">No activities for this selection.</p>
+{:else if embedded}
+  {@render records()}
 {:else}
-  <PanelFrame label="Activity records">
-    <p class="muted small">
-      All record columns are preserved. Swipe horizontally, or focus the table
-      region and use arrow keys, to reach later columns.
-    </p>
-    <button
-      class="scroll-hint"
-      type="button"
-      aria-controls="public-records-scroll"
-      onclick={() => recordsScroll?.focus({ preventScroll: true })}
-    >
-      Focus public records to scroll all columns
-    </button>
-    <div
-      class="table-wrap"
-      id="public-records-scroll"
-      bind:this={recordsScroll}
-      role="region"
-      aria-label="Public activity records — horizontally scrollable"
-      tabindex="-1"
-    >
-      <table aria-label="Public activity records">
-        <thead>
-          <tr>
-            {#each columns as column (column.id)}
-              {@const activeSort = sorting.find(
-                (sort) => sort.id === column.id,
-              )}
-              <th
-                aria-sort={sorting[0]?.id === column.id
-                  ? sorting[0].desc
-                    ? "descending"
-                    : "ascending"
-                  : "none"}
-              >
-                <button
-                  type="button"
-                  class="sort-header"
-                  onclick={(event) => onToggleSort(column.id, event)}
-                >
-                  {column.header}
-                  {#if activeSort}{activeSort.desc ? "▼" : "▲"}{/if}
-                </button>
-              </th>
-            {/each}
-          </tr>
-        </thead>
-        <tbody>
-          {#each visibleActivities as activity (activity.id)}
-            <tr>
-              <td class="nowrap">
-                <a class="activity-link" href={activityHref(activity.id)}>
-                  {formatDate(activity.started_at, activity.timezone)}
-                </a>
-              </td>
-              <td>
-                <div class="activity-cell">
-                  <SportBadge sport={activity.sport_type} />
-                  {#if !isSystemSportTitle(activity.title, activity.sport_type)}
-                    <span class="activity-title">{activity.title}</span>
-                  {/if}
-                </div>
-              </td>
-              {#if columns.length > 2}
-                <td>
-                  {#if isNonDistanceSport(activity.sport_type, activity.distance_m)}
-                    {formatDuration(
-                      activity.duration_s ?? activity.moving_time_s,
-                    )}
-                  {:else}
-                    {formatDistance(activity.distance_m)}
-                  {/if}
-                </td>
-                <td>
-                  {#if isNonDistanceSport(activity.sport_type, activity.distance_m)}
-                    {#if activity.avg_hr}Avg HR: {formatHr(
-                        activity.avg_hr,
-                      )}{:else if activity.max_hr}Max HR: {formatHr(
-                        activity.max_hr,
-                      )}{:else}—{/if}
-                  {:else if isCycling(activity.sport_type)}
-                    {formatCyclingSpeed(
-                      activity.distance_m,
-                      activity.duration_s ?? activity.moving_time_s,
-                    )}
-                  {:else if isSwimming(activity.sport_type)}
-                    {formatSwimmingPace(
-                      activity.distance_m,
-                      activity.duration_s ?? activity.moving_time_s,
-                    )}
-                  {:else}
-                    {formatPace(activity.avg_pace_s_per_km)}
-                    {#if activity.avg_hr}· {formatHr(activity.avg_hr)}{/if}
-                  {/if}
-                </td>
-              {/if}
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-    {#if hasMore}
-      <div class="load-more">
-        <button type="button" onclick={onLoadMore}>Load more</button>
-        <span class="muted small">
-          Showing {visibleActivities.length} of {totalSortedCount}
-        </span>
-      </div>
-    {/if}
-  </PanelFrame>
+  <PanelFrame label="Activity records">{@render records()}</PanelFrame>
 {/if}
 
 <style>

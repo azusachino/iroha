@@ -1,0 +1,184 @@
+/*
+ * Almanac design-language tokens.
+ *
+ * Almanac is the editorial broadsheet direction the owner picked for iroha
+ * (issue #285): warm paper and ink with a vermilion accent, serif display and
+ * body, hairline and double rules, huge numerals with hairline progress. In
+ * dark mode the paper is warm charcoal and the accent coral. Colours and the
+ * type scale are read from the throwaway prototype's CSS custom properties;
+ * the prototype itself is not part of the product.
+ *
+ * Nothing selects this block yet: the only selector is
+ * `data-language="almanac"`, which the app does not set (Grapher stays the
+ * only registered and default language until the registry slices land). The
+ * layer is therefore inert — shipping it here cannot change any page.
+ *
+ * Mode is `data-theme` like Grapher: the unqualified block is dark (the
+ * default mode) and `[data-theme="light"]` overrides. Every value is a
+ * concrete colour, never `light-dark()`, so canvas chart readers that resolve
+ * `var()` through `theme-ui/components/chart-color.ts` always get a paintable
+ * value from the `@property` registrations in `palette.css`.
+ */
+
+html:root[data-language="almanac"] {
+  /* Dark paper: warm charcoal, cream ink, coral accent. */
+  --almanac-paper: #17150f;
+  --almanac-ink: #ece4d2;
+  --almanac-ink-muted: #a39a86;
+  --almanac-rule: #ece4d2;
+  --almanac-rule-soft: #3a352a;
+  --almanac-accent: #e8664f;
+  --almanac-accent-2: #7fb0cf;
+  /* Serif stack for display and body, Latin first: the self-hosted Lora
+     (upright and italic, see fonts.css), then the system CJK serif stack for
+     CJK titles. No CJK webfont by owner decision (2026-12-15, D2). */
+  --almanac-font-serif:
+    "Lora", "Noto Serif CJK SC", "Noto Serif CJK JP", "Source Han Serif SC",
+    "Songti SC", "Hiragino Mincho ProN", serif;
+  /* Type scale: masthead title, figure numerals, headline, subhead. */
+  --almanac-type-masthead: clamp(2.125rem, 5vw, 3.375rem);
+  --almanac-type-display: 2.75rem;
+  --almanac-type-headline: 1.875rem;
+  --almanac-type-subhead: 1.25rem;
+
+  /* Parity with the Grapher block in themes.css, so a later Almanac surface
+     never falls back to an undefined value. The broadsheet is flat: square
+     corners, rules instead of shadows. */
+  --theme-swatch: #e8664f;
+  --grapher-utility-title-size: var(--almanac-type-headline);
+  --accent: #e8664f;
+  --accent-2: #7fb0cf;
+  --radius: 0px;
+  --tile-surface: var(--almanac-paper);
+  --tile-shadow: none;
+  --tile-shadow-hover: none;
+  --tile-rim: none;
+
+  /* Domain mark colours, valued for the charcoal paper. The vermilion/slate
+     pair carries the identity; the series families keep their hues from the
+     shared palette, light enough to hold 3:1 on charcoal. The grid token is
+     a hairline, not a mark, so it stays subtle by design. */
+  --chart-grid: rgb(236 228 210 / 0.12);
+  --danger: #ff6b6b;
+  --mark-teal: #2dd4bf;
+  --mark-magenta: #f472b6;
+  --mark-amber: #fcd34d;
+  --mark-violet: #c084fc;
+  --ring-move: #f43f5e;
+  --ring-exercise: #22c55e;
+  --ring-stand: #06b6d4;
+  --sport-run: #38bdf8;
+  --sport-walk: #34d399;
+  --sport-hike: #a3e635;
+  --sport-ride: #fb923c;
+  --sport-swim: #a5b4fc;
+  --sport-other: #94a3b8;
+  --sport-elliptical: #c4b5fd;
+  --sport-rowing: #5eead4;
+  --sport-cardio_dance: #f9a8d4;
+  --sport-snow_sports: #67e8f9;
+  --sport-snowboarding: #7dd3fc;
+  --sport-stair_climbing: #fde047;
+  --sport-step_training: #fbbf24;
+  --sport-mixed_cardio: #fda4af;
+  --sport-core_training: #22d3ee;
+  --sport-cross_training: #bef264;
+  --sport-flexibility: #d8b4fe;
+  --sport-cooldown: #a5f3fc;
+  --sport-pilates: #f0abfc;
+  --sport-jump_rope: #fdba74;
+  --sport-kickboxing: #fca5a5;
+  --sport-boxing: #f87171;
+  --sport-preparation_and_recovery: #cbd5e1;
+  --category-groceries: #bef264;
+  --category-shopping: #fda4af;
+  --category-utilities: #67e8f9;
+  --category-health: #f472b6;
+  --category-subscriptions: #2dd4bf;
+  --sleep-deep: #818cf8;
+  --sleep-rem: #c084fc;
+  --sleep-core: #38bdf8;
+  --sleep-awake: #fb923c;
+  --sleep-in-bed: #94a3b8;
+  --sleep-unspecified: #60a5fa;
+  --chart-pace: #34d399;
+  --chart-heart-rate: #f43f5e;
+  --chart-elevation: #38bdf8;
+}
+
+html:root[data-language="almanac"][data-theme="light"] {
+  /* Light paper: warm cream, near-black ink, vermilion accent. */
+  --almanac-paper: #f4efe4;
+  --almanac-ink: #1b1a17;
+  --almanac-ink-muted: #6b655a;
+  --almanac-rule: #1b1a17;
+  --almanac-rule-soft: #d9d0bc;
+  --almanac-accent: #b4311f;
+  --almanac-accent-2: #27506b;
+  --almanac-font-serif:
+    "Lora", "Noto Serif CJK SC", "Noto Serif CJK JP", "Source Han Serif SC",
+    "Songti SC", "Hiragino Mincho ProN", serif;
+  --almanac-type-masthead: clamp(2.125rem, 5vw, 3.375rem);
+  --almanac-type-display: 2.75rem;
+  --almanac-type-headline: 1.875rem;
+  --almanac-type-subhead: 1.25rem;
+
+  --theme-swatch: #b4311f;
+  --grapher-utility-title-size: var(--almanac-type-headline);
+  --accent: #b4311f;
+  --accent-2: #27506b;
+  --radius: 0px;
+  --tile-surface: var(--almanac-paper);
+  --tile-shadow: none;
+  --tile-shadow-hover: none;
+  --tile-rim: none;
+
+  /* Domain mark colours, valued for the warm paper: darkened series hues so
+     each mark holds 3:1 on cream, with the vermilion/slate pair leading. */
+  --chart-grid: rgb(27 26 23 / 0.14);
+  --danger: #b91c1c;
+  --mark-teal: #076660;
+  --mark-magenta: #9d174d;
+  --mark-amber: #854d0e;
+  --mark-violet: #5b21b6;
+  --ring-move: #be123c;
+  --ring-exercise: #15803d;
+  --ring-stand: #0369a1;
+  --sport-run: #0369a1;
+  --sport-walk: #047857;
+  --sport-hike: #456b20;
+  --sport-ride: #9a3412;
+  --sport-swim: #4338ca;
+  --sport-other: #475569;
+  --sport-elliptical: #6d28d9;
+  --sport-rowing: #0f766e;
+  --sport-cardio_dance: #be185d;
+  --sport-snow_sports: #0e7490;
+  --sport-snowboarding: #075985;
+  --sport-stair_climbing: #854d0e;
+  --sport-step_training: #78350f;
+  --sport-mixed_cardio: #9f1239;
+  --sport-core_training: #155e75;
+  --sport-cross_training: #3f6212;
+  --sport-flexibility: #7e22ce;
+  --sport-cooldown: #1a6b85;
+  --sport-pilates: #831843;
+  --sport-jump_rope: #92400e;
+  --sport-kickboxing: #7f1d1d;
+  --sport-boxing: #b91c1c;
+  --sport-preparation_and_recovery: #1e293b;
+  --category-groceries: #3f6212;
+  --category-shopping: #be123c;
+  --category-utilities: #0e7490;
+  --category-health: #9d174d;
+  --category-subscriptions: #076660;
+  --sleep-deep: #4338ca;
+  --sleep-rem: #7e22ce;
+  --sleep-core: #0369a1;
+  --sleep-awake: #9a3412;
+  --sleep-in-bed: #475569;
+  --sleep-unspecified: #2563eb;
+  --chart-pace: #047857;
+  --chart-heart-rate: #be123c;
+  --chart-elevation: #0369a1;
+}

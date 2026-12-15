@@ -17,6 +17,14 @@
     <script>
       // Apply saved visual modes before first paint to avoid a flash.
       (function () {
+        // Routes the (public) route group serves. The public archive defaults
+        // to Almanac there and every other surface keeps Grapher (ADR 0014);
+        // theme-registry.test.ts keeps this list in step with the group.
+        var PUBLIC_ROUTES = ["/", "/showcase"];
+        var defaultLanguage =
+          PUBLIC_ROUTES.indexOf(location.pathname) !== -1
+            ? "almanac"
+            : "grapher";
         try {
           var pref = localStorage.getItem("iroha-theme");
           var isSystemLight = window.matchMedia(
@@ -42,19 +50,32 @@
             favicon.href =
               t === "light" ? "/favicon-light.svg?v=3" : "/favicon.svg?v=3";
           }
-          // Grapher is the only design language; drop any stored choice
-          // from the retired languages.
-          document.documentElement.dataset.language = "grapher";
+          // The public archive defaults to Almanac; every other surface keeps
+          // Grapher. A stored choice stays when it is one of the registry's
+          // known ids and is dropped when it is not.
+          var KNOWN_LANGUAGES = ["grapher", "almanac"];
+          var language = null;
           try {
-            localStorage.removeItem("iroha-design-language");
+            language = localStorage.getItem("iroha-design-language");
           } catch (e) {
             void e;
           }
+          if (language === null || KNOWN_LANGUAGES.indexOf(language) === -1) {
+            if (language !== null) {
+              try {
+                localStorage.removeItem("iroha-design-language");
+              } catch (e) {
+                void e;
+              }
+            }
+            language = defaultLanguage;
+          }
+          document.documentElement.dataset.language = language;
         } catch (e) {
           void e;
           document.documentElement.dataset.theme = "dark";
           document.documentElement.dataset.themePreference = "auto";
-          document.documentElement.dataset.language = "grapher";
+          document.documentElement.dataset.language = defaultLanguage;
         }
       })();
     </script>

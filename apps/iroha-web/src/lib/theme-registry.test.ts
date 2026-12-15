@@ -1,16 +1,89 @@
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { THEME_ROUTES } from "@iroha/shared/theme/themes";
 import {
+  THEME_IDS,
+  THEME_ROUTES,
+  type DesignLanguage,
+} from "@iroha/shared/theme/themes";
+import {
+  GRAPHER_THEME,
   THEME_DEFINITIONS,
+  getThemeComponent,
   getThemeDefinition,
   hasThemeRoute,
 } from "@iroha/shared/theme-ui/registry";
 
+// The routes a SvelteKit route-group directory serves, as pathname strings:
+// a +page.svelte at the group root serves /, one in a child directory serves
+// the directory's path. Used to pin the first-paint script's route list.
+function publicRoutes(dir: URL, prefix = ""): string[] {
+  const routes: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name === "+page.svelte") {
+      routes.push(prefix === "" ? "/" : `/${prefix}`);
+    } else if (entry.isDirectory()) {
+      const childPrefix =
+        prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      routes.push(...publicRoutes(new URL(`${entry.name}/`, dir), childPrefix));
+    }
+  }
+  return routes;
+}
+
 describe("Iroha theme registry", () => {
-  it("ships grapher as the only design language", () => {
+  it("ships grapher and the almanac preview as the design languages", () => {
     expect(THEME_DEFINITIONS.map((theme) => theme.identity.id)).toEqual([
       "grapher",
+      "almanac",
     ]);
+  });
+
+  it("keeps THEME_IDS and the registry in step", () => {
+    expect([...THEME_IDS]).toEqual(
+      THEME_DEFINITIONS.map((theme) => theme.identity.id),
+    );
+  });
+
+  it("keeps the first-paint script's known language list in step with THEME_IDS", () => {
+    // The inline script in app.html runs before any module can import the
+    // registry, so it carries its own copy of the known ids. This test reads
+    // the script's literal and fails when the two lists drift.
+    const appHtml = readFileSync(
+      new URL("../app.html", import.meta.url),
+      "utf8",
+    );
+    const match = /var KNOWN_LANGUAGES = \[([^\]]*)\];/.exec(appHtml);
+    expect(match, "app.html declares KNOWN_LANGUAGES").not.toBeNull();
+    const listed = (match as RegExpMatchArray)[1]
+      .split(",")
+      .map((entry) => entry.trim().replace(/^["']|["']$/g, ""))
+      .filter(Boolean);
+    expect(listed).toEqual([...THEME_IDS]);
+  });
+
+  it("keeps the first-paint script's public route list in step with the (public) route group", () => {
+    // The inline script picks the archive default from the path, so it
+    // carries its own copy of the public routes. A route added to the
+    // (public) group without updating that literal would silently open in
+    // the cockpit's default; this test fails until the script names it.
+    const appHtml = readFileSync(
+      new URL("../app.html", import.meta.url),
+      "utf8",
+    );
+    const match = /var PUBLIC_ROUTES = \[([^\]]*)\];/.exec(appHtml);
+    expect(match, "app.html declares PUBLIC_ROUTES").not.toBeNull();
+    const listed = (match as RegExpMatchArray)[1]
+      .split(",")
+      .map((entry) => entry.trim().replace(/^["']|["']$/g, ""))
+      .filter(Boolean);
+    // Every route the group serves: a +page.svelte at the group root serves
+    // /, one nested below serves the directory path with the group prefix
+    // and the +page.svelte filename removed.
+    const served = publicRoutes(
+      new URL("../routes/(public)/", import.meta.url),
+    );
+    served.sort();
+    expect(listed.sort()).toEqual(served);
   });
 
   it("requires every theme to own its period control appearance", () => {
@@ -47,9 +120,11 @@ describe("Iroha theme registry", () => {
   });
 
   it("requires every curated theme to own every page renderer", () => {
-    expect(THEME_DEFINITIONS.every((theme) => theme.components?.shell)).toBe(
-      true,
+    const curated = THEME_DEFINITIONS.filter(
+      (theme) => theme.implementation === "curated",
     );
+    expect(curated.map((theme) => theme.identity.id)).toEqual(["grapher"]);
+    expect(curated.every((theme) => theme.components?.shell)).toBe(true);
     const routes = [
       "today",
       "daily",
@@ -60,7 +135,7 @@ describe("Iroha theme registry", () => {
       "activity-detail",
       "media-detail",
     ] as const;
-    for (const theme of THEME_DEFINITIONS) {
+    for (const theme of curated) {
       for (const route of routes) {
         expect(
           hasThemeRoute(theme, route),
@@ -80,28 +155,53 @@ describe("Iroha theme registry", () => {
       "activity-detail": expect.anything(),
       "media-detail": expect.anything(),
     });
-    expect(
-      THEME_DEFINITIONS.filter((theme) => theme.implementation === "preview"),
-    ).toHaveLength(0);
-    expect(
-      THEME_DEFINITIONS.every((theme) => hasThemeRoute(theme, "expenses")),
-    ).toBe(true);
-    expect(
-      THEME_DEFINITIONS.every((theme) => hasThemeRoute(theme, "reports")),
-    ).toBe(true);
+    expect(hasThemeRoute(getThemeDefinition("grapher"), "expenses")).toBe(true);
+    expect(hasThemeRoute(getThemeDefinition("grapher"), "reports")).toBe(true);
+  });
+
+  it("registers almanac as a preview that owns Today and no other routes", () => {
+    const almanac = getThemeDefinition("almanac");
+    expect(almanac.implementation).toBe("preview");
+    expect(almanac.routes).toEqual(["today"]);
+    expect(Object.keys(almanac.components)).toEqual(["today"]);
+  });
+
+  it("resolves almanac's Today through the registry and falls back to grapher's renderer for the rest", () => {
+    expect(getThemeComponent("almanac", "today")).toBe(
+      getThemeDefinition("almanac").components.today,
+    );
+    expect(getThemeComponent("almanac", "today")).not.toBe(
+      GRAPHER_THEME.components.today,
+    );
+    for (const route of THEME_ROUTES) {
+      if (route === "today") continue;
+      expect(getThemeComponent("almanac", route)).toBe(
+        getThemeComponent("grapher", route),
+      );
+    }
+    expect(getThemeComponent("grapher", "today")).toBe(
+      GRAPHER_THEME.components.today,
+    );
+  });
+
+  it("throws for an unknown design language", () => {
+    expect(() => getThemeDefinition("retired-thing" as DesignLanguage)).toThrow(
+      /Unknown Iroha design language/,
+    );
   });
 
   it("keeps report composition ownership distinct across languages", () => {
-    const reportComponents = THEME_DEFINITIONS.map(
-      (theme) => theme.components.reports,
+    const owners = THEME_DEFINITIONS.filter((theme) =>
+      hasThemeRoute(theme, "reports"),
     );
+    const reportComponents = owners.map((theme) => theme.components.reports);
     expect(reportComponents.every(Boolean)).toBe(true);
-    expect(new Set(reportComponents).size).toBe(THEME_DEFINITIONS.length);
+    expect(new Set(reportComponents).size).toBe(owners.length);
   });
 
-  it("does not permit a partial production route tree", () => {
+  it("does not permit a partial production route tree on a curated theme", () => {
     for (const theme of THEME_DEFINITIONS) {
-      expect(theme.implementation).toBe("curated");
+      if (theme.implementation !== "curated") continue;
       for (const route of THEME_ROUTES) {
         expect(theme.components[route]).toEqual(expect.anything());
       }
@@ -109,10 +209,11 @@ describe("Iroha theme registry", () => {
   });
 
   it("keeps expense composition ownership distinct across languages", () => {
-    const expenseComponents = THEME_DEFINITIONS.map(
-      (theme) => theme.components.expenses,
+    const owners = THEME_DEFINITIONS.filter((theme) =>
+      hasThemeRoute(theme, "expenses"),
     );
+    const expenseComponents = owners.map((theme) => theme.components.expenses);
     expect(expenseComponents.every(Boolean)).toBe(true);
-    expect(new Set(expenseComponents).size).toBe(THEME_DEFINITIONS.length);
+    expect(new Set(expenseComponents).size).toBe(owners.length);
   });
 });

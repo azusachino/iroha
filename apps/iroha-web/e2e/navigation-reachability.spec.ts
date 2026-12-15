@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { PUBLIC_BASE_URL } from "../playwright.config";
+import { useDesignLanguage } from "./design-language";
 for (const mode of ["light", "dark"] as const) {
   test(`Navigation ${mode} Reports belongs to Analyze and announces current route`, async ({
     page,
@@ -26,6 +27,8 @@ for (const mode of ["light", "dark"] as const) {
     const fixture = await installPilotFixtures(page, "public");
     await page.setViewportSize({ width: 320, height: 900 });
     await page.emulateMedia({ colorScheme: mode });
+    // Grapher's public markup is no longer the archive default; opt in (ADR 0014).
+    await useDesignLanguage(page, "grapher");
     await page.goto(PUBLIC_BASE_URL);
     const table = page.getByRole("table", {
       name: "Public activity records",
