@@ -6,6 +6,7 @@ import { installNightFixtures } from "./night-fixtures";
 import { installLibraryFixtures } from "./library-fixtures";
 import { fakeSession } from "./session";
 import { inspectPilotCharts } from "./pilot-charts";
+import { useDesignLanguage } from "./design-language";
 import type { Route } from "@playwright/test";
 
 // First-paint series guard: every ECharts chart mounted on a real page must
@@ -99,6 +100,8 @@ test("run tab charts paint at first render and again after a year switch", async
   page,
 }) => {
   await installPilotFixtures(page, "public");
+  // Grapher's startup is no longer the archive default; opt in (ADR 0014).
+  await useDesignLanguage(page, "grapher");
   await page.goto(PUBLIC_BASE_URL);
   await expect(page.getByRole("tabpanel", { name: "Run" })).toBeVisible();
   await expect(
@@ -129,6 +132,8 @@ test("public media tab bar charts paint with series data on first render", async
   page,
 }) => {
   await installPilotFixtures(page, "public");
+  // Grapher's startup is no longer the archive default; opt in (ADR 0014).
+  await useDesignLanguage(page, "grapher");
   // This page mounts the shared theme-ui BarChart through
   // PublicMediaCharts.svelte — not MediaBarChart, which only the cockpit
   // /library view (grapher/Media.svelte) renders and which has its own test
