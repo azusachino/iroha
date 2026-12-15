@@ -1,38 +1,18 @@
 <script lang="ts">
+  // The year list's props contract, its title rule and the undated group's
+  // lazy-fetch states are shared reading behaviour (components/public-reading.ts
+  // and PublicUndatedContent.svelte); this look owns only its markup and CSS.
   import type { PublicBook } from "../../domain/public-book";
   import { publicCoverImage } from "../../domain/public-media";
-  import { completionDate, type MonthCompletion } from "../components/public-reading";
+  import {
+    completionDate,
+    originalTitleOf,
+    undatedOpenHandler,
+    type PublicReadingYearProps,
+  } from "../components/public-reading";
+  import PublicUndatedContent from "../components/PublicUndatedContent.svelte";
 
-  let {
-    selectedYear,
-    visible,
-    monthly,
-    maxMonth,
-    undatedCount = 0,
-    undatedStartsOpen = false,
-    undatedBooks = [],
-    undatedLoading = false,
-    undatedFailed = false,
-    onRequestUndated,
-  }: {
-    selectedYear: string;
-    visible: PublicBook[];
-    monthly: MonthCompletion[];
-    maxMonth: number;
-    undatedCount?: number;
-    undatedStartsOpen?: boolean;
-    undatedBooks?: PublicBook[];
-    undatedLoading?: boolean;
-    undatedFailed?: boolean;
-    onRequestUndated?: () => void;
-  } = $props();
-
-  // The work's own title when the source recorded one; the resolved title is
-  // shown beneath it instead of being thrown away.
-  function originalTitle(book: PublicBook): string | null {
-    const value = book.original_title?.trim();
-    return value && value !== book.title.trim() ? value : null;
-  }
+  let props: PublicReadingYearProps = $props();
 </script>
 
 {#snippet bookRow(book: PublicBook)}
@@ -54,8 +34,8 @@
       {/if}
     </span>
     <div>
-      <span class="book-title">{originalTitle(book) ?? book.title}</span
-      >{#if originalTitle(book)}<span class="book-resolved"
+      <span class="book-title">{originalTitleOf(book) ?? book.title}</span
+      >{#if originalTitleOf(book)}<span class="book-resolved"
           >{book.title}</span
         >{/if}{#if book.authors.length}<span class="book-authors"
           >{book.authors.join(", ")}</span
@@ -69,29 +49,41 @@
   </li>
 {/snippet}
 
+{#snippet undatedNote(text: string)}
+  <p class="undated-note">{text}</p>
+{/snippet}
+
+{#snippet undatedRows()}
+  <ul class="book-list">
+    {#each props.undatedBooks ?? [] as book (book.id)}
+      {@render bookRow(book)}
+    {/each}
+  </ul>
+{/snippet}
+
 <div class="reading-content">
   <div class="section-title">
     <div>
-      <p class="eyebrow">{selectedYear}</p>
+      <p class="eyebrow">{props.selectedYear}</p>
       <h4>The year in books</h4>
     </div>
     <p>
-      <strong>{visible.length}</strong>
-      {visible.length === 1 ? "book" : "books"} finished
+      <strong>{props.visible.length}</strong>
+      {props.visible.length === 1 ? "book" : "books"} finished
     </p>
   </div>
   <div
     class="month-chart"
     role="img"
-    aria-label={`Books finished each month in ${selectedYear}: ${monthly.map(({ month, count }) => `${month} ${count}`).join(", ")}`}
+    aria-label={`Books finished each month in ${props.selectedYear}: ${props.monthly.map(({ month, count }) => `${month} ${count}`).join(", ")}`}
   >
-    {#each monthly as { month, label, count } (month)}
+    {#each props.monthly as { month, label, count } (month)}
       <div class="month-column" aria-hidden="true">
         <span class="month-count">{count || "·"}</span>
         <span class="month-track"
           ><span
             class="month-bar"
-            style={`--fill:${(count / maxMonth) * 100}%`}
+            style={`--fill:${(count / props.maxMonth) * 100}%`}
           ></span></span
         >
         <span class="month-label">{label}</span>
@@ -100,38 +92,28 @@
   </div>
   <div class="list-heading">
     <h4>Finished books</h4>
-    <span>{selectedYear}</span>
+    <span>{props.selectedYear}</span>
   </div>
   <ul class="book-list">
-    {#each visible as book (book.id)}
+    {#each props.visible as book (book.id)}
       {@render bookRow(book)}
     {/each}
   </ul>
 
-  {#if undatedCount > 0}
+  {#if (props.undatedCount ?? 0) > 0}
     <details
       class="undated-group"
-      open={undatedStartsOpen}
-      ontoggle={(event) => {
-        if (event.currentTarget.open) onRequestUndated?.();
-      }}
+      open={props.undatedStartsOpen ?? false}
+      ontoggle={undatedOpenHandler(props.onRequestUndated)}
     >
-      <summary>Date unavailable ({undatedCount})</summary>
-      {#if undatedLoading}
-        <p class="undated-note">Loading books with no date…</p>
-      {:else if undatedFailed}
-        <p class="undated-note">
-          The reading list with no date is temporarily unavailable.
-        </p>
-      {:else if undatedBooks.length === 0}
-        <p class="undated-note">No books with no date.</p>
-      {:else}
-        <ul class="book-list">
-          {#each undatedBooks as book (book.id)}
-            {@render bookRow(book)}
-          {/each}
-        </ul>
-      {/if}
+      <summary>Date unavailable ({props.undatedCount ?? 0})</summary>
+      <PublicUndatedContent
+        books={props.undatedBooks}
+        loading={props.undatedLoading}
+        failed={props.undatedFailed}
+        note={undatedNote}
+        rows={undatedRows}
+      />
     </details>
   {/if}
 </div>

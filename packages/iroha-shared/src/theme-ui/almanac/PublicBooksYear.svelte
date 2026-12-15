@@ -5,46 +5,29 @@
   // titles wrap, never overflow), and the small-caps meta line of authors
   // and finish date. The undated group is its own trailing group: the
   // archive counts it from the index and the panel fetches it when it
-  // opens.
+  // opens, through the shared lazy-fetch states
+  // (components/PublicUndatedContent.svelte) and toggle handler, so the
+  // wiring cannot drift from Grapher's year list.
   import BarChart from "../components/BarChart.svelte";
   import CoverBlock from "./CoverBlock.svelte";
+  import PublicUndatedContent from "../components/PublicUndatedContent.svelte";
   import type { PublicBook } from "../../domain/public-book";
   import {
     completionDate,
-    type MonthCompletion,
+    originalTitleOf,
+    undatedOpenHandler,
+    type PublicReadingYearProps,
   } from "../components/public-reading";
   import { formatMonth } from "../../format/month";
 
-  let {
-    selectedYear,
-    visible,
-    monthly,
-    maxMonth,
-    undatedCount = 0,
-    undatedStartsOpen = false,
-    undatedBooks = [],
-    undatedLoading = false,
-    undatedFailed = false,
-    onRequestUndated,
-  }: {
-    selectedYear: string;
-    visible: PublicBook[];
-    monthly: MonthCompletion[];
-    maxMonth: number;
-    undatedCount?: number;
-    undatedStartsOpen?: boolean;
-    undatedBooks?: PublicBook[];
-    undatedLoading?: boolean;
-    undatedFailed?: boolean;
-    onRequestUndated?: () => void;
-  } = $props();
+  let props: PublicReadingYearProps = $props();
 
   // The year's rows walk newest first, so a heading opens the month and the
   // rows under it belong to it — the same walk the media list does, keyed
   // by the month a completion date names.
   const groups = $derived.by(() => {
     const out: { key: string; label: string; rows: PublicBook[] }[] = [];
-    for (const book of visible) {
+    for (const book of props.visible) {
       const month = completionDate(book)?.slice(0, 7) ?? "undated";
       let group = out.at(-1);
       if (!group || group.key !== month) {
@@ -60,15 +43,6 @@
     }
     return out;
   });
-
-  // The work's own title when the source recorded one; the resolved title is
-  // shown beneath it instead of being thrown away. The same rule Grapher's
-  // year list applies, restated here because the app's adapter is out of the
-  // shared package's reach.
-  function originalTitleOf(book: PublicBook): string | null {
-    const value = book.original_title?.trim();
-    return value && value !== book.title.trim() ? value : null;
-  }
 
   // Months, like years, are ordinal: one uniform accent, never a per-bar
   // palette that would read order as category.
@@ -109,15 +83,27 @@
   </li>
 {/snippet}
 
+{#snippet undatedNote(text: string)}
+  <p class="book-note undated-note">{text}</p>
+{/snippet}
+
+{#snippet undatedRows()}
+  <ul class="book-list">
+    {#each props.undatedBooks ?? [] as book (book.id)}
+      {@render bookRow(book)}
+    {/each}
+  </ul>
+{/snippet}
+
 <section class="month-chart-section" aria-label="Completions by month">
   <h3>Completions by month</h3>
   <BarChart
-    categories={monthly.map(({ label }) => label)}
+    categories={props.monthly.map(({ label }) => label)}
     primary={{
       name: "Books finished",
-      values: monthly.map(({ count }) => count),
+      values: props.monthly.map(({ count }) => count),
       color: "var(--accent)",
-      colors: uniformColors(monthly.length),
+      colors: uniformColors(props.monthly.length),
       axis: { unit: "books", minimumInterval: 1 },
     }}
     categoryLabel="Month"
@@ -129,12 +115,12 @@
   <div class="list-heading">
     <h3>Finished books</h3>
     <span class="list-count"
-      >{visible.length} {visible.length === 1 ? "book" : "books"} in
-      {selectedYear}</span
+      >{props.visible.length} {props.visible.length === 1 ? "book" : "books"} in
+      {props.selectedYear}</span
     >
   </div>
-  {#if visible.length === 0}
-    <p class="book-note">No books finished in {selectedYear}.</p>
+  {#if props.visible.length === 0}
+    <p class="book-note">No books finished in {props.selectedYear}.</p>
   {:else}
     <ul class="book-list">
       {#each groups as group (group.key)}
@@ -146,30 +132,20 @@
     </ul>
   {/if}
 
-  {#if undatedCount > 0}
+  {#if (props.undatedCount ?? 0) > 0}
     <details
       class="undated-group"
-      open={undatedStartsOpen}
-      ontoggle={(event) => {
-        if (event.currentTarget.open) onRequestUndated?.();
-      }}
+      open={props.undatedStartsOpen ?? false}
+      ontoggle={undatedOpenHandler(props.onRequestUndated)}
     >
-      <summary>Date unavailable ({undatedCount})</summary>
-      {#if undatedLoading}
-        <p class="book-note">Loading books with no date…</p>
-      {:else if undatedFailed}
-        <p class="book-note">
-          The reading list with no date is temporarily unavailable.
-        </p>
-      {:else if undatedBooks.length === 0}
-        <p class="book-note">No books with no date.</p>
-      {:else}
-        <ul class="book-list">
-          {#each undatedBooks as book (book.id)}
-            {@render bookRow(book)}
-          {/each}
-        </ul>
-      {/if}
+      <summary>Date unavailable ({props.undatedCount ?? 0})</summary>
+      <PublicUndatedContent
+        books={props.undatedBooks}
+        loading={props.undatedLoading}
+        failed={props.undatedFailed}
+        note={undatedNote}
+        rows={undatedRows}
+      />
     </details>
   {/if}
 </section>

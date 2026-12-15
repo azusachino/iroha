@@ -2,6 +2,70 @@ import type { PublicBook } from "../../domain/public-book";
 import { parseCalendarDate } from "../../format/date";
 import { MONTH_NUMBER_LABELS, MONTH_OPTIONS } from "../../format/month";
 
+// The reading panel's prop contracts, shared by every look that renders the
+// public reading composition: the archive owns the calendar scope, so the
+// panel renders the year it was given and asks for another one instead of
+// filtering a multi-year list. Undated books are not a year either, so they
+// arrive as their own group: the archive counts them from the index and
+// fetches them when the group opens.
+export interface PublicReadingPanelProps {
+  books: PublicBook[];
+  years?: { year: number; books: number }[];
+  selected?: string;
+  onSelect?: (scope: string) => void;
+  undatedCount?: number;
+  undatedStartsOpen?: boolean;
+  undatedBooks?: PublicBook[];
+  undatedLoading?: boolean;
+  undatedFailed?: boolean;
+  onRequestUndated?: () => void;
+}
+
+/** The books-finished-by-year trend chart's contract, shared by both looks. */
+export interface PublicReadingTrendProps {
+  yearly: [string, number][];
+  trend: { year: string; count: number }[];
+  trendRange: string;
+  selectedYear: string;
+  decades: number[];
+  onChooseYear: (year: string) => void;
+  onChooseTrendRange: (range: string) => void;
+}
+
+/** The selected year's list contract, shared by both looks. */
+export interface PublicReadingYearProps {
+  selectedYear: string;
+  visible: PublicBook[];
+  monthly: MonthCompletion[];
+  maxMonth: number;
+  undatedCount?: number;
+  undatedStartsOpen?: boolean;
+  undatedBooks?: PublicBook[];
+  undatedLoading?: boolean;
+  undatedFailed?: boolean;
+  onRequestUndated?: () => void;
+}
+
+/**
+ * The work's own title when the source recorded one; the resolved title is
+ * shown beneath it instead of being thrown away.
+ */
+export function originalTitleOf(book: PublicBook): string | null {
+  const value = book.original_title?.trim();
+  return value && value !== book.title.trim() ? value : null;
+}
+
+/**
+ * The undated group's toggle wiring: opening the group fetches its books.
+ * The looks keep their own `<details>` markup; both hand this handler to it.
+ */
+export function undatedOpenHandler(onRequestUndated?: () => void) {
+  return (event: Event) => {
+    const details = event.currentTarget as HTMLDetailsElement | null;
+    if (details?.open) onRequestUndated?.();
+  };
+}
+
 // Completion dates are calendar dates supplied by the public projection.
 // Never use a start or update time to invent a completion date.
 export function completionDate(book: PublicBook): string | null {

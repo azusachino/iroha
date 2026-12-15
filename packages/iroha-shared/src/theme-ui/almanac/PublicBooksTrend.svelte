@@ -5,48 +5,16 @@
   // shared BarChart in a horizontally scrolled window; choosing a year asks
   // the archive for that year, exactly as Grapher's trend does, and the
   // reader's window survives the quiet refetch because the panel is not
-  // replaced.
+  // replaced. The trend props contract and the scroll-to-selected-year
+  // effect are shared reading behaviour (components/public-reading.ts and
+  // public-reading-state.svelte.ts); this look owns only its markup and CSS.
   import BarChart from "../components/BarChart.svelte";
+  import type { PublicReadingTrendProps } from "../components/public-reading";
+  import { createTrendScroller } from "../components/public-reading-state.svelte";
 
-  let {
-    yearly,
-    trend,
-    trendRange,
-    selectedYear,
-    decades,
-    onChooseYear,
-    onChooseTrendRange,
-  }: {
-    yearly: [string, number][];
-    trend: { year: string; count: number }[];
-    trendRange: string;
-    selectedYear: string;
-    decades: number[];
-    onChooseYear: (year: string) => void;
-    onChooseTrendRange: (range: string) => void;
-  } = $props();
+  let props: PublicReadingTrendProps = $props();
 
-  let trendScroller: HTMLDivElement | undefined = $state();
-
-  $effect(() => {
-    const scroller = trendScroller;
-    const index = trend.findIndex(({ year }) => year === selectedYear);
-    const length = trend.length;
-    if (!scroller || index < 0) return;
-    const frame = requestAnimationFrame(() => {
-      const chart = scroller.querySelector<HTMLElement>(".bar-chart");
-      if (!chart) return;
-      const point =
-        48 + ((chart.clientWidth - 64) * index) / Math.max(1, length - 1);
-      if (
-        point < scroller.scrollLeft + 40 ||
-        point > scroller.scrollLeft + scroller.clientWidth - 40
-      ) {
-        scroller.scrollLeft = Math.max(0, point - scroller.clientWidth / 2);
-      }
-    });
-    return () => cancelAnimationFrame(frame);
-  });
+  const trendScroller = createTrendScroller(() => props);
 </script>
 
 <section class="books-trend" aria-label="Books finished by year">
@@ -56,10 +24,10 @@
       >Year
       <select
         aria-label="Reading year"
-        value={selectedYear}
-        onchange={(event) => onChooseYear(event.currentTarget.value)}
+        value={props.selectedYear}
+        onchange={(event) => props.onChooseYear(event.currentTarget.value)}
       >
-        {#each yearly as [year, count] (year)}
+        {#each props.yearly as [year, count] (year)}
           <option value={year}
             >{year} · {count} {count === 1 ? "book" : "books"}</option
           >
@@ -67,8 +35,10 @@
       </select>
     </label>
   </div>
-  {#if yearly.length}
-    {#if Number(yearly[0][0]) - Number(yearly[yearly.length - 1][0]) >= 10}
+  {#if props.yearly.length}
+    {#if Number(props.yearly[0][0]) -
+      Number(props.yearly[props.yearly.length - 1][0]) >=
+      10}
       <div class="range-heading">
         <p>
           Recorded completions by year. Years with no recorded completions
@@ -78,11 +48,12 @@
           >Trend range
           <select
             aria-label="Trend range"
-            value={trendRange}
-            onchange={(event) => onChooseTrendRange(event.currentTarget.value)}
+            value={props.trendRange}
+            onchange={(event) =>
+              props.onChooseTrendRange(event.currentTarget.value)}
           >
             <option value="recent">Recent 10 years</option>
-            {#each decades as decade (decade)}
+            {#each props.decades as decade (decade)}
               <option value={String(decade)}
                 >{String(decade).padStart(4, "0")}–{String(
                   decade + 9,
@@ -95,23 +66,25 @@
     {/if}
     <div
       class="trend-scroll"
-      bind:this={trendScroller}
+      bind:this={trendScroller.element}
       role="region"
       aria-label="Yearly trend chart, scroll horizontally to see all years"
       tabindex="0"
     >
-      <div style={`--trend-width: ${Math.max(420, trend.length * 55)}px`}>
+      <div style={`--trend-width: ${Math.max(420, props.trend.length * 55)}px`}>
         <BarChart
-          categories={trend.map(({ year }) => year)}
+          categories={props.trend.map(({ year }) => year)}
           primary={{
             name: "Books finished",
-            values: trend.map(({ count }) => count),
+            values: props.trend.map(({ count }) => count),
             color: "var(--accent)",
             axis: { unit: "books", minimumInterval: 1 },
           }}
           primaryType="line"
           showDataTable={false}
-          activeIndex={trend.findIndex(({ year }) => year === selectedYear)}
+          activeIndex={props.trend.findIndex(
+            ({ year }) => year === props.selectedYear,
+          )}
           categoryLabel="Year"
           height={230}
         />
@@ -127,7 +100,7 @@
           ></thead
         >
         <tbody>
-          {#each trend as { year, count } (year)}
+          {#each props.trend as { year, count } (year)}
             <tr><th scope="row">{year}</th><td>{count}</td></tr>
           {/each}
         </tbody>
