@@ -5,11 +5,16 @@
   import PeriodSelector from "@iroha/shared/components/PeriodSelector.svelte";
   import PeriodToolbar from "@iroha/shared/components/PeriodToolbar.svelte";
   import RetryNotice from "@iroha/shared/theme-ui/components/RetryNotice.svelte";
+  import { getThemeComponent } from "@iroha/shared/theme-ui/registry";
   import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
-  import GrapherSleep from "@iroha/shared/theme-ui/grapher/Sleep.svelte";
   import { createNightState } from "./night-state.svelte";
 
-  const theme = useTheme();
+  const themeContext = useTheme();
+  // The registry resolves the Night composition for the current design
+  // language: Almanac's when selected, Grapher's otherwise. The data and
+  // the contract stay here; only the composition varies.
+  const language = $derived(themeContext ? themeContext.language() : "grapher");
+  const SleepComposition = $derived(getThemeComponent(language, "sleep"));
   const t = createNightState();
   let root = $state<HTMLElement>();
   let summaryPanel = $state<HTMLElement>();
@@ -21,8 +26,8 @@
 </svelte:head>
 
 <section class="sleep-shell" bind:this={root}>
-  <GrapherSleep
-    theme={theme.language()}
+  <SleepComposition
+    theme={language}
     sessions={t.sessions}
     selected={t.selected}
     sessionsLoading={t.sessionsResource.loading}
@@ -94,7 +99,7 @@
         <SleepScopeSummary
           summary={t.sleepSummary}
           scope={t.sleepScope}
-          theme={theme.language()}
+          theme={language}
         />
         {#if t.availableSummary}
           <p>
@@ -103,12 +108,12 @@
           <SleepScopeSummary
             summary={t.availableSummary.summary}
             scope={t.availableSummary.scope}
-            theme={theme.language()}
+            theme={language}
           />
         {/if}
       </section>
     {/snippet}
-  </GrapherSleep>
+  </SleepComposition>
   <section
     aria-label="Night pagination"
     tabindex="-1"
