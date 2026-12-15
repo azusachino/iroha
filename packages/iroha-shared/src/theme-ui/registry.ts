@@ -17,6 +17,7 @@ import GrapherReports from "./grapher/Reports.svelte";
 import GrapherShell from "./grapher/Shell.svelte";
 import GrapherSleep from "./grapher/Sleep.svelte";
 import GrapherToday from "./grapher/Today.svelte";
+import AlmanacToday from "./almanac/Today.svelte";
 
 export const GRAPHER_COMPONENTS = {
   shell: GrapherShell,
@@ -42,14 +43,15 @@ export const GRAPHER_THEME: ThemeDefinition<ThemeComponents> = {
   components: GRAPHER_COMPONENTS,
 };
 
-// Almanac is a preview: it owns no routes and no renderers yet, so every
-// accessor falls back to Grapher's composition until its own land.
+// Almanac is a preview: it owns Today's composition (its first cockpit
+// page, slice 50); every other accessor falls back to Grapher's composition
+// until its own lands.
 export const ALMANAC_THEME: ThemeDefinition<ThemeComponents> = {
   identity: THEME_IDENTITIES.almanac,
   implementation: "preview",
   primitives: { periodControl: { appearance: "almanac" } },
-  routes: [],
-  components: {},
+  routes: ["today"],
+  components: { today: AlmanacToday },
 };
 
 export const THEME_DEFINITIONS: readonly ThemeDefinition<ThemeComponents>[] = [
@@ -72,11 +74,13 @@ export function getThemeDefinition(
 }
 
 /** The one fallback: a language that does not own a page renderer renders
- * Grapher's, so no caller ever receives undefined for a known language. */
-export function getThemeComponent(
+ * Grapher's, so no caller ever receives undefined for a known language. The
+ * route parameter narrows the component, so a caller asking for `today` gets
+ * Today's props, not the whole route union. */
+export function getThemeComponent<Route extends ThemeRoute>(
   language: DesignLanguage,
-  route: ThemeRoute,
-): ThemeComponents[ThemeRoute] {
+  route: Route,
+): ThemeComponents[Route] {
   const component = getThemeDefinition(language).components[route];
   return component ?? GRAPHER_COMPONENTS[route];
 }

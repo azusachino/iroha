@@ -1,7 +1,8 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import DayPicker from "$lib/components/DayPicker.svelte";
-  import GrapherToday from "@iroha/shared/theme-ui/grapher/Today.svelte";
+  import { getThemeComponent } from "@iroha/shared/theme-ui/registry";
+  import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
   import EmptyState from "@iroha/shared/theme-ui/components/EmptyState.svelte";
   import TodaySkeleton from "$lib/components/TodaySkeleton.svelte";
   import RetryNotice from "@iroha/shared/theme-ui/components/RetryNotice.svelte";
@@ -11,6 +12,13 @@
   const t = createTodayState();
   let briefingPanel = $state<HTMLElement>();
   let calendarPanel = $state<HTMLElement>();
+
+  // The registry resolves the Today composition for the current design
+  // language: Almanac's when selected, Grapher's otherwise. The data and the
+  // contract stay here; only the composition varies.
+  const themeContext = useTheme();
+  const language = $derived(themeContext ? themeContext.language() : "grapher");
+  const TodayComposition = $derived(getThemeComponent(language, "today"));
 </script>
 
 <svelte:head>
@@ -148,8 +156,8 @@
             actionOnclick={t.canJumpToLatestDay ? t.jumpToLatestDay : undefined}
           />
         {:else}
-          <GrapherToday
-            theme="grapher"
+          <TodayComposition
+            theme={language}
             dayLabel={t.dataDayLabel}
             day={t.dataDay}
             unavailableSections={t.unavailableSections}
