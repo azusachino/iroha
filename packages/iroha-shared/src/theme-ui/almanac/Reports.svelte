@@ -30,6 +30,7 @@
     reportStageColor,
     reportView,
   } from "../components/report-view";
+  import { monthLabel } from "./reports";
 
   let {
     report,
@@ -74,15 +75,6 @@
       sub: item.detail,
     })),
   ]);
-
-  function monthLabel(month: string): string {
-    const [year, number] = month.split("-").map(Number);
-    return new Intl.DateTimeFormat("en-GB", {
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(Date.UTC(year, number - 1, 1)));
-  }
 </script>
 
 <section
@@ -102,11 +94,13 @@
 
   <RuledSection label={`The month in figures — ${monthLabel(view.month)}`}>
     {#if summaryFigures.length}
-      <StatRow
-        figures={summaryFigures}
-        ariaLabel="Monthly summary"
-        columns={Math.max(summaryFigures.length, 1)}
-      />
+      <div class="figures">
+        <StatRow
+          figures={summaryFigures}
+          ariaLabel="Monthly summary"
+          columns={Math.max(summaryFigures.length, 1)}
+        />
+      </div>
     {/if}
     {#if view.emptySections.length}
       <p class="note">
@@ -323,9 +317,35 @@
     gap: var(--space-5);
     min-width: 0;
     color: var(--almanac-ink);
+    /* The shared provenance chrome styles itself with the generic app
+       tokens, which under Almanac resolve to Grapher navy and slate;
+       remap them onto the Almanac paper and ink at this root (finding 1);
+       the --almanac-* values flip light/dark at the html root. Muted is
+       pulled 8% toward ink because the receipt paper (92% paper, 8%
+       accent) sits darker than the plain paper ink-muted is valued on —
+       unmixed it measured 4.48:1 there, under the 4.5 floor. */
+    --text: var(--almanac-ink);
+    --text-muted: color-mix(
+      in srgb,
+      var(--almanac-ink-muted) 92%,
+      var(--almanac-ink)
+    );
+    --border: var(--almanac-rule-soft);
+    --surface: var(--almanac-paper);
+    --surface-2: color-mix(
+      in srgb,
+      var(--almanac-paper) 88%,
+      var(--almanac-rule-soft)
+    );
   }
   .almanac-reports > * {
     min-width: 0;
+  }
+
+  /* The figures row's serif steps down a token at the phone fold: long
+     values do not carry StatFigure's headline figure in a 390px cell. */
+  .figures {
+    --stat-figure-size-narrow: var(--almanac-type-subhead);
   }
 
   .reports-head {

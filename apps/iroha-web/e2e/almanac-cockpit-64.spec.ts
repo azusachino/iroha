@@ -25,9 +25,10 @@ async function openReports(
   page: Page,
   language: "almanac" | undefined,
   view: { width: number; mode: "light" | "dark" },
+  opts: { rich?: boolean } = {},
 ) {
   if (language) await useDesignLanguage(page, language);
-  await installReportsFixtures(page);
+  await installReportsFixtures(page, opts);
   await page.setViewportSize({
     width: view.width,
     height: view.width === 390 ? 844 : 900,
@@ -196,6 +197,117 @@ test("almanac stored at 390 dark: the ledger folds with no horizontal overflow",
       fullPage: true,
     });
   }
+});
+
+test("almanac stored at 390 dark: the rich ledger resolves no Grapher colour inside the composition", async ({
+  page,
+}) => {
+  await openReports(
+    page,
+    "almanac",
+    { width: 390, mode: "dark" },
+    {
+      rich: true,
+    },
+  );
+
+  const composition = page.locator('[data-composition="almanac-reports"]');
+  await expect(composition).toBeVisible();
+
+  // The rich ledger really rendered: the four-figure summary the verifier
+  // measured, with the currency total as the longest value.
+  const figuresRegion = page.getByRole("region", {
+    name: "The month in figures — August 2026",
+    exact: true,
+  });
+  await expect(figuresRegion.locator(".stat-value")).toHaveCount(4);
+  await expect(
+    figuresRegion.getByText("¥1,234,567", { exact: true }),
+  ).toBeVisible();
+
+  // Fix round 2, finding 1: the shared report chrome (ReportCoverage,
+  // ReportMetricCard, MetricPanel, ReportReceipt) styles itself with the
+  // generic app tokens, which under Almanac resolved to Grapher navy
+  // #243047 borders and Grapher slate #94a3b8 text. The composition remaps
+  // them onto the Almanac paper and ink, so no element inside it computes
+  // either colour — counted over painted borders and computed text colour.
+  const offenders = await composition.evaluate((root) => {
+    const navy = "rgb(36, 48, 71)";
+    const slate = "rgb(148, 163, 184)";
+    const offenders: string[] = [];
+    const elements = [root, ...root.querySelectorAll<HTMLElement>("*")];
+    for (const el of elements) {
+      const style = getComputedStyle(el);
+      const borderNavy = (["top", "right", "bottom", "left"] as const).some(
+        (side) =>
+          parseFloat(style.getPropertyValue(`border-${side}-width`)) > 0 &&
+          style.getPropertyValue(`border-${side}-color`) === navy,
+      );
+      const textSlate = style.color === slate;
+      if (borderNavy || textSlate)
+        offenders.push(
+          `${el.tagName.toLowerCase()}${el.getAttribute("class") ? `.${el.getAttribute("class")}` : ""}`,
+        );
+    }
+    return offenders;
+  });
+  expect(
+    offenders,
+    "no Grapher navy borders or slate text inside the composition",
+  ).toEqual([]);
+
+  await expectNoInlineOverflow(page);
+
+  if (shotsDir) {
+    mkdirSync(shotsDir, { recursive: true });
+    await page.screenshot({
+      path: `${shotsDir}/reports-almanac-390-dark-rich.png`,
+      fullPage: true,
+    });
+  }
+});
+
+test("almanac stored at 390 dark: every rich-ledger figure fits its own box", async ({
+  page,
+}) => {
+  await openReports(
+    page,
+    "almanac",
+    { width: 390, mode: "dark" },
+    {
+      rich: true,
+    },
+  );
+
+  const composition = page.locator('[data-composition="almanac-reports"]');
+  await expect(composition).toBeVisible();
+  const figuresRegion = page.getByRole("region", {
+    name: "The month in figures — August 2026",
+    exact: true,
+  });
+  await expect(figuresRegion.locator(".stat-value")).toHaveCount(4);
+  await expect(
+    figuresRegion.getByText("¥1,234,567", { exact: true }),
+  ).toBeVisible();
+
+  // Fix round 2, finding 2: with four long values a figure used to overflow
+  // its ruled cell (scrollWidth 182 vs clientWidth 154) and the row its own
+  // box. Every value and the row itself must fit at the phone fold.
+  const overflows = await composition.evaluate((root) => {
+    const overflows: string[] = [];
+    for (const el of root.querySelectorAll<HTMLElement>(
+      ".stat-value, .stat-row",
+    )) {
+      if (el.scrollWidth > el.clientWidth)
+        overflows.push(
+          `.${el.getAttribute("class")}: scrollWidth ${el.scrollWidth} > clientWidth ${el.clientWidth}`,
+        );
+    }
+    return overflows;
+  });
+  expect(overflows, "every figure and the row fit their boxes").toEqual([]);
+
+  await expectNoInlineOverflow(page);
 });
 
 test("with nothing stored, Reports renders Grapher's composition unchanged", async ({
