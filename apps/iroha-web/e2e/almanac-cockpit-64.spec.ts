@@ -9,7 +9,9 @@
 // Grapher composition renders unchanged. When E2E_SHOTS_DIR is set the
 // almanac cases write their full-page shots there; when E2E_PARITY_OUT is
 // set the Grapher case writes the route's DOM signature there, so the base
-// and head runs can be diffed for the Grapher-parity proof.
+// and head runs can be diffed for the Grapher-parity proof. Mode and
+// viewport are set before the first load, like the cockpit-shell spec, so
+// token transitions never run under a measurement.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page, type ViewportSize } from "@playwright/test";
 import { installReportsFixtures } from "./reports-fixtures";
@@ -19,9 +21,21 @@ import { measureRenderedContrast } from "./rendered-contrast";
 const shotsDir = process.env.E2E_SHOTS_DIR;
 const parityOut = process.env.E2E_PARITY_OUT;
 
-async function openReports(page: Page, language: "almanac" | undefined) {
+async function openReports(
+  page: Page,
+  language: "almanac" | undefined,
+  view: { width: number; mode: "light" | "dark" },
+) {
   if (language) await useDesignLanguage(page, language);
   await installReportsFixtures(page);
+  await page.setViewportSize({
+    width: view.width,
+    height: view.width === 390 ? 844 : 900,
+  } satisfies ViewportSize);
+  await page.emulateMedia({
+    colorScheme: view.mode,
+    reducedMotion: "reduce",
+  });
   await page.goto("/reports?date=2026-08");
   await expect(
     page.getByText("Observed: 2026-08", { exact: true }),
@@ -56,13 +70,7 @@ async function expectRenderedContrastHolds(page: Page) {
 test("almanac stored at 1280 light: Reports renders the Almanac ledger, and the period and panel controls work", async ({
   page,
 }) => {
-  await openReports(page, "almanac");
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  await page.reload();
-  await expect(
-    page.getByText("Observed: 2026-08", { exact: true }),
-  ).toBeVisible();
+  await openReports(page, "almanac", { width: 1280, mode: "light" });
 
   await expect(page.locator("html")).toHaveAttribute(
     "data-language",
@@ -166,12 +174,7 @@ test("almanac stored at 1280 light: Reports renders the Almanac ledger, and the 
 test("almanac stored at 390 dark: the ledger folds with no horizontal overflow", async ({
   page,
 }) => {
-  await openReports(page, "almanac");
-  await page.setViewportSize({
-    width: 390,
-    height: 844,
-  } satisfies ViewportSize);
-  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await openReports(page, "almanac", { width: 390, mode: "dark" });
 
   const composition = page.locator('[data-composition="almanac-reports"]');
   await expect(composition).toBeVisible();
@@ -198,9 +201,7 @@ test("almanac stored at 390 dark: the ledger folds with no horizontal overflow",
 test("with nothing stored, Reports renders Grapher's composition unchanged", async ({
   page,
 }) => {
-  await openReports(page, undefined);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await openReports(page, undefined, { width: 1280, mode: "light" });
 
   await expect(page.locator("html")).toHaveAttribute(
     "data-language",
