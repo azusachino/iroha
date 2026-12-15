@@ -10,11 +10,20 @@
   import MetricMetadata from "../../components/MetricMetadata.svelte";
   import MetricTable from "../../components/MetricTable.svelte";
   import PanelFrame from "../../components/PanelFrame.svelte";
-  import { panelCsv } from "../../components/metric-panel";
   import type { ExpenseThemeProps } from "../../view-contracts/expense-view";
   import { formatExpenseDay } from "../../view-contracts/expense-view";
-
-  const DAILY_CHART_MIN_POINTS = 3;
+  import {
+    DAILY_CHART_MIN_POINTS,
+    downloadExpenseSpendingCsv,
+    expenseEmptyCurrenciesNote,
+    expensePrimaryMetric,
+    expenseSecondaryItems,
+    expenseShortDailySummary,
+    observedExpenseCategories,
+    observedExpenseDays,
+    primaryExpenseCurrency,
+    splitExpenseCurrencies,
+  } from "../components/expense-view-helpers";
 
   let {
     section = "all",
@@ -42,112 +51,50 @@
 
   let chartView = $state<"chart" | "table">("chart");
 
-  const activeCurrencies = $derived(
-    currencyTotals.filter((total) => total.amountMinor != null),
-  );
-  const emptyCurrencies = $derived(
-    currencyTotals.filter((total) => total.amountMinor == null),
-  );
+  // The band figures, the short-series sentences and the CSV download are
+  // the shared Expenses helpers: the Almanac composition states the same
+  // facts from the same derivation, so neither language re-derives data.
+  const { active: activeCurrencies, empty: emptyCurrencies } =
+    $derived(splitExpenseCurrencies(currencyTotals));
   const primaryTotal = $derived(
-    activeCurrencies.find((total) => total.currency === primaryCurrency) ??
-      activeCurrencies[0] ??
-      null,
+    primaryExpenseCurrency(activeCurrencies, primaryCurrency),
   );
 
   const primaryMetric = $derived<FocalPrimaryMetric>(
-    primaryTotal
-      ? {
-          label: `Period spend · ${primaryTotal.currency}`,
-          value: formatMoney(
-            primaryTotal.amountMinor!,
-            primaryTotal.currency,
-            primaryTotal.exponent,
-          ),
-          detail:
-            primaryTotal.count == null
-              ? "Record count unavailable"
-              : `${primaryTotal.count} ${primaryTotal.count === 1 ? "record" : "records"}`,
-        }
-      : {
-          label: `Period spend · ${primaryCurrency}`,
-          value: "—",
-          detail: "Record count unavailable",
-        },
+    expensePrimaryMetric(primaryTotal, primaryCurrency, formatMoney),
   );
 
   const secondaryItems = $derived<FocalSecondaryItem[]>(
-    activeCurrencies
-      .filter((total) => total.currency !== primaryTotal?.currency)
-      .map((total) => ({
-        label: total.currency,
-        value: formatMoney(total.amountMinor!, total.currency, total.exponent),
-        detail:
-          total.count == null
-            ? undefined
-            : `${total.count} ${total.count === 1 ? "record" : "records"}`,
-      })),
+    expenseSecondaryItems(activeCurrencies, primaryTotal?.currency, formatMoney),
   );
 
   const emptyCurrenciesNote = $derived(
-    emptyCurrencies.length > 0
-      ? `${emptyCurrencies.length} ${emptyCurrencies.length === 1 ? "currency" : "currencies"} empty: ${emptyCurrencies.map((total) => total.currency).join(", ")}`
-      : undefined,
+    expenseEmptyCurrenciesNote(emptyCurrencies),
   );
 
   const hasChartRows = $derived(
     dailyPanel.rows.length > 0 || categoryPanel.rows.length > 0,
   );
 
-  const observedDailyTotals = $derived(
-    dailyTotals.filter(([, amount]) => amount != null),
-  );
+  const observedDailyTotals = $derived(observedExpenseDays(dailyTotals));
   const useShortDailySummary = $derived(
     observedDailyTotals.length < DAILY_CHART_MIN_POINTS,
   );
-  const shortDailySummary = $derived.by(() => {
-    if (observedDailyTotals.length === 0) {
-      return `No ${primaryCurrency} spending days observed in this scope.`;
-    }
-    if (observedDailyTotals.length === 1) {
-      const [day, amount] = observedDailyTotals[0];
-      return `Single day observed: ${formatExpenseDay(day)} · ${formatMoney(amount!, primaryCurrency, primaryExponent)}.`;
-    }
-    const [[dayA, amountA], [dayB, amountB]] = observedDailyTotals;
-    return `Two days observed: ${formatExpenseDay(dayA)} (${formatMoney(amountA!, primaryCurrency, primaryExponent)}) and ${formatExpenseDay(dayB)} (${formatMoney(amountB!, primaryCurrency, primaryExponent)}).`;
-  });
+  const shortDailySummary = $derived(
+    expenseShortDailySummary(
+      observedDailyTotals,
+      primaryCurrency,
+      primaryExponent,
+      formatMoney,
+    ),
+  );
 
   const observedCategoryTotals = $derived(
-    categoryTotals.filter((item) => item.amount != null),
+    observedExpenseCategories(categoryTotals),
   );
 
   function downloadSpendingCsv() {
-    const sections = [
-      dailyPanel.rows.length > 0
-        ? panelCsv(
-            dailyPanel.metricId,
-            dailyPanel.unit,
-            dailyPanel.rowHeader,
-            dailyPanel.rows,
-          )
-        : "",
-      categoryPanel.rows.length > 0
-        ? panelCsv(
-            categoryPanel.metricId,
-            categoryPanel.unit,
-            categoryPanel.rowHeader,
-            categoryPanel.rows,
-          )
-        : "",
-    ].filter(Boolean);
-    if (!sections.length) return;
-    const blob = new Blob([sections.join("\n")], {
-      type: "text/csv;charset=utf-8",
-    });
-    const link = document.createElement("a");
-    link.href = URL.createObjectURL(blob);
-    link.download = `${dailyPanel.metricId}${month ? `-${month}` : ""}.csv`;
-    link.click();
-    URL.revokeObjectURL(link.href);
+    downloadExpenseSpendingCsv(dailyPanel, categoryPanel, month);
   }
 </script>
 

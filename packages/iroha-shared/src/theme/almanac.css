@@ -54,6 +54,19 @@ html:root[data-language="almanac"] {
   --tile-shadow-hover: none;
   --tile-rim: none;
 
+  /* Neutral surface and ink parity: the host pages that have no composition
+     of their own yet (to-go, manual, admin) and the shared primitives they
+     embed read these tokens from the app's neutral layer, whose unqualified
+     values are Grapher's navy and cool white. Under almanac they are paper
+     and ink, so a plate, a hairline or a muted label on the broadsheet is
+     drawn in this language's own paint, never Grapher's. */
+  --bg: var(--almanac-paper);
+  --surface: var(--almanac-paper);
+  --surface-2: color-mix(in srgb, var(--almanac-ink) 5%, var(--almanac-paper));
+  --border: var(--almanac-rule-soft);
+  --text: var(--almanac-ink);
+  --text-muted: var(--almanac-ink-muted);
+
   /* Domain mark colours, valued for the charcoal paper. The vermilion/slate
      pair carries the identity; the series families keep their hues from the
      shared palette, light enough to hold 3:1 on charcoal. The grid token is
@@ -107,10 +120,14 @@ html:root[data-language="almanac"] {
 }
 
 html:root[data-language="almanac"][data-theme="light"] {
-  /* Light paper: warm cream, near-black ink, vermilion accent. */
+  /* Light paper: warm cream, near-black ink, vermilion accent. The muted
+     ink is darkened just past the wash: the ledger's chosen-row and the
+     cards' 8% accent washes sit between the muted labels and the paper, so
+     the muted value is the one that holds 4.5:1 on them, not only on bare
+     paper. */
   --almanac-paper: #f4efe4;
   --almanac-ink: #1b1a17;
-  --almanac-ink-muted: #6b655a;
+  --almanac-ink-muted: #635c4e;
   --almanac-rule: #1b1a17;
   --almanac-rule-soft: #d9d0bc;
   --almanac-accent: #b4311f;
@@ -133,8 +150,19 @@ html:root[data-language="almanac"][data-theme="light"] {
   --tile-shadow-hover: none;
   --tile-rim: none;
 
+  /* Neutral surface and ink parity, valued for the warm paper (see the
+     dark block). */
+  --bg: var(--almanac-paper);
+  --surface: var(--almanac-paper);
+  --surface-2: color-mix(in srgb, var(--almanac-ink) 5%, var(--almanac-paper));
+  --border: var(--almanac-rule-soft);
+  --text: var(--almanac-ink);
+  --text-muted: var(--almanac-ink-muted);
+
   /* Domain mark colours, valued for the warm paper: darkened series hues so
-     each mark holds 3:1 on cream, with the vermilion/slate pair leading. */
+     each mark holds 4.5:1 on cream and on the neutral surface-2 plate the
+     parity block below introduces (the text-drawn marks must read as text,
+     not only as chart marks). The vermilion/slate pair leads. */
   --chart-grid: rgb(27 26 23 / 0.14);
   --danger: #b91c1c;
   --mark-teal: #076660;
@@ -142,18 +170,18 @@ html:root[data-language="almanac"][data-theme="light"] {
   --mark-amber: #854d0e;
   --mark-violet: #5b21b6;
   --ring-move: #be123c;
-  --ring-exercise: #15803d;
+  --ring-exercise: #166534;
   --ring-stand: #0369a1;
   --sport-run: #0369a1;
-  --sport-walk: #047857;
+  --sport-walk: #065f46;
   --sport-hike: #456b20;
   --sport-ride: #9a3412;
   --sport-swim: #4338ca;
   --sport-other: #475569;
   --sport-elliptical: #6d28d9;
-  --sport-rowing: #0f766e;
+  --sport-rowing: #115e59;
   --sport-cardio_dance: #be185d;
-  --sport-snow_sports: #0e7490;
+  --sport-snow_sports: #0c4a6e;
   --sport-snowboarding: #075985;
   --sport-stair_climbing: #854d0e;
   --sport-step_training: #78350f;
@@ -169,7 +197,7 @@ html:root[data-language="almanac"][data-theme="light"] {
   --sport-preparation_and_recovery: #1e293b;
   --category-groceries: #3f6212;
   --category-shopping: #be123c;
-  --category-utilities: #0e7490;
+  --category-utilities: #155e75;
   --category-health: #9d174d;
   --category-subscriptions: #076660;
   --sleep-deep: #4338ca;

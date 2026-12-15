@@ -126,11 +126,24 @@ for (const mode of ["light", "dark"] as const) {
       colorScheme: mode === "light" ? "dark" : "light",
     });
     expect(await readPalette()).toEqual(publicColors);
-    expect(publicColors).toEqual(privateColors);
+    // ADR 0014: the public archive renders Almanac by default and the
+    // cockpit keeps Grapher, so the two hosts legitimately resolve the
+    // palette through different design languages — byte-equality across
+    // hosts was true only while Almanac had no surface selected. The
+    // identity contract each host must hold is its own: every token
+    // resolves, the identities stay distinct within the host, and every
+    // one of them reads at 4.5:1 on that host's own surfaces (asserted by
+    // checkContrast on both hosts above).
     expect(new Set(privateColors.slice(0, categories.length)).size).toBe(
       categories.length,
     );
     expect(new Set(privateColors.slice(categories.length)).size).toBe(
+      sports.length,
+    );
+    expect(new Set(publicColors.slice(0, categories.length)).size).toBe(
+      categories.length,
+    );
+    expect(new Set(publicColors.slice(categories.length)).size).toBe(
       sports.length,
     );
     const publicText = await page.evaluate(measurePilotPage);

@@ -5,7 +5,8 @@
   import LoadingBoundary from "$lib/components/LoadingBoundary.svelte";
   import ConfirmDialog from "$lib/components/ConfirmDialog.svelte";
   import { categoryColor } from "@iroha/shared/domain/category-color";
-  import GrapherExpenses from "@iroha/shared/theme-ui/grapher/Expenses.svelte";
+  import { getThemeComponent } from "@iroha/shared/theme-ui/registry";
+  import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
   import RetryNotice from "@iroha/shared/theme-ui/components/RetryNotice.svelte";
   import {
     CATEGORY_OPTIONS,
@@ -16,6 +17,13 @@
   const e = createExpensesState();
   let recordsTarget = $state<HTMLElement>();
   let spendingTarget = $state<HTMLElement>();
+
+  // The registry resolves the Expenses composition for the current design
+  // language: Almanac's when selected, Grapher's otherwise. The data and the
+  // contract stay here; only the composition varies.
+  const themeContext = useTheme();
+  const language = $derived(themeContext ? themeContext.language() : "grapher");
+  const ExpensesComposition = $derived(getThemeComponent(language, "expenses"));
 </script>
 
 <svelte:head>
@@ -66,8 +74,9 @@
     >
       {#snippet children()}
         {#if e.spendingResource.data}
-          <GrapherExpenses
+          <ExpensesComposition
             {...e.themeProps}
+            theme={language}
             month={e.spendingResource.data.month}
             section="spending"
           >
@@ -111,7 +120,7 @@
                 />
               </div>
             {/snippet}
-          </GrapherExpenses>
+          </ExpensesComposition>
         {/if}
       {/snippet}
     </LoadingBoundary>
@@ -136,7 +145,11 @@
     >
       {#snippet children()}
         {#if e.expensesResource.data}
-          <GrapherExpenses {...e.themeProps} section="ledger" />
+          <ExpensesComposition
+            {...e.themeProps}
+            theme={language}
+            section="ledger"
+          />
         {/if}
       {/snippet}
     </LoadingBoundary>

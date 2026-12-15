@@ -172,14 +172,15 @@ describe("Iroha theme registry", () => {
     expect(getThemeShell("almanac")).not.toBe(GRAPHER_THEME.components.shell);
   });
 
-  it("registers almanac as a preview that owns its shell, Today, Daily and no other routes", () => {
+  it("registers almanac as a preview that owns its shell, Today, Daily, Expenses and no other routes", () => {
     const almanac = getThemeDefinition("almanac");
     expect(almanac.implementation).toBe("preview");
-    expect(almanac.routes).toEqual(["today", "daily"]);
+    expect(almanac.routes).toEqual(["today", "daily", "expenses"]);
     expect(Object.keys(almanac.components)).toEqual([
       "today",
       "shell",
       "daily",
+      "expenses",
     ]);
   });
 
@@ -197,11 +198,18 @@ describe("Iroha theme registry", () => {
       GRAPHER_THEME.components.daily,
     );
     for (const route of THEME_ROUTES) {
-      if (route === "today" || route === "daily") continue;
+      if (route === "today" || route === "daily" || route === "expenses")
+        continue;
       expect(getThemeComponent("almanac", route)).toBe(
         getThemeComponent("grapher", route),
       );
     }
+    expect(getThemeComponent("almanac", "expenses")).toBe(
+      getThemeDefinition("almanac").components.expenses,
+    );
+    expect(getThemeComponent("almanac", "expenses")).not.toBe(
+      GRAPHER_THEME.components.expenses,
+    );
     expect(getThemeComponent("grapher", "today")).toBe(
       GRAPHER_THEME.components.today,
     );
