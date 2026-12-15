@@ -8,25 +8,33 @@
   // primitives (Masthead, Rule) so the Today slice reuses the same
   // nameplate. It deliberately has no rail, no navigation and no
   // private-workspace label, and it keeps the owner's way in twice: an ear
-  // above the masthead, so Sign in is in the first viewport even at 390px,
+  // above the masthead, so the way in is in the first viewport even at 390px,
   // and its own copy in the footer.
   let {
     children,
     siteName,
     version,
     signInHref,
+    signedIn = false,
   }: {
     children: Snippet;
     siteName: string;
     version: string;
     signInHref: string;
+    signedIn?: boolean;
   } = $props();
+
+  // The link's text is its accessible name — the same contract Grapher's
+  // PublicShell holds: the session-free default is "Sign in", the safe
+  // answer for an anonymous visitor, an error or a pending request; the
+  // owner who is already signed in reads "Open cockpit".
+  const signInLabel = $derived(signedIn ? "Open cockpit" : "Sign in");
 </script>
 
 <div class="public-site">
   <header class="public-head">
     <p class="public-ear">
-      <a class="public-sign-in" href={signInHref}>Sign in</a>
+      <a class="public-sign-in" href={signInHref}>{signInLabel}</a>
     </p>
     <!-- The archive's frame no longer renders a heading of its own: the
          page's single h1 is the nameplate, so the site name reads once. -->
@@ -42,7 +50,7 @@
     <Rule variant="single" />
     <div class="public-footer-row">
       <span>{siteName} · iroha v{version}</span>
-      <a class="public-sign-in" href={signInHref}>Sign in</a>
+      <a class="public-sign-in" href={signInHref}>{signInLabel}</a>
     </div>
   </footer>
 </div>
