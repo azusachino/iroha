@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { PUBLIC_BASE_URL } from "../playwright.config";
 import { installPilotFixtures } from "./pilot-fixtures";
+import { useDesignLanguage } from "./design-language";
 
 for (const mode of ["light", "dark"] as const) {
   test(`private and public ${mode} preserve equivalent record quantities`, async ({
@@ -28,6 +29,9 @@ for (const mode of ["light", "dark"] as const) {
     ).toContainText("1 h 02 min");
     const publicPage = await page.context().newPage();
     await publicPage.emulateMedia({ colorScheme: mode });
+    // The comparison is Grapher against Grapher, which is no longer the
+    // archive default; opt the public page in (ADR 0014).
+    await useDesignLanguage(publicPage, "grapher");
     const publicFixture = await installPilotFixtures(
       publicPage,
       "public",

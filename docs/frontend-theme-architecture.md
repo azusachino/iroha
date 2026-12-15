@@ -6,6 +6,8 @@ Status: implementation contract for registered design languages and adopted comp
 design compositions, the design-language picker, and both `/design` workbench pages. Grapher is the single design language and will be tuned toward a Grafana-style dashboard look. The registry
 mechanism stays, so the history below describes the retired languages.
 
+**Amendment (2026-12-15): Almanac joins as a preview and defaults on the public archive.** The registry holds a second language, the `preview` Almanac ([ADR 0014](adr/0014-almanac-is-the-public-archive-default.md)): the public archive routes (`/`, `/showcase`) default to it at first paint, the cockpit keeps Grapher with a stored-choice preview switch on Today, and a stored choice wins on every surface.
+
 ## Goal
 
 An Iroha design language is a complete visual and interaction language. Switching it may change the shell, navigation, page composition, typography, chart treatment, surface vocabulary, and motion. An

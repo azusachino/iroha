@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { PUBLIC_BASE_URL } from "../playwright.config";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { openNavigationByKeyboard } from "./pilot-keyboard";
+import { useDesignLanguage } from "./design-language";
 
 for (const pilot of ["overview", "expenses", "public"] as const) {
   for (const mode of ["light", "dark"] as const) {
@@ -18,6 +19,8 @@ for (const pilot of ["overview", "expenses", "public"] as const) {
             reducedMotion: "reduce",
           });
           const fixture = await installPilotFixtures(page, pilot);
+          // Grapher's public chrome is no longer the archive default; opt in (ADR 0014).
+          await useDesignLanguage(page, "grapher");
           await page.goto(
             pilot === "public"
               ? PUBLIC_BASE_URL

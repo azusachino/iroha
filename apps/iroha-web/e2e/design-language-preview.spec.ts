@@ -1,10 +1,11 @@
 // The design-language preview survives first paint: the inline script in
 // app.html keeps a stored choice that names a known id, drops an unknown one,
-// and defaults to Grapher when nothing is stored. Specs run signed out, so
-// `/` renders the public archive inside Grapher's public shell — the proof
-// that a language owning no renderers still paints a working page.
+// and applies the route's own default when nothing is stored — Almanac on the
+// public archive routes, Grapher everywhere else (ADR 0014). Specs run signed
+// out, so `/` renders the public archive inside its default language's shell —
+// the proof that a language owning no renderers still paints a working page.
 import { expect, test, type Page } from "@playwright/test";
-import { signedOut } from "./session";
+import { fakeSession, signedOut } from "./session";
 
 const ROUTE = "/";
 
@@ -63,13 +64,13 @@ test("a stored almanac choice survives first paint and the page renders", async 
     "data-language",
     "almanac",
   );
-  // Grapher's own components still render: the preview owns none, so the
-  // page paints the archive inside Grapher's public shell without errors.
+  // The shell is the stored language's own: the preview owns no renderers,
+  // so the page paints the archive inside the Almanac shell without errors.
   await expect(page.getByRole("main")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test("an unknown stored choice is removed and the page ends on grapher", async ({
+test("an unknown stored choice is removed and the page ends on the route's default", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -79,9 +80,10 @@ test("an unknown stored choice is removed and the page ends on grapher", async (
 
   await page.goto(ROUTE);
 
+  // `/` is a public archive route, so the route's default is Almanac.
   await expect(page.locator("html")).toHaveAttribute(
     "data-language",
-    "grapher",
+    "almanac",
   );
   const stored = await page.evaluate(() =>
     localStorage.getItem("iroha-design-language"),
@@ -89,13 +91,36 @@ test("an unknown stored choice is removed and the page ends on grapher", async (
   expect(stored).toBeNull();
 });
 
-test("with nothing stored the page defaults to grapher", async ({ page }) => {
+test("with nothing stored the public archive defaults to almanac", async ({
+  page,
+}) => {
   await fakePublicEndpoints(page);
+  const errors = collectErrors(page);
 
   await page.goto(ROUTE);
 
   await expect(page.locator("html")).toHaveAttribute(
     "data-language",
+    "almanac",
+  );
+  // Almanac owns no renderers, so the page still paints the archive —
+  // inside the Almanac shell — without errors.
+  await expect(page.getByRole("main")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("with nothing stored a cockpit route defaults to grapher", async ({
+  page,
+}) => {
+  await fakeSession(page, signedOut);
+
+  await page.goto("/today");
+
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-language",
     "grapher",
   );
+  await expect(
+    page.getByRole("heading", { name: "Owner login required" }),
+  ).toBeVisible();
 });

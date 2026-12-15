@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   THEME_IDS,
@@ -12,6 +12,23 @@ import {
   getThemeDefinition,
   hasThemeRoute,
 } from "@iroha/shared/theme-ui/registry";
+
+// The routes a SvelteKit route-group directory serves, as pathname strings:
+// a +page.svelte at the group root serves /, one in a child directory serves
+// the directory's path. Used to pin the first-paint script's route list.
+function publicRoutes(dir: URL, prefix = ""): string[] {
+  const routes: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name === "+page.svelte") {
+      routes.push(prefix === "" ? "/" : `/${prefix}`);
+    } else if (entry.isDirectory()) {
+      const childPrefix =
+        prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      routes.push(...publicRoutes(new URL(`${entry.name}/`, dir), childPrefix));
+    }
+  }
+  return routes;
+}
 
 describe("Iroha theme registry", () => {
   it("ships grapher and the almanac preview as the design languages", () => {
@@ -42,6 +59,31 @@ describe("Iroha theme registry", () => {
       .map((entry) => entry.trim().replace(/^["']|["']$/g, ""))
       .filter(Boolean);
     expect(listed).toEqual([...THEME_IDS]);
+  });
+
+  it("keeps the first-paint script's public route list in step with the (public) route group", () => {
+    // The inline script picks the archive default from the path, so it
+    // carries its own copy of the public routes. A route added to the
+    // (public) group without updating that literal would silently open in
+    // the cockpit's default; this test fails until the script names it.
+    const appHtml = readFileSync(
+      new URL("../app.html", import.meta.url),
+      "utf8",
+    );
+    const match = /var PUBLIC_ROUTES = \[([^\]]*)\];/.exec(appHtml);
+    expect(match, "app.html declares PUBLIC_ROUTES").not.toBeNull();
+    const listed = (match as RegExpMatchArray)[1]
+      .split(",")
+      .map((entry) => entry.trim().replace(/^["']|["']$/g, ""))
+      .filter(Boolean);
+    // Every route the group serves: a +page.svelte at the group root serves
+    // /, one nested below serves the directory path with the group prefix
+    // and the +page.svelte filename removed.
+    const served = publicRoutes(
+      new URL("../routes/(public)/", import.meta.url),
+    );
+    served.sort();
+    expect(listed.sort()).toEqual(served);
   });
 
   it("requires every theme to own its period control appearance", () => {

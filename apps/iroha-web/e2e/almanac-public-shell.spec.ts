@@ -1,11 +1,13 @@
 // The public archive under the stored Almanac language: the shell is the
 // Almanac masthead (kicker, serif nameplate, double rule), the content
 // column, and a quiet footer — with Sign in still in the first viewport —
-// while the first load still pulls no cockpit chunk. With nothing stored,
-// Grapher's shell renders as before.
+// while the first load still pulls no cockpit chunk. With nothing stored the
+// archive still opens in Almanac: it is the public archive's default (ADR
+// 0014), and the last test pins the cockpit's Grapher default beside it.
 import { expect, test, type Page, type ViewportSize } from "@playwright/test";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { measureRenderedContrast } from "./rendered-contrast";
+import { fakeSession } from "./session";
 
 const SITE_NAME = "Miles & Margins";
 
@@ -139,7 +141,11 @@ for (const width of [1280, 390]) {
   }
 }
 
-test("with nothing stored, Grapher's public top bar renders as before", async ({
+// The default proof for the public archive (ADR 0014): nothing stored, the
+// first-paint script itself picks Almanac on `/` and `/showcase` — the
+// masthead's kicker and nameplate are Almanac's, not Grapher's bar — while a
+// signed-in owner's `/today` keeps Grapher, which owns every cockpit route.
+test("with nothing stored, the archive opens in the Almanac shell by default", async ({
   page,
 }) => {
   const fixture = await installPilotFixtures(page, "public");
@@ -148,17 +154,62 @@ test("with nothing stored, Grapher's public top bar renders as before", async ({
 
   await expect(page.locator("html")).toHaveAttribute(
     "data-language",
-    "grapher",
+    "almanac",
   );
-  // Grapher's one-line bar: site name and Sign in, no Almanac nameplate.
   const banner = page.getByRole("banner");
+  await expect(
+    banner.getByText("Public archive", { exact: true }),
+  ).toBeVisible();
   await expect(banner.getByText(SITE_NAME)).toBeVisible();
-  await expect(banner.getByRole("link", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByText("Public archive", { exact: true })).toHaveCount(
-    0,
+  expect(fixture.unknown).toEqual([]);
+});
+
+test("with nothing stored, /showcase opens in the Almanac shell by default", async ({
+  page,
+}) => {
+  const fixture = await installPilotFixtures(page, "public");
+
+  await page.goto("/showcase");
+
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-language",
+    "almanac",
+  );
+  const banner = page.getByRole("banner");
+  await expect(
+    banner.getByText("Public archive", { exact: true }),
+  ).toBeVisible();
+  await expect(banner.getByText(SITE_NAME)).toBeVisible();
+  expect(fixture.unknown).toEqual([]);
+});
+
+test("with nothing stored, a signed-in owner's /today keeps Grapher by default", async ({
+  page,
+}) => {
+  await installPilotFixtures(page, "public");
+  await fakeSession(page, {
+    setup_required: false,
+    authenticated: true,
+    username: "synthetic-owner",
+    display_name: "Synthetic owner",
+  });
+  await page.route("**/api/v1/briefing**", (route) =>
+    route.fulfill({ json: { sections: [] } }),
+  );
+  await page.route("**/api/v1/tasks**", (route) => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/daily/dates**", (route) =>
+    route.fulfill({ json: [] }),
   );
 
-  const signInLinks = page.getByRole("link", { name: "Sign in" });
-  await expect(signInLinks).toHaveCount(2);
-  expect(fixture.unknown).toEqual([]);
+  await page.goto("/today");
+
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-language",
+    "grapher",
+  );
+  // The cockpit's Grapher shell: Almanac is a preview owning no cockpit
+  // routes, so Today renders the primary navigation as before.
+  await expect(
+    page.getByRole("navigation", { name: "Primary navigation" }),
+  ).toBeVisible();
 });

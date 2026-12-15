@@ -3,13 +3,14 @@
 // row of year buttons whose switch redraws the Run tab's chart, the section
 // tabs switch by click and by arrow keys on the same id wiring the panels
 // resolve, nothing overflows the page at 390px, and the frame holds rendered
-// contrast in light and dark. Under Grapher (nothing stored) the frame stays
+// contrast in light and dark. Under the stored Grapher choice the frame stays
 // RouteHeader's; public-year-switch.spec.ts keeps covering its year select.
 import { expect, test, type Page, type ViewportSize } from "@playwright/test";
 import { PUBLIC_BASE_URL } from "../playwright.config";
 import { inspectPilotCharts } from "./pilot-charts";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { measureRenderedContrast } from "./rendered-contrast";
+import { useDesignLanguage } from "./design-language";
 
 const SITE_NAME = "Miles & Margins";
 
@@ -240,9 +241,11 @@ test("almanac stored: one h1 and one site name in the loaded archive, the load e
   await expect(page.getByText(SITE_NAME, { exact: true })).toHaveCount(1);
 });
 
-test("with nothing stored, Grapher's three public states keep their heading levels", async ({
+test("with grapher stored, Grapher's three public states keep their heading levels", async ({
   page,
 }) => {
+  // Grapher is no longer the archive default; opt in (ADR 0014).
+  await useDesignLanguage(page, "grapher");
   // The loaded archive: RouteHeader's brand title is the one h1.
   await installPilotFixtures(page, "public");
   await page.goto(PUBLIC_BASE_URL);

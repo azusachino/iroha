@@ -144,11 +144,13 @@ export function getPublicRunComposition(
 }
 
 // The effective design language for the public path: the first-paint script
-// in app.html sets html[data-language] (and keeps a stored choice) before
-// anything paints, and nothing on the public path changes it, so a component
-// may read it once at mount. This is the same rule the (public) layout applies
-// to its shell; the layout keeps its own copy because a host without a
-// document and an unknown stored id fall back to Grapher in both.
+// in app.html sets html[data-language] before anything paints — a stored
+// choice when there is one, otherwise the route's own default (Almanac on
+// the public archive routes, ADR 0014) — and nothing on the public path
+// changes it, so a component may read it once at mount. This is the same
+// rule the (public) layout applies to its shell; the layout keeps its own
+// copy because a host without a document and an unknown stored id fall back
+// to Grapher in both.
 export function effectivePublicLanguage(): DesignLanguage {
   if (typeof document === "undefined") return "grapher";
   const attr = document.documentElement.dataset.language;

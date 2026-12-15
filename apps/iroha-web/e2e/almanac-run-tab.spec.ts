@@ -7,8 +7,10 @@
 // nothing overflows at 390px, and rendered contrast holds
 // in light and dark. The charts, heatmap, sport bars, route map and activity
 // table are the same components with the same data; only the wrappers swap.
-// Under Grapher nothing changes; public-year-switch.spec.ts and the frame
-// spec keep covering that default.
+// Under the stored Grapher choice nothing changes; public-year-switch.spec.ts
+// and the frame spec keep covering it. The Grapher passes below opt in
+// explicitly, because nothing stored no longer means Grapher on the archive
+// (ADR 0014).
 // Fixtures and helpers live in almanac-run-fixtures.ts.
 import { mkdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
@@ -16,6 +18,7 @@ import { PUBLIC_BASE_URL } from "../playwright.config";
 import { inspectPilotCharts } from "./pilot-charts";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { measureRenderedContrast } from "./rendered-contrast";
+import { useDesignLanguage } from "./design-language";
 import {
   cardBorder,
   figureFor,
@@ -41,6 +44,7 @@ test("run tab figures show the values Grapher's tiles show for the same fixture"
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
 
   // Grapher first: the tiles the tab has always shown.
+  await useDesignLanguage(page, "grapher");
   await page.goto(PUBLIC_BASE_URL);
   const panel = page.getByRole("tabpanel", { name: "Run" });
   await expect(panel).toBeVisible();
@@ -132,6 +136,8 @@ test("the Almanac year row redraws the figures, the cumulative chart and the mon
   const { requests } = await installPerYearArchive(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  // Grapher pass first; opt in (ADR 0014).
+  await useDesignLanguage(page, "grapher");
   await page.goto(PUBLIC_BASE_URL);
   const panel = page.getByRole("tabpanel", { name: "Run" });
   await expect(panel).toBeVisible();
