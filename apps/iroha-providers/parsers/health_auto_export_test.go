@@ -621,3 +621,26 @@ func TestParseHealthAutoExportReportsWhenEveryMetricIsUnsupported(t *testing.T) 
 		t.Fatalf("coverage = %+v", batch.Coverage)
 	}
 }
+
+// Real 2026-12-13 night: HAE sent a non-zero unstaged `asleep` (1.40h) next to
+// totalSleep = core+deep+rem. The night is a main sleep, not a nap (slice 67).
+func TestParseHealthAutoExportSleepPrefersTotalSleepOverUnstagedAsleep(t *testing.T) {
+	body := `{"data":{"metrics":[{"name":"sleep_analysis","units":"hr","data":[
+		{"sleepStart":"2026-12-12 23:16:00 +0800","sleepEnd":"2026-12-13 07:47:00 +0800",
+			"inBed":0,"asleep":1.4,"totalSleep":6.69,"core":4.17,"deep":0.72,"rem":1.8,"awake":0.2}]}]}}`
+	batch, err := ParseHealthAutoExport(writeHAE(t, body), "hash", time.UTC)
+	if err != nil {
+		t.Fatalf("ParseHealthAutoExport() failed: %v", err)
+	}
+	if len(batch.Sleep) != 1 {
+		t.Fatalf("got %d sleep sessions, want 1", len(batch.Sleep))
+	}
+	sleep := batch.Sleep[0]
+	want := int(math.Round((4.17 + 0.72 + 1.8) * 3600))
+	if d := sleep.AsleepS - want; d < -60 || d > 60 {
+		t.Errorf("AsleepS = %d, want ~%d (core+deep+rem)", sleep.AsleepS, want)
+	}
+	if !sleep.IsMainSleep {
+		t.Errorf("IsMainSleep = false for a %.2fh night, want true", float64(sleep.AsleepS)/3600)
+	}
+}
