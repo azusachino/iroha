@@ -17,7 +17,11 @@ import GrapherReports from "./grapher/Reports.svelte";
 import GrapherShell from "./grapher/Shell.svelte";
 import GrapherSleep from "./grapher/Sleep.svelte";
 import GrapherToday from "./grapher/Today.svelte";
+import AlmanacShell from "./almanac/Shell.svelte";
 import AlmanacToday from "./almanac/Today.svelte";
+import AlmanacActivityDetail from "./almanac/ActivityDetail.svelte";
+import AlmanacMedia from "./almanac/Media.svelte";
+import AlmanacMediaDetail from "./almanac/MediaDetail.svelte";
 
 export const GRAPHER_COMPONENTS = {
   shell: GrapherShell,
@@ -43,15 +47,23 @@ export const GRAPHER_THEME: ThemeDefinition<ThemeComponents> = {
   components: GRAPHER_COMPONENTS,
 };
 
-// Almanac is a preview: it owns Today's composition (its first cockpit
-// page, slice 50); every other accessor falls back to Grapher's composition
-// until its own lands.
+// Almanac is a preview: it owns the cockpit shell (the frame every page
+// sits in, slice 57), Today's composition (its first cockpit page,
+// slice 50), the Motion record detail (slice 60) and the Media library and
+// record detail (slice 62); every other accessor falls back to Grapher's
+// composition until its own lands.
 export const ALMANAC_THEME: ThemeDefinition<ThemeComponents> = {
   identity: THEME_IDENTITIES.almanac,
   implementation: "preview",
   primitives: { periodControl: { appearance: "almanac" } },
-  routes: ["today"],
-  components: { today: AlmanacToday },
+  routes: ["today", "activity-detail", "media", "media-detail"],
+  components: {
+    today: AlmanacToday,
+    shell: AlmanacShell,
+    "activity-detail": AlmanacActivityDetail,
+    media: AlmanacMedia,
+    "media-detail": AlmanacMediaDetail,
+  },
 };
 
 export const THEME_DEFINITIONS: readonly ThemeDefinition<ThemeComponents>[] = [
@@ -90,4 +102,14 @@ export function hasThemeRoute(
   route: ThemeRoute,
 ): boolean {
   return theme.routes.includes(route);
+}
+
+/** The cockpit shell for the effective language, with the same one fallback
+ * as `getThemeComponent`: a language that owns no shell renders Grapher's,
+ * so the frame around the cockpit never comes back undefined. */
+export function getThemeShell(
+  language: DesignLanguage,
+): ThemeComponents["shell"] {
+  const component = getThemeDefinition(language).components.shell;
+  return component ?? GRAPHER_COMPONENTS.shell;
 }

@@ -3,6 +3,7 @@
   import EmptyNote from "../../components/EmptyNote.svelte";
   import PanelFrame from "../../components/PanelFrame.svelte";
   import BarChart from "../components/BarChart.svelte";
+  import { mediaProvenanceRows } from "../components/media-summary";
   import MediaUpdateList from "../components/MediaUpdateList.svelte";
   import { mediaEventWording, secondaryOriginalTitle } from "../../domain/media";
 
@@ -10,14 +11,9 @@
   const progressEvents = $derived(
     detail.events.filter((event) => event.progress_percent != null),
   );
-  const provenanceRows = $derived(
-    [
-      { label: "People", value: String(detail.creators.length) },
-      { label: "Relations", value: String(detail.relations.length) },
-      { label: "Events", value: String(detail.events.length) },
-      { label: "Provider updates", value: String(detail.updates.length) },
-    ].filter((row) => row.value !== "0"),
-  );
+  // The provenance rows are the shared derivation (components/media-summary.ts):
+  // people, relations, events, provider updates, then the work kind.
+  const provenanceRows = $derived(mediaProvenanceRows(detail));
 </script>
 
 <article
@@ -119,10 +115,6 @@
             <dd>{row.value}</dd>
           </div>
         {/each}
-        <div>
-          <dt>Work kind</dt>
-          <dd>{detail.work.work_kind}</dd>
-        </div>
       </dl>
     </PanelFrame>
   </div>

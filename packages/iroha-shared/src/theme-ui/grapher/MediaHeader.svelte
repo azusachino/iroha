@@ -1,5 +1,9 @@
 <script lang="ts">
   import type { MediaThemeProps } from "../../domain/media";
+  import {
+    MEDIA_FAMILY_FILTERS,
+    MEDIA_STATUS_OPTIONS,
+  } from "../components/media-summary";
   import { RefreshCw } from "@lucide/svelte";
 
   let {
@@ -33,13 +37,9 @@
     }
   });
 
-  const families = [
-    { value: "", label: "All" },
-    { value: "anime", label: "Anime" },
-    { value: "manga_book", label: "Manga & light novels" },
-    { value: "book", label: "Books" },
-    { value: "game", label: "Games" },
-  ];
+  // The filter vocabularies are shared with Almanac's composition, so the
+  // two languages render the same options under the same names.
+  const families = MEDIA_FAMILY_FILTERS;
 </script>
 
 <header class="domain-header" role="region" aria-label="Library header">
@@ -62,11 +62,8 @@
       value={status}
       onchange={(event) =>
         onStatus((event.currentTarget as HTMLSelectElement).value)}
-      ><option value="">All statuses</option><option value="in_progress"
-        >In progress</option
-      ><option value="completed">Completed</option><option value="planned"
-        >Planned</option
-      ><option value="abandoned">Abandoned</option></select
+      >{#each MEDIA_STATUS_OPTIONS as option (option.value
+        )}<option value={option.value}>{option.label}</option>{/each}</select
     ></label
   >
   <label

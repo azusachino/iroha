@@ -10,6 +10,7 @@ import {
   THEME_DEFINITIONS,
   getThemeComponent,
   getThemeDefinition,
+  getThemeShell,
   hasThemeRoute,
 } from "@iroha/shared/theme-ui/registry";
 
@@ -159,22 +160,69 @@ describe("Iroha theme registry", () => {
     expect(hasThemeRoute(getThemeDefinition("grapher"), "reports")).toBe(true);
   });
 
-  it("registers almanac as a preview that owns Today and no other routes", () => {
-    const almanac = getThemeDefinition("almanac");
-    expect(almanac.implementation).toBe("preview");
-    expect(almanac.routes).toEqual(["today"]);
-    expect(Object.keys(almanac.components)).toEqual(["today"]);
+  it("requires every registered language to own a shell", () => {
+    // The cockpit layout resolves the frame through the registry with a
+    // Grapher fallback, so a language that loses its shell component would
+    // silently render Grapher's; this pin makes that drift loud instead.
+    for (const theme of THEME_DEFINITIONS) {
+      expect(theme.components.shell, theme.identity.id).toBeTruthy();
+      expect(getThemeShell(theme.identity.id)).toBe(theme.components.shell);
+    }
+    expect(getThemeShell("grapher")).toBe(GRAPHER_THEME.components.shell);
+    expect(getThemeShell("almanac")).not.toBe(GRAPHER_THEME.components.shell);
   });
 
-  it("resolves almanac's Today through the registry and falls back to grapher's renderer for the rest", () => {
+  it("registers almanac as a preview that owns its shell, Today, the record detail, the Media routes and no other routes", () => {
+    const almanac = getThemeDefinition("almanac");
+    expect(almanac.implementation).toBe("preview");
+    expect(almanac.routes).toEqual([
+      "today",
+      "activity-detail",
+      "media",
+      "media-detail",
+    ]);
+    expect(Object.keys(almanac.components)).toEqual([
+      "today",
+      "shell",
+      "activity-detail",
+      "media",
+      "media-detail",
+    ]);
+  });
+
+  it("resolves almanac's Today and record detail through the registry and falls back to grapher's renderer for the rest", () => {
     expect(getThemeComponent("almanac", "today")).toBe(
       getThemeDefinition("almanac").components.today,
     );
     expect(getThemeComponent("almanac", "today")).not.toBe(
       GRAPHER_THEME.components.today,
     );
+    expect(getThemeComponent("almanac", "activity-detail")).toBe(
+      getThemeDefinition("almanac").components["activity-detail"],
+    );
+    expect(getThemeComponent("almanac", "activity-detail")).not.toBe(
+      GRAPHER_THEME.components["activity-detail"],
+    );
+    expect(getThemeComponent("almanac", "media")).toBe(
+      getThemeDefinition("almanac").components.media,
+    );
+    expect(getThemeComponent("almanac", "media")).not.toBe(
+      GRAPHER_THEME.components.media,
+    );
+    expect(getThemeComponent("almanac", "media-detail")).toBe(
+      getThemeDefinition("almanac").components["media-detail"],
+    );
+    expect(getThemeComponent("almanac", "media-detail")).not.toBe(
+      GRAPHER_THEME.components["media-detail"],
+    );
     for (const route of THEME_ROUTES) {
-      if (route === "today") continue;
+      if (
+        route === "today" ||
+        route === "activity-detail" ||
+        route === "media" ||
+        route === "media-detail"
+      )
+        continue;
       expect(getThemeComponent("almanac", route)).toBe(
         getThemeComponent("grapher", route),
       );

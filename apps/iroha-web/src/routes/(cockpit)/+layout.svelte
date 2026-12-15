@@ -15,7 +15,7 @@
   import { getDesignLanguage, setDesignLanguage } from "$lib/design-language";
   import type { DesignLanguage } from "@iroha/shared/theme/themes";
   import ThemeProvider from "@iroha/shared/theme-ui/ThemeProvider.svelte";
-  import GrapherShell from "@iroha/shared/theme-ui/grapher/Shell.svelte";
+  import { getThemeShell } from "@iroha/shared/theme-ui/registry";
   import BrandMark from "$lib/components/BrandMark.svelte";
   import AuthDialog from "$lib/components/AuthDialog.svelte";
   import { UNAUTHENTICATED_EVENT } from "$lib/api";
@@ -58,6 +58,12 @@
   function openCommandPalette() {
     window.dispatchEvent(new CustomEvent("iroha:command-palette:toggle"));
   }
+
+  // The registry resolves the cockpit shell for the effective design
+  // language: Almanac's broadsheet frame when selected, Grapher's rail
+  // otherwise — reacting to a switch without a reload, like Today's
+  // composition does. The snippets stay host-owned; only the frame varies.
+  const Shell = $derived(getThemeShell(language));
 </script>
 
 {#snippet brand()}
@@ -132,7 +138,7 @@
     {#if auth.status === "ready"}
       <CommandPalette />
     {/if}
-    <GrapherShell theme={language} {brand} {nav} {actions}>
+    <Shell theme={language} {brand} {nav} {actions}>
       <main id="main-content" class="theme-content" tabindex="-1">
         {#if auth.status === "ready"}
           {@render children()}
@@ -170,7 +176,7 @@
           </section>
         {/if}
       </main>
-    </GrapherShell>
+    </Shell>
   </div>
   <AuthDialog bind:open={authDialogOpen} />
 </ThemeProvider>

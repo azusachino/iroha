@@ -13,16 +13,14 @@
   import PanelFrame from "../../components/PanelFrame.svelte";
   import SourceBadge from "../../components/SourceBadge.svelte";
   import ActivityLapsPanel from "./ActivityLapsPanel.svelte";
-  import {
-    formatDate,
-    formatDistance,
-    formatDuration,
-    formatHr,
-    formatPace,
-    formatSwimmingPace,
-  } from "../../format/format";
+  import { formatDate } from "../../format/format";
   import { isSwimming, sportColor, sportLabel } from "../../domain/sport";
   import { sourceBrand } from "../../domain/source";
+  import {
+    activityEvidenceItems,
+    activityMissingNote,
+    activitySummaryItems,
+  } from "../components/activity-detail-figures";
 
   let {
     activity,
@@ -53,82 +51,25 @@
   // fixes); this composition only renders it, so the badge, the laps-first
   // order and the sample chart cannot disagree about the same record.
   const sourceLabel = $derived(sourceBrand(activity.source_kind).label);
-  const distance = $derived(activity.distance_m ?? derivedDistanceM);
-  const paceValue = $derived(
-    swimming
-      ? formatSwimmingPace(distance, activity.duration_s)
-      : formatPace(activity.avg_pace_s_per_km),
+  // The summary and evidence read the one shared derivation, so Almanac's
+  // composition of the same record cannot disagree with what renders here.
+  const summaryItems = $derived(
+    activitySummaryItems({ activity, derivedDistanceM, swimming, sourceLabel }),
   );
-
   const primaryMetric = $derived<FocalPrimaryMetric>(
-    distance != null
+    summaryItems.length > 0
       ? {
-          label: "Distance",
-          value: formatDistance(distance),
-          detail:
-            activity.duration_s != null
-              ? `${formatDuration(activity.duration_s)} total duration`
-              : undefined,
+          label: summaryItems[0].label,
+          value: summaryItems[0].value,
+          detail: summaryItems[0].detail,
         }
-      : {
-          label: "Duration",
-          value: formatDuration(activity.duration_s),
-        },
+      : { label: "Duration", value: "—" },
+  );
+  const secondaryItems = $derived<FocalSecondaryItem[]>(
+    summaryItems.slice(1),
   );
 
-  const secondaryItems = $derived.by<FocalSecondaryItem[]>(() => {
-    const items: FocalSecondaryItem[] = [];
-    if (activity.duration_s != null) {
-      items.push({
-        label: "Elapsed time",
-        value: formatDuration(activity.duration_s),
-      });
-    }
-    if (activity.moving_time_s != null) {
-      items.push({
-        label: "Moving time",
-        value: formatDuration(activity.moving_time_s),
-      });
-    }
-    if (paceValue !== "—") {
-      items.push({
-        label: swimming ? "Pace / 100m" : "Average pace",
-        value: paceValue,
-      });
-    }
-    if (activity.avg_hr != null) {
-      items.push({
-        label: "Average HR",
-        value: formatHr(activity.avg_hr),
-      });
-    }
-    if (activity.max_hr != null) {
-      items.push({
-        label: "Max HR",
-        value: formatHr(activity.max_hr),
-      });
-    }
-    if (
-      items.length < 3 &&
-      activity.elevation_gain_m != null &&
-      activity.elevation_gain_m > 0
-    ) {
-      items.push({
-        label: "Elevation",
-        value: formatDistance(activity.elevation_gain_m),
-      });
-    }
-    items.push({ label: "Source", value: sourceLabel });
-    return items;
-  });
-
-  const emptyNote = $derived.by(() => {
-    const missing: string[] = [];
-    if (activity.avg_hr == null) missing.push("Average HR unavailable");
-    if (activity.elevation_gain_m == null)
-      missing.push("Elevation unavailable");
-    return missing.length ? missing.join(" · ") : undefined;
-  });
+  const emptyNote = $derived(activityMissingNote(activity));
 </script>
 
 <article
@@ -195,22 +136,18 @@
         <span>Source measurements</span>
       {/snippet}
       <dl>
-        <div>
-          <dt>Samples</dt>
-          <dd>{samplesReady ? samplings.length : "—"}</dd>
-        </div>
-        <div>
-          <dt>Moving time</dt>
-          <dd>{formatDuration(activity.moving_time_s)}</dd>
-        </div>
-        <div>
-          <dt>Maximum HR</dt>
-          <dd>{formatHr(activity.max_hr)}</dd>
-        </div>
-        <div>
-          <dt>Route points</dt>
-          <dd>{routeReady ? route.length : "—"}</dd>
-        </div>
+        {#each activityEvidenceItems({
+          activity,
+          samplesReady,
+          sampleCount: samplings.length,
+          routeReady,
+          routeCount: route.length,
+        }) as item (item.label)}
+          <div>
+            <dt>{item.label}</dt>
+            <dd>{item.value}</dd>
+          </div>
+        {/each}
       </dl>
     </PanelFrame>
   </div>

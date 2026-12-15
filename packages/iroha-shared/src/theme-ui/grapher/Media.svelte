@@ -9,6 +9,11 @@
   import MediaAssetCard from "../components/MediaAssetCard.svelte";
   import RetryNotice from "../components/RetryNotice.svelte";
   import MediaHeader from "./MediaHeader.svelte";
+  import {
+    mediaEmptyStatusesNote,
+    mediaSummaryFigures,
+    type MediaSummaryInput,
+  } from "../components/media-summary";
 
   let {
     items,
@@ -48,55 +53,24 @@
   let totalsPanel = $state<HTMLElement>();
   let recordsPanel = $state<HTMLElement>();
 
-  const secondaryItems = $derived.by<FocalSecondaryItem[]>(() => {
-    const list: FocalSecondaryItem[] = [];
-    if (aggregatesReady && currentCompletedCount != null && currentCompletedCount > 0) {
-      list.push({
-        label: "Completed",
-        value: String(currentCompletedCount),
-      });
-    }
-    if (activeCount != null && activeCount > 0) {
-      list.push({
-        label: "In progress",
-        value: String(activeCount),
-        detail: activeScope ? `Observed facet: ${activeScope}` : undefined,
-      });
-    }
-    if (aggregatesReady && aggregates && scores.length > 0) {
-      list.push({
-        label: "Average score",
-        value: aggregates.totals.average_rating.toFixed(1),
-      });
-    }
-    if (aggregatesReady && aggregates && aggregates.totals.this_year_completed > 0) {
-      list.push({
-        label: "This year",
-        value: String(aggregates.totals.this_year_completed),
-      });
-    }
-    return list.slice(0, 3);
+  // The summary's figures and empty note are one shared derivation
+  // (components/media-summary.ts); Grapher's focal band and Almanac's ruled
+  // figures are two renderings of the same strings.
+  const summaryInput = $derived<MediaSummaryInput>({
+    aggregates,
+    aggregatesReady,
+    scores,
+    currentCompletedCount,
+    activeCount,
+    activeScope,
+    completedYear,
   });
 
-  const emptyStatusesNote = $derived.by(() => {
-    if (!aggregatesReady) {
-      return "Status counts unavailable until library totals load.";
-    }
-    const missing: string[] = [];
-    if (currentCompletedCount == null || currentCompletedCount === 0) {
-      missing.push("no completions");
-    }
-    if (!aggregates || aggregates.totals.this_year_completed === 0) {
-      missing.push("none completed this year");
-    }
-    if (activeCount === 0) {
-      missing.push("none in progress");
-    }
-    if (!scores.length) {
-      missing.push("no ratings recorded");
-    }
-    return missing.length ? `Empty statuses: ${missing.join(" · ")}` : undefined;
-  });
+  const secondaryItems = $derived.by<FocalSecondaryItem[]>(() =>
+    mediaSummaryFigures(summaryInput),
+  );
+
+  const emptyStatusesNote = $derived(mediaEmptyStatusesNote(summaryInput));
 </script>
 
 <section class="grapher-media" aria-labelledby="grapher-media-title">
@@ -132,7 +106,7 @@
     <FocalBand
       heading="Library summary"
       secondary={secondaryItems}
-      empty={emptyStatusesNote}
+      empty={emptyStatusesNote || undefined}
     >
       {#snippet primary()}
         <div class="focal-primary-label">Library titles</div>
