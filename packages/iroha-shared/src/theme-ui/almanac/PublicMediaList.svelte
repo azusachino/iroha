@@ -6,7 +6,7 @@
   // arrive through the shared PublicMediaRow contract, the same one
   // Grapher's list renders, so nothing the archive publishes is lost; only
   // the composition is Almanac's own.
-  import { publicCoverImage } from "../../domain/public-media";
+  import CoverBlock from "./CoverBlock.svelte";
   import type { PublicMediaRow } from "../../domain/public-media";
 
   let { label, rows }: { label: string; rows: PublicMediaRow[] } = $props();
@@ -30,20 +30,6 @@
     return out;
   });
 
-  /** The lettered block's character: the title's first grapheme. */
-  function coverLetter(title: string): string {
-    return [...title.trim()][0] ?? "?";
-  }
-
-  /** A stable hue for the lettered block, hashed from the whole title, so the
-   * same work always blocks in the same colour at every width and mode. */
-  function titleHue(title: string): number {
-    let hash = 0;
-    for (const character of title) {
-      hash = (hash * 31 + (character.codePointAt(0) ?? 0)) >>> 0;
-    }
-    return hash % 360;
-  }
 </script>
 
 <section class="media-list-frame" aria-label={label}>
@@ -51,28 +37,12 @@
     {#each groups as group (group.key)}
       <li class="period-heading"><h3>{group.label}</h3></li>
       {#each group.rows as row (row.id)}
-        {@const cover = publicCoverImage(row.coverUrl)}
         <li class="media-row">
-          <span class="media-cover">
-            {#if cover}
-              <img
-                src={cover.src}
-                width={cover.width}
-                height={cover.height}
-                loading={cover.loading}
-                decoding={cover.decoding}
-                alt={cover.alt}
-                referrerpolicy="no-referrer"
-              />
-            {:else}
-                <span
-                  class="media-cover-letter"
-                  style={`--h:${titleHue(row.title)}`}
-                  aria-hidden="true"
-                >{coverLetter(row.originalTitle ?? row.title)}</span
-              >
-            {/if}
-          </span>
+          <CoverBlock
+            coverUrl={row.coverUrl}
+            title={row.title}
+            originalTitle={row.originalTitle}
+          />
           <div class="media-main">
             {#if row.originalTitle}
               <span class="media-title" lang={row.originalLanguage ?? undefined}
@@ -138,39 +108,6 @@
     letter-spacing: 0.18em;
     text-transform: uppercase;
     color: var(--almanac-ink-muted);
-  }
-  .media-cover {
-    flex: 0 0 auto;
-    inline-size: 60px;
-    block-size: 80px;
-    overflow: hidden;
-    border: 1px solid var(--almanac-rule-soft);
-    background: var(--almanac-paper);
-  }
-  .media-cover img {
-    display: block;
-    inline-size: 100%;
-    block-size: 100%;
-    object-fit: cover;
-  }
-  /* The lettered paper block stands in for a missing cover (prototype's
-     .cv): the title's first grapheme on a paper block tinted by the title's
-     stable hue, framed by the soft rule. */
-  .media-cover-letter {
-    display: grid;
-    place-items: center;
-    inline-size: 100%;
-    block-size: 100%;
-    font-family: var(--almanac-font-serif);
-    font-size: 1.75rem;
-    font-style: italic;
-    font-weight: 700;
-    background: hsl(var(--h) 30% 78%);
-    color: hsl(var(--h) 45% 25%);
-  }
-  :global(html[data-theme="dark"]) .media-cover-letter {
-    background: hsl(var(--h) 22% 24%);
-    color: hsl(var(--h) 50% 78%);
   }
   .media-main {
     flex: 1 1 auto;

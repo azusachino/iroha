@@ -8,6 +8,8 @@ import GrapherPublicMediaCharts from "./grapher/PublicMediaCharts.svelte";
 import AlmanacPublicMediaCharts from "./almanac/PublicMediaCharts.svelte";
 import GrapherPublicMediaList from "./components/PublicMediaList.svelte";
 import AlmanacPublicMediaList from "./almanac/PublicMediaList.svelte";
+import GrapherPublicReading from "./grapher/PublicReading.svelte";
+import AlmanacPublicBooks from "./almanac/PublicBooks.svelte";
 
 // The public archive's own registry: it maps a design language to its
 // public shell and its showcase frame, and imports only those public
@@ -36,12 +38,20 @@ const PUBLIC_MEDIA_COMPOSITIONS = {
   },
 } as const satisfies Record<DesignLanguage, unknown>;
 
+const PUBLIC_READING_COMPOSITIONS = {
+  grapher: GrapherPublicReading,
+  almanac: AlmanacPublicBooks,
+} as const satisfies Record<DesignLanguage, unknown>;
+
 export type PublicShellComponent = (typeof PUBLIC_SHELLS)[DesignLanguage];
 export type PublicShowcaseFrameComponent =
   (typeof PUBLIC_SHOWCASE_FRAMES)[DesignLanguage];
 /** One language's media tab: its charts composition and its title list. */
 export type PublicMediaComposition =
   (typeof PUBLIC_MEDIA_COMPOSITIONS)[DesignLanguage];
+/** One language's whole reading composition (trend chart and year list). */
+export type PublicReadingComposition =
+  (typeof PUBLIC_READING_COMPOSITIONS)[DesignLanguage];
 
 export function getPublicShell(language: DesignLanguage): PublicShellComponent {
   return PUBLIC_SHELLS[language];
@@ -59,6 +69,14 @@ export function getPublicMediaComposition(
   language: DesignLanguage,
 ): PublicMediaComposition {
   return PUBLIC_MEDIA_COMPOSITIONS[language];
+}
+
+// The reading panel renders its whole composition through this map, so a
+// language adds its own books tab without the app learning about either.
+export function getPublicReadingComposition(
+  language: DesignLanguage,
+): PublicReadingComposition {
+  return PUBLIC_READING_COMPOSITIONS[language];
 }
 
 // The effective design language for the public path: the first-paint script

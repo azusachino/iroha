@@ -5,6 +5,7 @@ import type { DesignLanguage } from "../theme/themes";
 import {
   effectivePublicLanguage,
   getPublicMediaComposition,
+  getPublicReadingComposition,
   getPublicShell,
   getPublicShowcaseFrame,
 } from "./public-registry";
@@ -31,6 +32,13 @@ describe("public-registry", () => {
     expect(almanac.list).not.toBe(grapher.list);
   });
 
+  it("maps each known language to its own reading composition", () => {
+    const grapher = getPublicReadingComposition("grapher");
+    const almanac = getPublicReadingComposition("almanac");
+    expect(grapher).toBeTypeOf("function");
+    expect(almanac).not.toBe(grapher);
+  });
+
   it("imports only the public shells and frames, never the cockpit registry", () => {
     // The tier-2 invariant: the public path resolves its shell and its
     // showcase frame through this file, so this file must not pull any
@@ -52,6 +60,8 @@ describe("public-registry", () => {
         "./almanac/PublicMediaCharts.svelte",
         "./components/PublicMediaList.svelte",
         "./almanac/PublicMediaList.svelte",
+        "./grapher/PublicReading.svelte",
+        "./almanac/PublicBooks.svelte",
       ]),
     );
     for (const specifier of imports) {
@@ -69,6 +79,7 @@ describe("public-registry", () => {
       const media = getPublicMediaComposition(language);
       expect(media.charts).toBeTruthy();
       expect(media.list).toBeTruthy();
+      expect(getPublicReadingComposition(language)).toBeTruthy();
     }
   });
 
