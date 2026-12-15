@@ -128,9 +128,13 @@
   }
 </script>
 
+<!-- Rendered outside the Almanac shell subtree, so the shell scope cannot
+     reach this dialog by inheritance: the marker lets theme/almanac.css
+     paint it with the same paper and ink at its own root. -->
 <dialog
   bind:this={dialog}
   class="palette tile"
+  data-almanac-surface
   aria-label="Command palette"
   closedby="any"
   use:dialogLightDismiss
