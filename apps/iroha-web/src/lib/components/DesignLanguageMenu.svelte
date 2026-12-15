@@ -37,9 +37,9 @@
 
 <style>
   .design-group {
-    padding: 0.35rem 0.6rem 0.45rem;
-    margin-bottom: 0.25rem;
-    border-bottom: 1px solid var(--border);
+    padding: 0.45rem 0.6rem 0.35rem;
+    margin-top: 0.25rem;
+    border-top: 1px solid var(--border);
   }
 
   .design-label {

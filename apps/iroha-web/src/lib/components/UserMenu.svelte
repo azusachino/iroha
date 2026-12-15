@@ -164,7 +164,6 @@
       <strong>{name}</strong>
       {#if auth.displayName}<small>@{auth.username}</small>{/if}
     </div>
-    <DesignLanguageMenu />
     <button type="button" role="menuitem" onclick={openAccount}>
       <Settings size={15} aria-hidden="true" /> Account settings
     </button>
@@ -182,6 +181,7 @@
     >
       <LogOut size={15} aria-hidden="true" /> Log out
     </button>
+    <DesignLanguageMenu />
   </div>
 </div>
 

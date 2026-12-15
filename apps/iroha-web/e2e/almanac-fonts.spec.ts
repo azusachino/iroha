@@ -97,11 +97,19 @@ test("almanac renders with self-hosted Lora and a CJK serif fallback", async ({
     "data-language",
     "almanac",
   );
-  await expect(page.getByRole("img", { name: "Activity rings" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Activity rings" })).toHaveCount(
+    0,
+  );
+  // Almanac's Today composition consumes the token layer: the masthead is
+  // the italic serif face, the ruled figures the upright one. The rings
+  // became ruled figures (D3), so no ring gauge renders.
+  await expect(
+    page.getByRole("heading", { name: "The Iroha Daily" }),
+  ).toBeVisible();
 
   const fonts = await page.evaluate(async () => {
-    // Nothing consumes the almanac token yet, so nothing has asked the
-    // browser for the faces; load them explicitly, then wait for the queue.
+    // The composition's faces load on demand; load them explicitly, then
+    // wait for the queue.
     const [italicFaces, uprightFaces] = await Promise.all([
       document.fonts.load("italic 700 32px Lora"),
       document.fonts.load("400 16px Lora"),
