@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { DesignLanguage } from "../theme/themes";
 import {
   effectivePublicLanguage,
+  getPublicMediaComposition,
   getPublicShell,
   getPublicShowcaseFrame,
 } from "./public-registry";
@@ -19,6 +20,15 @@ describe("public-registry", () => {
     expect(getPublicShowcaseFrame("almanac")).not.toBe(
       getPublicShowcaseFrame("grapher"),
     );
+  });
+
+  it("maps each known language to its own media composition", () => {
+    const grapher = getPublicMediaComposition("grapher");
+    const almanac = getPublicMediaComposition("almanac");
+    expect(grapher.charts).toBeTypeOf("function");
+    expect(grapher.list).toBeTypeOf("function");
+    expect(almanac.charts).not.toBe(grapher.charts);
+    expect(almanac.list).not.toBe(grapher.list);
   });
 
   it("imports only the public shells and frames, never the cockpit registry", () => {
@@ -38,6 +48,10 @@ describe("public-registry", () => {
         "./almanac/PublicShell.svelte",
         "./grapher/ShowcaseFrame.svelte",
         "./almanac/ShowcaseFrame.svelte",
+        "./grapher/PublicMediaCharts.svelte",
+        "./almanac/PublicMediaCharts.svelte",
+        "./components/PublicMediaList.svelte",
+        "./almanac/PublicMediaList.svelte",
       ]),
     );
     for (const specifier of imports) {
@@ -52,6 +66,9 @@ describe("public-registry", () => {
     for (const language of languages) {
       expect(getPublicShell(language)).toBeTruthy();
       expect(getPublicShowcaseFrame(language)).toBeTruthy();
+      const media = getPublicMediaComposition(language);
+      expect(media.charts).toBeTruthy();
+      expect(media.list).toBeTruthy();
     }
   });
 

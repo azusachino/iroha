@@ -4,6 +4,10 @@ import GrapherPublicShell from "./grapher/PublicShell.svelte";
 import AlmanacPublicShell from "./almanac/PublicShell.svelte";
 import GrapherShowcaseFrame from "./grapher/ShowcaseFrame.svelte";
 import AlmanacShowcaseFrame from "./almanac/ShowcaseFrame.svelte";
+import GrapherPublicMediaCharts from "./grapher/PublicMediaCharts.svelte";
+import AlmanacPublicMediaCharts from "./almanac/PublicMediaCharts.svelte";
+import GrapherPublicMediaList from "./components/PublicMediaList.svelte";
+import AlmanacPublicMediaList from "./almanac/PublicMediaList.svelte";
 
 // The public archive's own registry: it maps a design language to its
 // public shell and its showcase frame, and imports only those public
@@ -21,9 +25,23 @@ const PUBLIC_SHOWCASE_FRAMES = {
   almanac: AlmanacShowcaseFrame,
 } as const satisfies Record<DesignLanguage, unknown>;
 
+const PUBLIC_MEDIA_COMPOSITIONS = {
+  grapher: {
+    charts: GrapherPublicMediaCharts,
+    list: GrapherPublicMediaList,
+  },
+  almanac: {
+    charts: AlmanacPublicMediaCharts,
+    list: AlmanacPublicMediaList,
+  },
+} as const satisfies Record<DesignLanguage, unknown>;
+
 export type PublicShellComponent = (typeof PUBLIC_SHELLS)[DesignLanguage];
 export type PublicShowcaseFrameComponent =
   (typeof PUBLIC_SHOWCASE_FRAMES)[DesignLanguage];
+/** One language's media tab: its charts composition and its title list. */
+export type PublicMediaComposition =
+  (typeof PUBLIC_MEDIA_COMPOSITIONS)[DesignLanguage];
 
 export function getPublicShell(language: DesignLanguage): PublicShellComponent {
   return PUBLIC_SHELLS[language];
@@ -33,6 +51,14 @@ export function getPublicShowcaseFrame(
   language: DesignLanguage,
 ): PublicShowcaseFrameComponent {
   return PUBLIC_SHOWCASE_FRAMES[language];
+}
+
+// The media panel renders its charts and its title list through this map, so
+// a language adds its own compositions without the app learning about either.
+export function getPublicMediaComposition(
+  language: DesignLanguage,
+): PublicMediaComposition {
+  return PUBLIC_MEDIA_COMPOSITIONS[language];
 }
 
 // The effective design language for the public path: the first-paint script
