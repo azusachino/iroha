@@ -2,14 +2,22 @@
   import PeriodSelector from "@iroha/shared/components/PeriodSelector.svelte";
   import PeriodToolbar from "@iroha/shared/components/PeriodToolbar.svelte";
   import LoadingBoundary from "$lib/components/LoadingBoundary.svelte";
-  import GrapherDaily from "@iroha/shared/theme-ui/grapher/Daily.svelte";
+  import { getThemeComponent } from "@iroha/shared/theme-ui/registry";
+  import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
   import RetryNotice from "@iroha/shared/theme-ui/components/RetryNotice.svelte";
   import { createPatternsState } from "./patterns-state.svelte";
 
   type Gran = "day" | "month" | "year";
   const t = createPatternsState();
+
+  // The registry resolves the Daily composition for the current design
+  // language: Almanac's when selected, Grapher's otherwise. The data and the
+  // contract stay here; only the composition varies.
+  const themeContext = useTheme();
+  const language = $derived(themeContext ? themeContext.language() : "grapher");
+  const DailyComposition = $derived(getThemeComponent(language, "daily"));
   const themeProps = $derived({
-    theme: "grapher" as const,
+    theme: language,
     seriesAvailable: t.seriesAvailable,
     chrono: t.chrono,
     gran: t.gran,
@@ -29,7 +37,7 @@
 </svelte:head>
 
 <section class="daily">
-  <GrapherDaily {...themeProps} section="controls">
+  <DailyComposition {...themeProps} section="controls">
     {#snippet children()}
       <section
         aria-label="Pattern scope selection"
@@ -66,7 +74,7 @@
         {/if}
       </section>
     {/snippet}
-  </GrapherDaily>
+  </DailyComposition>
   <section
     aria-label="Latest pattern reading"
     tabindex="-1"
@@ -86,7 +94,7 @@
       label="Loading latest reading…"
     >
       {#if t.latestDayResource.ready}
-        <GrapherDaily {...themeProps} section="rings" />
+        <DailyComposition {...themeProps} section="rings" />
       {/if}
     </LoadingBoundary>
   </section>
@@ -106,7 +114,7 @@
     >
       {#if t.seriesAvailable}
         <p>Observed pattern scope: {t.observedScope}</p>
-        <GrapherDaily {...themeProps} section="series" />
+        <DailyComposition {...themeProps} section="series" />
       {/if}
     </LoadingBoundary>
   </section>
@@ -115,6 +123,11 @@
 <style>
   .daily {
     display: grid;
+    /* minmax(0,1fr): the single track may shrink below its items' content
+       minimum (the compare-signals table's 38rem), so the compositions
+       narrow and the table scrolls inside its own wrap instead of widening
+       the page at compact widths. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 1.25rem;
   }
 </style>

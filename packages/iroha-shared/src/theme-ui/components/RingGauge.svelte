@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ActivityRing } from "../../view-contracts/daily-view";
-  import { ringShape, type RingMode } from "./RingGauge";
+  import { ringShape } from "./RingGauge";
+  import { ringDetail } from "./daily-view-helpers";
   // Apple-style concentric activity rings. Form = progress-to-goal, so the
   // honest mark is a radial gauge. Arcs use the validated MARK-tier trio
   // (Move=magenta, Exercise=amber, Stand=teal, CVD-safe); the neon glow is
@@ -16,21 +17,6 @@
 
   function display(value: number): string {
     return Number.isFinite(value) ? Math.round(value).toLocaleString() : "—";
-  }
-
-  // detail states how the value was judged, in words: a goal, or a trailing
-  // median because no goal was ever recorded. The carried-goal provenance
-  // line ("goal from <date>") was removed by owner decision 2026-12-15,
-  // with the ADR-0014 amendment. Never an error tone -- a missing goal is a
-  // missing setting, not a failed day.
-  function detail(ring: Ring, mode: RingMode): string {
-    if (mode === "goal") {
-      return `/${display(ring.goal)} ${ring.unit}`;
-    }
-    if (mode === "baseline") {
-      return `${ring.unit} · no goal recorded · vs your 28-day median ${display(ring.baseline ?? 0)} ${ring.unit}`;
-    }
-    return `${ring.unit} · no goal recorded · no recent history`;
   }
 
   // Outermost ring first; each inner ring steps in by stroke+gap.
@@ -86,7 +72,7 @@
         <span class="lbl">{g.ring.label}</span>
         <span class="val">
           {display(g.ring.value)}<span class="goal">
-            {detail(g.ring, g.shape.mode)}
+            {ringDetail(g.ring, g.shape.mode)}
           </span>
           {#if g.shape.closed}<span class="check" aria-label="goal met">✓</span
             >{/if}
