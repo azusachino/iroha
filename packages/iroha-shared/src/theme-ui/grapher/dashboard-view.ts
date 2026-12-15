@@ -5,7 +5,7 @@ import {
   formatHumanDuration,
   formatMetricValue,
 } from "../../format/format";
-import { buildMonthlyDistanceSeries } from "./monthly-distance";
+import { buildMonthlyDistanceSeries } from "../components/monthly-distance";
 
 export type DashboardPeriod = 6 | 12 | 24;
 

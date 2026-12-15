@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { PublicBook } from "../../domain/public-book";
   import { publicCoverImage } from "../../domain/public-media";
-  import { completionDate, type MonthCompletion } from "./public-reading";
+  import { completionDate, type MonthCompletion } from "../components/public-reading";
 
   let {
     selectedYear,
