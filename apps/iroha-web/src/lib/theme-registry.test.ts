@@ -10,6 +10,7 @@ import {
   THEME_DEFINITIONS,
   getThemeComponent,
   getThemeDefinition,
+  getThemeShell,
   hasThemeRoute,
 } from "@iroha/shared/theme-ui/registry";
 
@@ -159,11 +160,23 @@ describe("Iroha theme registry", () => {
     expect(hasThemeRoute(getThemeDefinition("grapher"), "reports")).toBe(true);
   });
 
-  it("registers almanac as a preview that owns Today and no other routes", () => {
+  it("requires every registered language to own a shell", () => {
+    // The cockpit layout resolves the frame through the registry with a
+    // Grapher fallback, so a language that loses its shell component would
+    // silently render Grapher's; this pin makes that drift loud instead.
+    for (const theme of THEME_DEFINITIONS) {
+      expect(theme.components.shell, theme.identity.id).toBeTruthy();
+      expect(getThemeShell(theme.identity.id)).toBe(theme.components.shell);
+    }
+    expect(getThemeShell("grapher")).toBe(GRAPHER_THEME.components.shell);
+    expect(getThemeShell("almanac")).not.toBe(GRAPHER_THEME.components.shell);
+  });
+
+  it("registers almanac as a preview that owns its shell, Today and no other routes", () => {
     const almanac = getThemeDefinition("almanac");
     expect(almanac.implementation).toBe("preview");
     expect(almanac.routes).toEqual(["today"]);
-    expect(Object.keys(almanac.components)).toEqual(["today"]);
+    expect(Object.keys(almanac.components)).toEqual(["today", "shell"]);
   });
 
   it("resolves almanac's Today through the registry and falls back to grapher's renderer for the rest", () => {
