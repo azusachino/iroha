@@ -60,7 +60,10 @@ export function mediaSummaryFigures(
     input.currentCompletedCount != null &&
     input.currentCompletedCount > 0
   ) {
-    list.push({ label: "Completed", value: String(input.currentCompletedCount) });
+    list.push({
+      label: "Completed",
+      value: String(input.currentCompletedCount),
+    });
   }
   if (input.activeCount != null && input.activeCount > 0) {
     list.push({
@@ -77,7 +80,11 @@ export function mediaSummaryFigures(
       value: aggregates.totals.average_rating.toFixed(1),
     });
   }
-  if (aggregatesReady && aggregates && aggregates.totals.this_year_completed > 0) {
+  if (
+    aggregatesReady &&
+    aggregates &&
+    aggregates.totals.this_year_completed > 0
+  ) {
     list.push({
       label: "This year",
       value: String(aggregates.totals.this_year_completed),
