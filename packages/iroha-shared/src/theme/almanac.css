@@ -53,12 +53,6 @@ html:root[data-language="almanac"] {
   --tile-shadow: none;
   --tile-shadow-hover: none;
   --tile-rim: none;
-  /* The generic surface pair resolves in the language's own voice: pages
-     that paint on this shell through app.css's --border/--text-muted (the
-     Night detail's tiles, tables and notes) read the hairline rule and
-     muted ink, never the Grapher navy/slate those defaults carry. */
-  --border: var(--almanac-rule-soft);
-  --text-muted: var(--almanac-ink-muted);
 
   /* Domain mark colours, valued for the charcoal paper. The vermilion/slate
      pair carries the identity; the series families keep their hues from the
@@ -138,10 +132,6 @@ html:root[data-language="almanac"][data-theme="light"] {
   --tile-shadow: none;
   --tile-shadow-hover: none;
   --tile-rim: none;
-  /* The generic surface pair in the light mode's own voice; see the dark
-     block. */
-  --border: var(--almanac-rule-soft);
-  --text-muted: var(--almanac-ink-muted);
 
   /* Domain mark colours, valued for the warm paper: darkened series hues so
      each mark holds 3:1 on cream, with the vermilion/slate pair leading. */

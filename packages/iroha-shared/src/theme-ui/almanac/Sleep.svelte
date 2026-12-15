@@ -254,6 +254,15 @@
     color: var(--almanac-ink);
     font-family: var(--almanac-font-serif);
     padding-block-end: var(--space-6);
+    /* This composition's own pieces read the language's tokens directly,
+       but the shared controls and tables it hosts (the period toolbar,
+       the exact-values ledger) paint through app.css's generic
+       --border/--text-muted. Scoping the pair to this root re-voices them
+       in the hairline rule and muted ink — and only here: a root-level
+       remap would recolour the public archive's fallback marks too, so
+       the mapping never leaves the composition. */
+    --border: var(--almanac-rule-soft);
+    --text-muted: var(--almanac-ink-muted);
   }
   .night-controls {
     /* The period controls and their read states sit between the nameplate
