@@ -263,6 +263,14 @@ test("anime tab under Almanac: rendered contrast and concrete chart colours in l
         path: `${shotsDir}/anime-1280-light.png`,
         fullPage: true,
       });
+      // The manga tab shares this spec's fixtures, so its shot comes off
+      // this same capture pass rather than a third contrast test.
+      await page.getByRole("tab", { name: "Manga" }).click();
+      await expectChartsRendered(page, "Manga");
+      await page.screenshot({
+        path: `${shotsDir}/manga-1280-light.png`,
+        fullPage: true,
+      });
     }
   }
 });
@@ -309,6 +317,14 @@ test("anime tab under Almanac at 390px dark: CJK titles wrap, nothing overflows"
     mkdirSync(shotsDir, { recursive: true });
     await page.screenshot({
       path: `${shotsDir}/anime-390-dark.png`,
+      fullPage: true,
+    });
+    // The manga tab's phone shot rides the same pass: same fixtures, same
+    // viewport, its own charts and list.
+    await page.getByRole("tab", { name: "Manga" }).click();
+    await expectChartsRendered(page, "Manga");
+    await page.screenshot({
+      path: `${shotsDir}/manga-390-dark.png`,
       fullPage: true,
     });
   }

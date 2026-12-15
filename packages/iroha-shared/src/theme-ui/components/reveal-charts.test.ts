@@ -81,6 +81,19 @@ describe("buildTrendOption", () => {
     }
   });
 
+  it("names the category before the value in the tooltip, like the dot row", () => {
+    const option = buildTrendOption({ ...base, animate: true }) as {
+      tooltip: {
+        formatter: (
+          list: Array<{ value: number | null; axisValue: string }>,
+        ) => string;
+      };
+    };
+    const tooltip = option.tooltip.formatter([{ value: 4, axisValue: "2026" }]);
+    expect(tooltip.startsWith("2026"), tooltip).toBe(true);
+    expect(tooltip).toContain("Books finished");
+  });
+
   it("dims every category but the active one", () => {
     const option = buildTrendOption({ ...base, activeIndex: 1 }) as {
       series: Array<{ data: Array<{ itemStyle: { opacity: number } }> }>;

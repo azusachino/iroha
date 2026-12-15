@@ -151,14 +151,15 @@
         {#if isAlmanac}
           <!-- Almanac draws no bar charts (owner brief, 2026-12-15): the
                monthly observations read as a reveal-on-scroll area chart
-               over the same slots, with the same accessible name. -->
+               over the same slots, with the same accessible name — and the
+               same exact-values data table the other reveal charts keep. -->
           <RevealAreaChart
             {...monthlyObservationsChart(
               state.monthSlots,
               state.monthMetric,
               state.selectedYear,
             )}
-            showDataTable={false}
+            categoryLabel="Month"
             height={220}
             labelFontToken="--almanac-font-serif"
           />

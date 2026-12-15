@@ -70,6 +70,53 @@ test("run, anime and manga tabs expose no bar series under Almanac", async ({
   }
 });
 
+test("the run tab's monthly chart exposes its exact values in a data table", async ({
+  page,
+}) => {
+  await installAlmanacMediaFixtures(page);
+  await storeAlmanac(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(PUBLIC_BASE_URL);
+  await expect(page.getByRole("tabpanel", { name: "Run" })).toBeVisible();
+  const monthly = page.getByRole("region", {
+    name: "Monthly observations — 2026",
+  });
+  await expect(monthly).toBeVisible();
+  await monthly.getByText("View chart data").click();
+  const monthlyTable = monthly.getByRole("table");
+  await expect(monthlyTable).toBeVisible();
+  await expect(monthlyTable.getByRole("caption")).toHaveText(
+    "Monthly distance by month",
+  );
+  // One row per month: January through December, the chart's own
+  // categories, in the chart's order — a screen-reader reader gets every
+  // exact value the canvas draws.
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+  await expect(monthlyTable.getByRole("row")).toHaveCount(months.length + 1);
+  for (const [index, month] of months.entries()) {
+    await expect(
+      monthlyTable
+        .getByRole("row")
+        .nth(index + 1)
+        .getByRole("rowheader"),
+    ).toHaveText(month);
+  }
+});
+
 test("books tab exposes no bar series under Almanac", async ({ page }) => {
   await installAlmanacBooksFixtures(page);
   await storeAlmanac(page);

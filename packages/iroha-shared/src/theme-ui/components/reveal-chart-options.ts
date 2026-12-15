@@ -60,12 +60,12 @@ export function buildTrendOption(params: {
       trigger: "axis",
       axisPointer: { type: "line" },
       ...tooltipText(ink, surface),
-      formatter: (list: Array<{ value: number | null }>) => {
+      formatter: (list: Array<{ value: number | null; axisValue: string }>) => {
         const item = list[0];
         if (!item) return "";
         const value =
           item.value == null ? "No observation" : format(item.value);
-        return `<span style="color:${ink.accent}">●</span> ${series.name}: <strong>${value}</strong>`;
+        return `${item.axisValue}<br/><span style="color:${ink.accent}">●</span> ${series.name}: <strong>${value}</strong>`;
       },
     },
     aria: { enabled: false },
