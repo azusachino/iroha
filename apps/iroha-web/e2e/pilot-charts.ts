@@ -65,6 +65,7 @@ export async function inspectPilotCharts() {
         axisLabel?: {
           hideOverlap?: boolean;
           fontSize?: number;
+          color?: string;
           formatter?: (value: number) => string;
         };
       }[],
@@ -98,6 +99,7 @@ export async function inspectPilotCharts() {
             : [],
         hideOverlap: axis.axisLabel?.hideOverlap,
         fontSize: axis.axisLabel?.fontSize,
+        axisLabelColor: axis.axisLabel?.color,
       }));
     const series: {
       name?: string;

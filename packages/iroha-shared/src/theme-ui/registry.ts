@@ -18,6 +18,8 @@ import GrapherShell from "./grapher/Shell.svelte";
 import GrapherSleep from "./grapher/Sleep.svelte";
 import GrapherToday from "./grapher/Today.svelte";
 import AlmanacReports from "./almanac/Reports.svelte";
+import AlmanacActivities from "./almanac/Activities.svelte";
+import AlmanacDashboard from "./almanac/Dashboard.svelte";
 import AlmanacShell from "./almanac/Shell.svelte";
 import AlmanacSleep from "./almanac/Sleep.svelte";
 import AlmanacToday from "./almanac/Today.svelte";
@@ -51,9 +53,10 @@ export const GRAPHER_THEME: ThemeDefinition<ThemeComponents> = {
 
 // Almanac is a preview: it owns the cockpit shell (the frame every page
 // sits in, slice 57), Today's composition (its first cockpit page,
-// slice 50), the Motion record detail (slice 60), the Media library and
-// record detail (slice 62), Sleep's (the Night overview, slice 61) and
-// Reports' composition (the monthly ledger, slice 64); every other
+// slice 50), the Motion page (slice 59), the Motion record detail
+// (slice 60), the Media library and record detail (slice 62), Sleep's
+// (the Night overview, slice 61), Reports' composition (the monthly
+// ledger, slice 64) and the Overview dashboard (slice 63); every other
 // accessor falls back to Grapher's composition until its own lands. The
 // Night detail route renders shared charts directly and owns no
 // composition.
@@ -68,6 +71,8 @@ export const ALMANAC_THEME: ThemeDefinition<ThemeComponents> = {
     "media-detail",
     "sleep",
     "reports",
+    "activities",
+    "dashboard",
   ],
   components: {
     today: AlmanacToday,
@@ -77,6 +82,8 @@ export const ALMANAC_THEME: ThemeDefinition<ThemeComponents> = {
     "media-detail": AlmanacMediaDetail,
     sleep: AlmanacSleep,
     reports: AlmanacReports,
+    activities: AlmanacActivities,
+    dashboard: AlmanacDashboard,
   },
 };
 

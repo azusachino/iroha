@@ -172,7 +172,7 @@ describe("Iroha theme registry", () => {
     expect(getThemeShell("almanac")).not.toBe(GRAPHER_THEME.components.shell);
   });
 
-  it("registers almanac as a preview that owns its shell, Today, the record detail, the Media routes, Sleep, Reports and no other routes", () => {
+  it("registers almanac as a preview that owns its shell, Today, the record detail, the Media routes, Sleep, Reports, Activities, Dashboard and no other routes", () => {
     const almanac = getThemeDefinition("almanac");
     expect(almanac.implementation).toBe("preview");
     expect(almanac.routes).toEqual([
@@ -182,6 +182,8 @@ describe("Iroha theme registry", () => {
       "media-detail",
       "sleep",
       "reports",
+      "activities",
+      "dashboard",
     ]);
     expect(Object.keys(almanac.components)).toEqual([
       "today",
@@ -191,40 +193,29 @@ describe("Iroha theme registry", () => {
       "media-detail",
       "sleep",
       "reports",
+      "activities",
+      "dashboard",
     ]);
   });
 
-  it("resolves almanac's Today, record detail, Media and Sleep through the registry and falls back to grapher's renderer for the rest", () => {
-    expect(getThemeComponent("almanac", "today")).toBe(
-      getThemeDefinition("almanac").components.today,
-    );
-    expect(getThemeComponent("almanac", "today")).not.toBe(
-      GRAPHER_THEME.components.today,
-    );
-    expect(getThemeComponent("almanac", "activity-detail")).toBe(
-      getThemeDefinition("almanac").components["activity-detail"],
-    );
-    expect(getThemeComponent("almanac", "activity-detail")).not.toBe(
-      GRAPHER_THEME.components["activity-detail"],
-    );
-    expect(getThemeComponent("almanac", "media")).toBe(
-      getThemeDefinition("almanac").components.media,
-    );
-    expect(getThemeComponent("almanac", "media")).not.toBe(
-      GRAPHER_THEME.components.media,
-    );
-    expect(getThemeComponent("almanac", "media-detail")).toBe(
-      getThemeDefinition("almanac").components["media-detail"],
-    );
-    expect(getThemeComponent("almanac", "media-detail")).not.toBe(
-      GRAPHER_THEME.components["media-detail"],
-    );
-    expect(getThemeComponent("almanac", "sleep")).toBe(
-      getThemeDefinition("almanac").components.sleep,
-    );
-    expect(getThemeComponent("almanac", "sleep")).not.toBe(
-      GRAPHER_THEME.components.sleep,
-    );
+  it("resolves almanac's owned pages through the registry and falls back to grapher's renderer for the rest", () => {
+    for (const route of [
+      "today",
+      "activity-detail",
+      "media",
+      "media-detail",
+      "sleep",
+      "reports",
+      "activities",
+      "dashboard",
+    ] as const) {
+      expect(getThemeComponent("almanac", route)).toBe(
+        getThemeDefinition("almanac").components[route],
+      );
+      expect(getThemeComponent("almanac", route)).not.toBe(
+        GRAPHER_THEME.components[route],
+      );
+    }
     for (const route of THEME_ROUTES) {
       if (
         route === "today" ||
@@ -232,7 +223,9 @@ describe("Iroha theme registry", () => {
         route === "media" ||
         route === "media-detail" ||
         route === "sleep" ||
-        route === "reports"
+        route === "reports" ||
+        route === "activities" ||
+        route === "dashboard"
       )
         continue;
       expect(getThemeComponent("almanac", route)).toBe(

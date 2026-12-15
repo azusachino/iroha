@@ -13,6 +13,7 @@
 // Fixtures live in almanac-today-fixtures.ts.
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
+import { installPilotFixtures } from "./pilot-fixtures";
 import { installAlmanacTodayFixtures } from "./almanac-today-fixtures";
 import { measureRenderedContrast } from "./rendered-contrast";
 
@@ -425,19 +426,22 @@ test("Today under Almanac holds rendered text contrast in light and dark", async
 test("another cockpit route still renders Grapher's composition under Almanac", async ({
   page,
 }) => {
-  await installAlmanacTodayFixtures(page);
+  // Motion is Almanac's own composition since slice 59 and Overview is
+  // since slice 63, so the unported route this case walks is Night
+  // (Sleep), whose overview read the pilot fixtures serve.
+  await installPilotFixtures(page, "overview");
   await storeAlmanac(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-  await page.goto("/motion");
+  await page.goto("/night");
 
   const header = page.getByRole("region", {
-    name: "Motion header",
+    name: "Night header",
     exact: true,
   });
   await expect(header).toBeVisible();
-  const motionH1 = header.getByRole("heading", { name: "Motion" });
-  await expect(motionH1).toBeVisible();
+  const nightH1 = header.getByRole("heading", { name: "Night" });
+  await expect(nightH1).toBeVisible();
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(
     page.getByRole("heading", { name: "The Iroha Daily" }),
