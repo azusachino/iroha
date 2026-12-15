@@ -1,23 +1,11 @@
 // The cockpit colour sweep: with `almanac` stored, at 390px dark, no
 // cockpit page may paint Grapher's navy border (--border, rgb(36, 48, 71))
-// or its slate muted text (--text-muted, rgb(148, 163, 184)). The cockpit
-// reads on the Almanac tokens, so a Grapher-coloured border or muted line
-// anywhere is a page the shell-scoped colour block has not reached yet.
-//
-// Round 1 keeps each page's own root remap (as the lanes left it), so
-// measured Grapher-coloured residue remains on every page: at minimum the
-// layout ear's `small.brand-version`, plus each page's own host chrome
-// (Overview's ArchiveTotals tile and RouteFootprint, Reports' page head and
-// period toolbar, Library detail's back link) and, on the four routes still
-// rendered as Grapher compositions (/expenses, /to-go, /manual, /admin),
-// the compositions themselves. This spec pins that residue exactly:
-//
-//   - a new offender (not in the page's allowlist) fails the suite at once,
-//     so round 1's consolidation cannot leak new Grapher paint;
-//   - when slice 65's shell-scoped colour block lands, the measured
-//     residue disappears, the "residue missing" assertion goes red, and
-//     round 2 replaces each allowlist with the strict zero-offender
-//     assertion this file documents in SWEEP_GOAL below.
+// or its slate muted text (--text-muted, rgb(148, 163, 184)). The whole
+// cockpit — every composition, every page's own chrome, the shell ear and
+// the command palette/auth dialog portals — reads on the Almanac tokens
+// through the shell-scoped colour block (`[data-shell="almanac"]` and the
+// `data-almanac-surface` portals), so a Grapher-coloured border or muted
+// line anywhere is a leak this sweep fails.
 import { expect, test, type Page, type ViewportSize } from "@playwright/test";
 import { installAlmanacTodayFixtures } from "./almanac-today-fixtures";
 import { installExpensesFixtures } from "./expenses-fixtures";
@@ -35,12 +23,6 @@ import { useDesignLanguage } from "./design-language";
 // slate muted ink the sweep hunts for, in Chromium's computed rgb() form.
 const GRAPHER_BORDER_DARK = "rgb(36, 48, 71)";
 const GRAPHER_MUTED_DARK = "rgb(148, 163, 184)";
-
-// The strict round-2 shape, kept here so the conversion is mechanical:
-//   expect(await scanForGrapherColours(page)).toEqual([]);
-// Every case below asserts, until then: no offender outside the page's
-// measured allowlist, and at least one offender inside it (so a landed
-// shell scope cannot pass silently — the case goes red and is converted).
 
 /** Every painted element carrying a Grapher navy border or a slate muted
  * text node, described as `tag.semantic-classes` (svelte's scoped hash
@@ -98,41 +80,26 @@ async function openAlmanac(page: Page, route: string) {
   await expect(page.locator('[data-shell="almanac"]')).toBeVisible();
 }
 
-/** The residue pins: nothing new on the page, and yesterday's Grapher
- * paint still exactly where it was measured. */
-async function expectResidue(
-  page: Page,
-  route: string,
-  allowlist: readonly string[],
-) {
+async function expectNoGrapherPaint(page: Page, route: string) {
   const offenders = await scanForGrapherColours(page);
-  const fresh = offenders.filter((offender) => !allowlist.includes(offender));
-  expect(
-    fresh,
-    `new Grapher-coloured paint on ${route}: the composition's own remap ` +
-      `or (round 2) the shell-scoped colour block must cover it`,
-  ).toEqual([]);
   expect(
     offenders,
-    `the measured residue on ${route} is gone — slice 65's shell-scoped ` +
-      `colour block landed: delete this allowlist and assert zero offenders`,
-  ).not.toEqual([]);
+    `Grapher-coloured paint on ${route}: a border or muted text the ` +
+      `shell-scoped colour block does not reach — cover it there, never ` +
+      `with a page-local token remap`,
+  ).toEqual([]);
 }
 
-// The layout ear's version line paints Grapher's muted slate on every
-// cockpit page today; only the shell-scoped block (round 2) re-voices it.
-const EAR_VERSION = ["slate text in small.brand-version"];
-
-test("almanac 390 dark: /today carries only the measured Grapher residue", async ({
+test("almanac 390 dark: /today paints no Grapher border or muted text", async ({
   page,
 }) => {
   await installAlmanacTodayFixtures(page);
   await openAlmanac(page, "/today");
   await expect(page.locator("section.almanac-today")).toBeVisible();
-  await expectResidue(page, "/today", EAR_VERSION);
+  await expectNoGrapherPaint(page, "/today");
 });
 
-test("almanac 390 dark: /overview carries only the measured Grapher residue", async ({
+test("almanac 390 dark: /overview paints no Grapher border or muted text", async ({
   page,
 }) => {
   await installPilotFixtures(page, "overview");
@@ -140,34 +107,21 @@ test("almanac 390 dark: /overview carries only the measured Grapher residue", as
   await expect(
     page.locator('[data-composition="almanac-dashboard"]'),
   ).toBeVisible();
-  await expectResidue(page, "/overview", [
-    ...EAR_VERSION,
-    "navy border on section.archive-totals.tile",
-    "slate text in span",
-    "navy border on a",
-    "slate text in p.empty-note",
-  ]);
+  await expectNoGrapherPaint(page, "/overview");
 });
 
-test("almanac 390 dark: /patterns carries only the measured Grapher residue", async ({
+test("almanac 390 dark: /patterns paints no Grapher border or muted text", async ({
   page,
 }) => {
   await installPatternsFixtures(page);
   await openAlmanac(page, "/patterns");
-  await expectResidue(page, "/patterns", [
-    ...EAR_VERSION,
-    "navy border on section.period-toolbar",
-    "slate text in span.select-label",
-    "navy border on select",
-    "navy border on button.period-refresh-btn",
-    "slate text in span",
-    "slate text in p.empty-note",
-    "navy border on th",
-    "navy border on td",
-  ]);
+  await expect(
+    page.locator('[data-composition="almanac-daily"]').first(),
+  ).toBeVisible();
+  await expectNoGrapherPaint(page, "/patterns");
 });
 
-test("almanac 390 dark: /motion carries only the measured Grapher residue", async ({
+test("almanac 390 dark: /motion paints no Grapher border or muted text", async ({
   page,
 }) => {
   await installMotionFixtures(page);
@@ -175,7 +129,7 @@ test("almanac 390 dark: /motion carries only the measured Grapher residue", asyn
   await expect(
     page.locator('[data-composition="almanac-activities"]'),
   ).toBeVisible();
-  await expectResidue(page, "/motion", EAR_VERSION);
+  await expectNoGrapherPaint(page, "/motion");
 });
 
 // The detail routes get their own compact fixtures (the suite's per-spec
@@ -232,7 +186,7 @@ function indoorDetailRoutes(id: string): Record<string, unknown> {
   };
 }
 
-test("almanac 390 dark: /motion/<id> carries only the measured Grapher residue", async ({
+test("almanac 390 dark: /motion/<id> paints no Grapher border or muted text", async ({
   page,
 }) => {
   const payloads = indoorDetailRoutes(indoorId);
@@ -247,10 +201,10 @@ test("almanac 390 dark: /motion/<id> carries only the measured Grapher residue",
   await expect(
     page.locator('[data-composition="almanac-activity-detail"]'),
   ).toBeVisible();
-  await expectResidue(page, "/motion/<id>", EAR_VERSION);
+  await expectNoGrapherPaint(page, "/motion/<id>");
 });
 
-test("almanac 390 dark: /night carries only the measured Grapher residue", async ({
+test("almanac 390 dark: /night paints no Grapher border or muted text", async ({
   page,
 }) => {
   await installNightFixtures(page);
@@ -258,10 +212,10 @@ test("almanac 390 dark: /night carries only the measured Grapher residue", async
   await expect(
     page.locator('[data-composition="almanac-sleep"]'),
   ).toBeVisible();
-  await expectResidue(page, "/night", EAR_VERSION);
+  await expectNoGrapherPaint(page, "/night");
 });
 
-test("almanac 390 dark: /night/<id> carries only the measured Grapher residue", async ({
+test("almanac 390 dark: /night/<id> paints no Grapher border or muted text", async ({
   page,
 }) => {
   await installNightFixtures(page);
@@ -319,10 +273,10 @@ test("almanac 390 dark: /night/<id> carries only the measured Grapher residue", 
   });
   await openAlmanac(page, `/night/${sessionId}`);
   await expect(page.locator(".sleep-detail-shell")).toBeVisible();
-  await expectResidue(page, "/night/<id>", EAR_VERSION);
+  await expectNoGrapherPaint(page, "/night/<id>");
 });
 
-test("almanac 390 dark: /library carries only the measured Grapher residue", async ({
+test("almanac 390 dark: /library paints no Grapher border or muted text", async ({
   page,
 }) => {
   await installLibraryFixtures(page);
@@ -330,10 +284,10 @@ test("almanac 390 dark: /library carries only the measured Grapher residue", asy
   await expect(
     page.locator('[data-composition="almanac-media"]'),
   ).toBeVisible();
-  await expectResidue(page, "/library", EAR_VERSION);
+  await expectNoGrapherPaint(page, "/library");
 });
 
-test("almanac 390 dark: /library/<id> carries only the measured Grapher residue", async ({
+test("almanac 390 dark: /library/<id> paints no Grapher border or muted text", async ({
   page,
 }) => {
   await installLibraryFixtures(page);
@@ -382,13 +336,10 @@ test("almanac 390 dark: /library/<id> carries only the measured Grapher residue"
   await expect(
     page.locator('[data-composition="almanac-media-detail"]'),
   ).toBeVisible();
-  await expectResidue(page, "/library/<id>", [
-    ...EAR_VERSION,
-    "slate text in a.back-link",
-  ]);
+  await expectNoGrapherPaint(page, "/library/<id>");
 });
 
-test("almanac 390 dark: /reports carries only the measured Grapher residue", async ({
+test("almanac 390 dark: /reports paints no Grapher border or muted text", async ({
   page,
 }) => {
   await installReportsFixtures(page);
@@ -396,63 +347,30 @@ test("almanac 390 dark: /reports carries only the measured Grapher residue", asy
   await expect(
     page.locator('[data-composition="almanac-reports"]'),
   ).toBeVisible();
-  await expectResidue(page, "/reports", [
-    ...EAR_VERSION,
-    "navy border on header.page-head",
-    "slate text in p.intro",
-    "navy border on section.period-toolbar",
-    "slate text in span.select-label",
-    "navy border on select",
-    "navy border on button.period-refresh-btn",
-    "slate text in span",
-    "slate text in p.scope-statement",
-    "slate text in p.generated",
-    "navy border on section.report-comparison",
-    "slate text in p.description",
-    "slate text in span.period-range",
-    "slate text in p.coverage-note",
-    "navy border on article",
-    "slate text in span",
-    "slate text in summary",
-    "navy border on th",
-    "slate text in th",
-    "navy border on td",
-    "slate text in p.delta",
-  ]);
+  await expectNoGrapherPaint(page, "/reports");
 });
 
-// Round-1 residue: these four routes still render Grapher's compositions on
-// the Almanac surface, so Grapher's navy and slate are expected there. The
-// assertion is deliberately "at least one offender": when slice 65's shell-
-// scoped colour block lands, these cases go red and round 2 replaces them
-// with the strict zero-offender assertion documented at the top.
-test("almanac 390 dark: /expenses still paints Grapher's colours (slice 65 pending)", async ({
+test("almanac 390 dark: /expenses paints no Grapher border or muted text", async ({
   page,
 }) => {
   await installExpensesFixtures(page);
   await openAlmanac(page, "/expenses");
-  await expect(page.locator("#expenses-title")).toBeVisible();
-  const offenders = await scanForGrapherColours(page);
-  expect(
-    offenders,
-    "slice 65 landed: flip this case to expect no offenders",
-  ).not.toEqual([]);
+  await expect(
+    page.locator('[data-composition="almanac-expenses"]').first(),
+  ).toBeVisible();
+  await expectNoGrapherPaint(page, "/expenses");
 });
 
-test("almanac 390 dark: /to-go still paints Grapher's colours (slice 65 pending)", async ({
+test("almanac 390 dark: /to-go paints no Grapher border or muted text", async ({
   page,
 }) => {
   await installTogoFixtures(page);
   await openAlmanac(page, "/to-go");
   await expect(page.getByLabel("New task")).toBeVisible();
-  const offenders = await scanForGrapherColours(page);
-  expect(
-    offenders,
-    "slice 65 landed: flip this case to expect no offenders",
-  ).not.toEqual([]);
+  await expectNoGrapherPaint(page, "/to-go");
 });
 
-test("almanac 390 dark: /manual still paints Grapher's colours (slice 65 pending)", async ({
+test("almanac 390 dark: /manual paints no Grapher border or muted text", async ({
   page,
 }) => {
   await fakeSession(page, { setup_required: false, authenticated: true });
@@ -460,14 +378,10 @@ test("almanac 390 dark: /manual still paints Grapher's colours (slice 65 pending
   await expect(
     page.getByRole("heading", { name: "How to read your world." }),
   ).toBeVisible();
-  const offenders = await scanForGrapherColours(page);
-  expect(
-    offenders,
-    "slice 65 landed: flip this case to expect no offenders",
-  ).not.toEqual([]);
+  await expectNoGrapherPaint(page, "/manual");
 });
 
-test("almanac 390 dark: /admin still paints Grapher's colours (slice 65 pending)", async ({
+test("almanac 390 dark: /admin paints no Grapher border or muted text", async ({
   page,
 }) => {
   await page.route("**/api/v1/**", (route) =>
@@ -481,9 +395,5 @@ test("almanac 390 dark: /admin still paints Grapher's colours (slice 65 pending)
   await expect(
     page.getByRole("heading", { name: "Admin", exact: true }),
   ).toBeVisible();
-  const offenders = await scanForGrapherColours(page);
-  expect(
-    offenders,
-    "slice 65 landed: flip this case to expect no offenders",
-  ).not.toEqual([]);
+  await expectNoGrapherPaint(page, "/admin");
 });

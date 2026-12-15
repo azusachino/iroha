@@ -284,15 +284,6 @@
     color: #8b6fd1;
     border-color: color-mix(in srgb, #8b6fd1 48%, var(--border));
   }
-  /* The Almanac language reads this page's generic pair in the shell's own
-     voice: tiles, metric boxes and notes rim in the hairline rule and read
-     the muted ink instead of the Grapher navy/slate the app defaults
-     carry. The mapping lives on this page root, not the document root — a
-     root-level remap recolours the public archive's fallback marks too. */
-  :global([data-language="almanac"]) .sleep-detail-shell {
-    --border: var(--almanac-rule-soft);
-    --text-muted: var(--almanac-ink-muted);
-  }
   /* Almanac reads the badge in the language's own accent pair: Grapher's
      hardcoded violet is a Grapher-only colour the paper never carries, and
      the slate accent-2 is what the shared sleep summaries paint naps with. */

@@ -316,26 +316,6 @@
     gap: var(--space-5);
     min-width: 0;
     color: var(--almanac-ink);
-    /* The shared provenance chrome styles itself with the generic app
-       tokens, which under Almanac resolve to Grapher navy and slate;
-       remap them onto the Almanac paper and ink at this root (finding 1);
-       the --almanac-* values flip light/dark at the html root. Muted is
-       pulled 8% toward ink because the receipt paper (92% paper, 8%
-       accent) sits darker than the plain paper ink-muted is valued on —
-       unmixed it measured 4.48:1 there, under the 4.5 floor. */
-    --text: var(--almanac-ink);
-    --text-muted: color-mix(
-      in srgb,
-      var(--almanac-ink-muted) 92%,
-      var(--almanac-ink)
-    );
-    --border: var(--almanac-rule-soft);
-    --surface: var(--almanac-paper);
-    --surface-2: color-mix(
-      in srgb,
-      var(--almanac-paper) 88%,
-      var(--almanac-rule-soft)
-    );
   }
   .almanac-reports > * {
     min-width: 0;

@@ -215,17 +215,6 @@
     background: var(--almanac-paper);
     color: var(--almanac-ink);
     font-family: var(--almanac-font-serif);
-    /* The shared charts and tables inside the composition read the host's
-       generic tokens (--text, --text-muted, --border, --surface-2). Scoped
-       here, on the composition's root element, they resolve to Almanac
-       tones in both modes — the values themselves flip with the almanac
-       tokens — so no shared component is forked and the host app and the
-       public archive keep their own values. The broadsheet is flat: the
-       raised surface is the paper behind a hairline rim. */
-    --text: var(--almanac-ink);
-    --text-muted: var(--almanac-ink-muted);
-    --border: var(--almanac-rule-soft);
-    --surface-2: var(--almanac-paper);
   }
 
   .almanac-dashboard > * {

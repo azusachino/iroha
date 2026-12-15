@@ -139,6 +139,7 @@
           figures={bandFigures}
           ariaLabel="Spending summary"
           columns={Math.min(bandFigures.length, 4)}
+          longValues
         />
         {#if emptyCurrenciesNote}
           <EmptyNote text={emptyCurrenciesNote} />
@@ -286,14 +287,6 @@
     text-transform: uppercase;
     color: var(--almanac-ink-muted);
     font-variant-numeric: tabular-nums;
-  }
-  .band {
-    /* The band's ruled figures fold to two columns at the phone width, where
-       even a six-figure sum cannot hold the display serif in its column; the
-       fold drops this row's figures to the subhead serif — the same token the
-       five-column run row passes — so every figure fits its ruled box, which
-       the cockpit spec measures (scrollWidth <= clientWidth at 390). */
-    --stat-figure-size-narrow: var(--almanac-type-subhead);
   }
   .band :global(.empty-note) {
     margin-block-start: var(--space-2);
