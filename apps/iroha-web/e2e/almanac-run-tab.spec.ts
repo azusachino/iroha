@@ -1,0 +1,293 @@
+// The public Run tab under the stored Almanac language: the five stat tiles
+// become a ruled row of serif figures whose values are the ones Grapher's
+// tiles show for the same fixture, each chart panel sits under a small-caps
+// ruled section label, every chart carries series data, a year switch
+// through the Almanac year row redraws the figures, the cumulative chart and
+// the monthly chart, nothing overflows at 390px, and rendered contrast holds
+// in light and dark. The charts, heatmap, sport bars, route map and activity
+// table are the same components with the same data; only the wrappers swap.
+// Under Grapher nothing changes; public-year-switch.spec.ts and the frame
+// spec keep covering that default.
+// Fixtures and helpers live in almanac-run-fixtures.ts.
+import { mkdirSync } from "node:fs";
+import { expect, test } from "@playwright/test";
+import { PUBLIC_BASE_URL } from "../playwright.config";
+import { inspectPilotCharts } from "./pilot-charts";
+import { installPilotFixtures } from "./pilot-fixtures";
+import { measureRenderedContrast } from "./rendered-contrast";
+import {
+  figureFor,
+  installPerYearArchive,
+  positiveValues,
+  runStatLabels,
+  runYearDistance,
+  sectionLabels,
+  storeAlmanac,
+  tileFor,
+} from "./almanac-run-fixtures";
+
+// When E2E_SHOTS_DIR is set, the capture tests write the two Almanac run
+// shots there instead of skipping capture; nothing runs without it.
+const shotsDir = process.env.E2E_SHOTS_DIR;
+
+test("run tab figures show the values Grapher's tiles show for the same fixture", async ({
+  page,
+}) => {
+  await installPilotFixtures(page, "public");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+
+  // Grapher first: the tiles the tab has always shown.
+  await page.goto(PUBLIC_BASE_URL);
+  const panel = page.getByRole("tabpanel", { name: "Run" });
+  await expect(panel).toBeVisible();
+  const grapherValues: string[] = [];
+  for (const label of runStatLabels) {
+    const tile = tileFor(page, label);
+    await expect(tile).toBeVisible();
+    const value = tile.locator(".stat-value");
+    await expect(value).toBeVisible();
+    grapherValues.push(await value.innerText());
+  }
+
+  // The same fixture with Almanac stored: the ruled figures must carry the
+  // same values, in the same order.
+  await storeAlmanac(page);
+  await page.goto(PUBLIC_BASE_URL);
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-language",
+    "almanac",
+  );
+  const almanacPanel = page.getByRole("tabpanel", { name: "Run" });
+  await expect(almanacPanel).toBeVisible();
+  const statRow = almanacPanel.getByRole("region", {
+    name: "Running in numbers",
+  });
+  await expect(statRow).toBeVisible();
+  for (const [index, label] of runStatLabels.entries()) {
+    const figure = figureFor(statRow, label);
+    await expect(figure).toBeVisible();
+    await expect(figure).toHaveText(grapherValues[index]);
+  }
+});
+
+test("run tab charts carry series data under the ruled sections", async ({
+  page,
+}) => {
+  await storeAlmanac(page);
+  await installPilotFixtures(page, "public");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(PUBLIC_BASE_URL);
+  const panel = page.getByRole("tabpanel", { name: "Run" });
+  await expect(panel).toBeVisible();
+  await expect(
+    panel.getByRole("heading", { name: "Cumulative distance", exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("heading", { name: "Monthly observations", exact: true }),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("img", {
+      name: "Cumulative distance for 2026",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("img", { name: "Monthly distance for 2026", exact: true }),
+  ).toBeVisible();
+
+  // The plot carries its series data, not an empty option: read both charts
+  // through ECharts' public API, as chart-lifecycle's helpers do.
+  await expect
+    .poll(async () => {
+      const inspection = await page.evaluate(inspectPilotCharts);
+      if (!inspection.verified) return [];
+      return inspection.charts
+        .filter((chart) =>
+          [
+            "Cumulative distance for 2026",
+            "Monthly distance for 2026",
+          ].includes(chart.label ?? ""),
+        )
+        .map((chart) =>
+          chart.series.some((series) => positiveValues(series.data).length > 0),
+        );
+    })
+    .toEqual([true, true]);
+});
+
+test("the Almanac year row redraws the figures, the cumulative chart and the monthly chart", async ({
+  page,
+}) => {
+  const { requests } = await installPerYearArchive(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(PUBLIC_BASE_URL);
+  const panel = page.getByRole("tabpanel", { name: "Run" });
+  await expect(panel).toBeVisible();
+
+  // Grapher pass: what each year's tiles show, read live per year.
+  const grapherValues: Record<string, string[]> = {};
+  for (const year of ["2026", "2025", "2024"]) {
+    await page.getByLabel("Archive year").selectOption(year);
+    const values: string[] = [];
+    for (const label of runStatLabels) {
+      const tile = tileFor(page, label);
+      await expect(tile).toBeVisible();
+      const value = tile.locator(".stat-value");
+      await expect(value).toBeVisible();
+      values.push(await value.innerText());
+    }
+    grapherValues[year] = values;
+  }
+
+  // Almanac pass: the year row's buttons switch the year, and the figures,
+  // the cumulative chart and the monthly chart all redraw for that year.
+  await storeAlmanac(page);
+  await page.goto(PUBLIC_BASE_URL);
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-language",
+    "almanac",
+  );
+  const almanacPanel = page.getByRole("tabpanel", { name: "Run" });
+  const yearRow = page.getByRole("group", { name: "Archive year" });
+  await expect(yearRow).toBeVisible();
+  for (const year of ["2025", "2024", "2026"]) {
+    await yearRow.getByRole("button", { name: year }).click();
+    await expect(yearRow.getByRole("button", { name: year })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    for (const [index, label] of runStatLabels.entries()) {
+      const figure = figureFor(almanacPanel, label);
+      await expect(figure).toBeVisible();
+      await expect(figure).toHaveText(grapherValues[year][index]);
+    }
+
+    const cumulativeLabel = `Cumulative distance for ${year}`;
+    await expect(
+      page.getByRole("img", { name: cumulativeLabel, exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(async () => {
+        const inspection = await page.evaluate(inspectPilotCharts);
+        return inspection.verified
+          ? inspection.charts
+              .find((chart) => chart.label === cumulativeLabel)
+              ?.series.map((series) => ({
+                year: series.name,
+                august: series.data?.[7],
+              }))
+          : [];
+      })
+      .toEqual([{ year, august: runYearDistance(year) }]);
+
+    const monthlyLabel = `Monthly distance for ${year}`;
+    await expect(
+      page.getByRole("img", { name: monthlyLabel, exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(async () => {
+        const inspection = await page.evaluate(inspectPilotCharts);
+        if (!inspection.verified) return [];
+        const chart = inspection.charts.find(
+          (candidate) => candidate.label === monthlyLabel,
+        );
+        return chart?.series.flatMap((series) => positiveValues(series.data));
+      })
+      .toEqual([runYearDistance(year)]);
+  }
+  expect(requests).toContain("/public/v1/activities?year=2025");
+  expect(requests).toContain("/public/v1/activities?year=2024");
+});
+
+test("the six section labels are present under the ruled sections", async ({
+  page,
+}) => {
+  await storeAlmanac(page);
+  await installPilotFixtures(page, "public");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.goto(PUBLIC_BASE_URL);
+  const panel = page.getByRole("tabpanel", { name: "Run" });
+  await expect(panel).toBeVisible();
+  for (const label of sectionLabels) {
+    const heading = panel.getByRole("heading", { name: label, exact: true });
+    await expect(heading).toBeVisible();
+  }
+});
+
+test("run tab at 390px dark: the ruled figures wrap, nothing overflows", async ({
+  page,
+}) => {
+  await storeAlmanac(page);
+  await installPilotFixtures(page, "public");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.goto(PUBLIC_BASE_URL);
+  const panel = page.getByRole("tabpanel", { name: "Run" });
+  await expect(panel).toBeVisible();
+  const statRow = panel.getByRole("region", { name: "Running in numbers" });
+  await expect(statRow).toBeVisible();
+  const distanceFigure = figureFor(panel, "Distance");
+  await expect(distanceFigure).toBeVisible();
+
+  const overflow = await page.evaluate(() => ({
+    scroll: document.documentElement.scrollWidth,
+    client: document.documentElement.clientWidth,
+  }));
+  expect(
+    overflow.scroll,
+    "the page does not overflow inline",
+  ).toBeLessThanOrEqual(overflow.client);
+
+  if (shotsDir) {
+    mkdirSync(shotsDir, { recursive: true });
+    await page.screenshot({
+      path: `${shotsDir}/run-390-dark.png`,
+      fullPage: true,
+    });
+  }
+});
+
+test("run tab under Almanac: rendered contrast in light and dark", async ({
+  page,
+}) => {
+  await storeAlmanac(page);
+  await installPilotFixtures(page, "public");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (const mode of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+    // A reload per mode, so the text renders from the mode's own palette.
+    await page.goto(PUBLIC_BASE_URL);
+    const panel = page.getByRole("tabpanel", { name: "Run" });
+    await expect(panel).toBeVisible();
+    const statRow = panel.getByRole("region", { name: "Running in numbers" });
+    await expect(statRow).toBeVisible();
+    await expect(
+      panel.getByRole("heading", { name: "Cumulative distance", exact: true }),
+    ).toBeVisible();
+
+    await expect
+      .poll(
+        async () =>
+          (await page.evaluate(measureRenderedContrast, true)).textPairs.length,
+      )
+      .toBeGreaterThan(0);
+    const measured = await page.evaluate(measureRenderedContrast, true);
+    for (const pair of measured.textPairs) {
+      expect(pair.ratio, pair.text).not.toBeNull();
+      expect(pair.ratio!, pair.text).toBeGreaterThanOrEqual(pair.required);
+    }
+
+    if (mode === "light" && shotsDir) {
+      mkdirSync(shotsDir, { recursive: true });
+      await page.screenshot({
+        path: `${shotsDir}/run-1280-light.png`,
+        fullPage: true,
+      });
+    }
+  }
+});

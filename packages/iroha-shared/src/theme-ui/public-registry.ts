@@ -1,3 +1,4 @@
+import type { Component, Snippet } from "svelte";
 import type { DesignLanguage } from "../theme/themes";
 import { isDesignLanguage } from "../theme/themes";
 import GrapherPublicShell from "./grapher/PublicShell.svelte";
@@ -10,6 +11,12 @@ import GrapherPublicMediaList from "./components/PublicMediaList.svelte";
 import AlmanacPublicMediaList from "./almanac/PublicMediaList.svelte";
 import GrapherPublicReading from "./grapher/PublicReading.svelte";
 import AlmanacPublicBooks from "./almanac/PublicBooks.svelte";
+import GrapherStatTile from "../components/StatTile.svelte";
+import GrapherPanelFrame from "../components/PanelFrame.svelte";
+import AlmanacStatFigure from "./almanac/StatFigure.svelte";
+import AlmanacStatRow from "./almanac/StatRow.svelte";
+import type { StatFigureData } from "./almanac/StatRow.svelte";
+import AlmanacRuledSection from "./almanac/RuledSection.svelte";
 
 // The public archive's own registry: it maps a design language to its
 // public shell and its showcase frame, and imports only those public
@@ -43,6 +50,48 @@ const PUBLIC_READING_COMPOSITIONS = {
   almanac: AlmanacPublicBooks,
 } as const satisfies Record<DesignLanguage, unknown>;
 
+// The Run tab's wrappers: the figure behind each stat and the section
+// wrapper behind each chart panel. The panel keeps its data wiring and the
+// rest of its markup shared; only these two swap by language. Grapher keeps
+// its tiled stat grid in the panel itself (`statRow` stays undefined there);
+// Almanac renders the whole row through its ruled `StatRow`, so the run
+// tab's figures read like the media tabs' stat row.
+type PublicRunStatFigureProps = {
+  label: string;
+  value: string;
+  sub?: string;
+  context?: string;
+};
+type PublicRunStatRowProps = {
+  figures: StatFigureData[];
+  ariaLabel: string;
+  columns?: number;
+};
+type PublicRunSectionProps = {
+  label: string;
+  children: Snippet;
+};
+
+const PUBLIC_RUN_COMPOSITIONS: Record<
+  DesignLanguage,
+  {
+    statFigure: Component<PublicRunStatFigureProps>;
+    statRow: Component<PublicRunStatRowProps> | undefined;
+    section: Component<PublicRunSectionProps>;
+  }
+> = {
+  grapher: {
+    statFigure: GrapherStatTile,
+    statRow: undefined,
+    section: GrapherPanelFrame,
+  },
+  almanac: {
+    statFigure: AlmanacStatFigure,
+    statRow: AlmanacStatRow,
+    section: AlmanacRuledSection,
+  },
+};
+
 export type PublicShellComponent = (typeof PUBLIC_SHELLS)[DesignLanguage];
 export type PublicShowcaseFrameComponent =
   (typeof PUBLIC_SHOWCASE_FRAMES)[DesignLanguage];
@@ -52,6 +101,13 @@ export type PublicMediaComposition =
 /** One language's whole reading composition (trend chart and year list). */
 export type PublicReadingComposition =
   (typeof PUBLIC_READING_COMPOSITIONS)[DesignLanguage];
+/** One language's Run tab wrappers: its stat figure, its optional whole-row
+ * stat row and its ruled panel section. */
+export type PublicRunComposition = {
+  statFigure: Component<PublicRunStatFigureProps>;
+  statRow: Component<PublicRunStatRowProps> | undefined;
+  section: Component<PublicRunSectionProps>;
+};
 
 export function getPublicShell(language: DesignLanguage): PublicShellComponent {
   return PUBLIC_SHELLS[language];
@@ -77,6 +133,14 @@ export function getPublicReadingComposition(
   language: DesignLanguage,
 ): PublicReadingComposition {
   return PUBLIC_READING_COMPOSITIONS[language];
+}
+
+// The run panel picks its wrappers through this map, so a language swaps the
+// stat figure and the panel section without the panel learning about either.
+export function getPublicRunComposition(
+  language: DesignLanguage,
+): PublicRunComposition {
+  return PUBLIC_RUN_COMPOSITIONS[language];
 }
 
 // The effective design language for the public path: the first-paint script

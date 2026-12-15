@@ -6,6 +6,7 @@ import {
   effectivePublicLanguage,
   getPublicMediaComposition,
   getPublicReadingComposition,
+  getPublicRunComposition,
   getPublicShell,
   getPublicShowcaseFrame,
 } from "./public-registry";
@@ -39,6 +40,19 @@ describe("public-registry", () => {
     expect(almanac).not.toBe(grapher);
   });
 
+  it("maps each known language to its own run composition", () => {
+    const grapher = getPublicRunComposition("grapher");
+    const almanac = getPublicRunComposition("almanac");
+    expect(grapher.statFigure).toBeTypeOf("function");
+    expect(grapher.section).toBeTypeOf("function");
+    expect(almanac.statFigure).not.toBe(grapher.statFigure);
+    expect(almanac.section).not.toBe(grapher.section);
+    // Grapher keeps its tiled stat grid in the panel itself; Almanac renders
+    // the whole row through its own ruled stat row.
+    expect(grapher.statRow).toBeUndefined();
+    expect(almanac.statRow).toBeTypeOf("function");
+  });
+
   it("imports only the public shells and frames, never the cockpit registry", () => {
     // The tier-2 invariant: the public path resolves its shell and its
     // showcase frame through this file, so this file must not pull any
@@ -62,6 +76,11 @@ describe("public-registry", () => {
         "./almanac/PublicMediaList.svelte",
         "./grapher/PublicReading.svelte",
         "./almanac/PublicBooks.svelte",
+        "../components/StatTile.svelte",
+        "../components/PanelFrame.svelte",
+        "./almanac/StatFigure.svelte",
+        "./almanac/StatRow.svelte",
+        "./almanac/RuledSection.svelte",
       ]),
     );
     for (const specifier of imports) {
@@ -80,6 +99,7 @@ describe("public-registry", () => {
       expect(media.charts).toBeTruthy();
       expect(media.list).toBeTruthy();
       expect(getPublicReadingComposition(language)).toBeTruthy();
+      expect(getPublicRunComposition(language)).toBeTruthy();
     }
   });
 

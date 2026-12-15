@@ -4,8 +4,10 @@
   import MonthlyBarChart from "@iroha/shared/components/MonthlyBarChart.svelte";
   import YearProgressChart from "@iroha/shared/components/YearProgressChart.svelte";
   import SportBadge from "@iroha/shared/components/SportBadge.svelte";
-  import StatTile from "@iroha/shared/components/StatTile.svelte";
-  import PanelFrame from "@iroha/shared/components/PanelFrame.svelte";
+  import {
+    effectivePublicLanguage,
+    getPublicRunComposition,
+  } from "@iroha/shared/theme-ui/public-registry";
   import {
     formatHumanDuration,
     formatMetricValue,
@@ -17,6 +19,82 @@
   import type { ShowcaseState } from "$lib/public/showcase-state.svelte";
 
   let { state }: { state: ShowcaseState } = $props();
+
+  // The language picks the tab's wrappers once at mount — the figure behind
+  // each stat and the section behind each chart panel — by the same rule the
+  // shell, frame and other panels use: nothing on the public path changes
+  // html[data-language], so the tab never flashes a second language. The
+  // data wiring and the markup below stay shared; only these swap.
+  const Run = getPublicRunComposition(effectivePublicLanguage());
+  const StatTile = Run.statFigure;
+  const StatRow = Run.statRow;
+  const PanelFrame = Run.section;
+
+  // The five figures, in the order the tiles render them: one derivation
+  // feeds both languages' stat rows, so the figures can never disagree with
+  // the tiles they replace. `accent` is Grapher's per-tile hue; Almanac's
+  // ruled row reads none of it.
+  type RunStatFigure = {
+    key: string;
+    label: string;
+    accent: string;
+    value: string;
+    sub?: string;
+    context?: string;
+  };
+  const statFigures: RunStatFigure[] = $derived([
+    {
+      key: "distance",
+      label: "Distance",
+      accent: "#00e5bf",
+      value: state.distanceValue,
+      sub: state.distanceSub,
+      context: state.summaryContext,
+    },
+    {
+      key: "activities",
+      label: "Activities",
+      accent: "#f59e0b",
+      value: formatMetricValue(
+        state.selectedYearTotals.activity_count,
+        "count",
+      ),
+      context: state.summaryContext,
+    },
+    {
+      key: "running",
+      label: "Running count",
+      accent: "#38bdf8",
+      value: formatMetricValue(state.selectedYearRunningCount, "count"),
+      context: state.selectedYear
+        ? `${state.selectedYear} · All running records`
+        : "No records",
+    },
+    {
+      key: "moving",
+      label: "Moving time",
+      accent: "#f43f5e",
+      sub: populationCaption(
+        state.selectedYearTotals.moving_time_known_count,
+        state.selectedYearTotals.activity_count,
+        "Moving time",
+      ),
+      context: state.summaryContext,
+      value: formatHumanDuration(state.selectedYearTotals.moving_time_s),
+    },
+    {
+      key: "elapsed",
+      label: "Elapsed time",
+      accent: "#a78bfa",
+      sub: populationCaption(
+        state.selectedYearTotals.duration_known_count,
+        state.selectedYearTotals.activity_count,
+        "Elapsed time",
+      ),
+      context: state.summaryContext,
+      value: formatHumanDuration(state.selectedYearTotals.duration_s),
+    },
+  ]);
 </script>
 
 <div
@@ -26,59 +104,24 @@
   aria-labelledby="archive-tab-run"
   tabindex="0"
 >
-  <div class="stat-grid">
-    <div class="stat-tile-wrap" style="--accent: #00e5bf;">
-      <StatTile
-        label="Distance"
-        value={state.distanceValue}
-        sub={state.distanceSub}
-        context={state.summaryContext}
-      />
+  {#if StatRow}
+    <!-- Almanac: the whole row is the language's ruled stat row. -->
+    <StatRow figures={statFigures} ariaLabel="Running in numbers" columns={5} />
+  {:else}
+    <!-- Grapher keeps its tiled stat grid in the panel itself. -->
+    <div class="stat-grid">
+      {#each statFigures as figure (figure.key)}
+        <div class="stat-tile-wrap" style={`--accent: ${figure.accent}`}>
+          <StatTile
+            label={figure.label}
+            value={figure.value}
+            sub={figure.sub}
+            context={figure.context}
+          />
+        </div>
+      {/each}
     </div>
-    <div class="stat-tile-wrap" style="--accent: #f59e0b;">
-      <StatTile
-        label="Activities"
-        context={state.summaryContext}
-        value={formatMetricValue(
-          state.selectedYearTotals.activity_count,
-          "count",
-        )}
-      />
-    </div>
-    <div class="stat-tile-wrap" style="--accent: #38bdf8;">
-      <StatTile
-        label="Running count"
-        value={formatMetricValue(state.selectedYearRunningCount, "count")}
-        context={state.selectedYear
-          ? `${state.selectedYear} · All running records`
-          : "No records"}
-      />
-    </div>
-    <div class="stat-tile-wrap" style="--accent: #f43f5e;">
-      <StatTile
-        label="Moving time"
-        context={state.summaryContext}
-        sub={populationCaption(
-          state.selectedYearTotals.moving_time_known_count,
-          state.selectedYearTotals.activity_count,
-          "Moving time",
-        )}
-        value={formatHumanDuration(state.selectedYearTotals.moving_time_s)}
-      />
-    </div>
-    <div class="stat-tile-wrap" style="--accent: #a78bfa;">
-      <StatTile
-        label="Elapsed time"
-        context={state.summaryContext}
-        sub={populationCaption(
-          state.selectedYearTotals.duration_known_count,
-          state.selectedYearTotals.activity_count,
-          "Elapsed time",
-        )}
-        value={formatHumanDuration(state.selectedYearTotals.duration_s)}
-      />
-    </div>
-  </div>
+  {/if}
 
   <ActivityHeatmap
     days={state.activeDays}

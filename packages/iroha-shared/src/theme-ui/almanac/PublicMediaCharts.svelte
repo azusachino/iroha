@@ -7,6 +7,7 @@
   // here and Grapher's stays untouched.
   import BarChart from "../components/BarChart.svelte";
   import EmptyNote from "../../components/EmptyNote.svelte";
+  import StatRow from "./StatRow.svelte";
   import type { PublicMediaEntry } from "../../domain/public-media";
   import {
     mediaFamilyStats,
@@ -71,24 +72,22 @@
 
   // The stat row reads the same wire data the charts do: the selected year's
   // entries and the meta index, so its counts and the charts' tables can
-  // never disagree.
+  // never disagree. The row itself is the shared `StatRow`/`StatFigure`
+  // piece, the same one the run tab's figures render through.
   const stats = $derived(mediaFamilyStats(entries, years, family));
-  const statTiles = $derived([
-    { key: "titles", label: "Titles", count: stats.titles },
-    { key: "completed", label: "Finished", count: stats.completed },
-    { key: "in-progress", label: "In progress", count: stats.inProgress },
-    { key: "filed", label: "All years", count: stats.filed },
+  const statFigures = $derived([
+    { key: "titles", label: "Titles", value: String(stats.titles) },
+    { key: "completed", label: "Finished", value: String(stats.completed) },
+    {
+      key: "in-progress",
+      label: "In progress",
+      value: String(stats.inProgress),
+    },
+    { key: "filed", label: "All years", value: String(stats.filed) },
   ]);
 </script>
 
-<section class="stat-row" aria-label={`${familyLabel} in numbers`}>
-  {#each statTiles as tile (tile.key)}
-    <p class="stat">
-      <span class="stat-key">{tile.label}</span>
-      <span class="stat-value">{tile.count}</span>
-    </p>
-  {/each}
-</section>
+<StatRow ariaLabel={`${familyLabel} in numbers`} figures={statFigures} />
 
 <div class="media-charts">
   <section class="media-chart" aria-label={`${familyLabel} completions by month`}>
@@ -217,42 +216,6 @@
 </div>
 
 <style>
-  /* The stat row: four ruled columns, a small-caps key over a large serif
-     figure (prototype's .tiles). The hairline dividers are the columns'
-     own borders, so the row wraps to two by two at the phone width without
-     a stray edge. */
-  .stat-row {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .stat {
-    margin: 0;
-    min-inline-size: 0;
-    padding: var(--space-2) var(--space-4);
-    border-inline-start: 1px solid var(--almanac-rule-soft);
-  }
-  .stat:first-child {
-    border-inline-start: 0;
-    padding-inline-start: 0;
-  }
-  .stat-key {
-    display: block;
-    font-family: var(--font-sans);
-    font-size: var(--type-caption);
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--almanac-ink-muted);
-  }
-  .stat-value {
-    display: block;
-    margin-block-start: var(--space-1);
-    font-family: var(--almanac-font-serif);
-    font-size: var(--almanac-type-display);
-    font-weight: 700;
-    line-height: 1.05;
-    font-variant-numeric: tabular-nums;
-    color: var(--almanac-ink);
-  }
   .media-charts {
     display: grid;
     gap: var(--space-4);
@@ -313,23 +276,5 @@
     color: var(--almanac-ink-muted);
     font-family: var(--font-sans);
     font-size: var(--type-caption);
-  }
-  @media (max-width: 640px) {
-    .stat-row {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      row-gap: var(--space-2);
-    }
-    .stat {
-      padding: var(--space-2) var(--space-3);
-    }
-    /* The third tile opens the second row, so it drops the divider its
-       first-row sibling drew. */
-    .stat:nth-child(3) {
-      border-inline-start: 0;
-      padding-inline-start: 0;
-    }
-    .stat-value {
-      font-size: var(--almanac-type-headline);
-    }
   }
 </style>
