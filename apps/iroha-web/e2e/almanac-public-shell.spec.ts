@@ -141,6 +141,51 @@ for (const width of [1280, 390]) {
   }
 }
 
+// The public archive resolves every Almanac token exactly as at base
+// 8dbbb055: these routes render the document-scope values (no cockpit shell
+// and no [data-almanac-surface] portal is mounted here), so any value
+// changed in a document-scope block repaints the whole archive. This pins
+// the light-mode muted ink to the base value on both public routes, token
+// and painted caption; the cockpit's darker wash-safe muted ink lives only
+// in the shell and portal scopes, never in the document blocks.
+test("almanac stored light: the public archive keeps the base muted ink", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await storeAlmanac(page);
+  const fixture = await installPilotFixtures(page, "public");
+
+  for (const [route, caption] of [
+    ["/", "p.kicker"],
+    ["/showcase", "p.scope"],
+  ] as const) {
+    await page.goto(route);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-language",
+      "almanac",
+    );
+
+    // In dev the shared-package stylesheet lands after `load`, so poll the
+    // token until it resolves.
+    await expect
+      .poll(
+        async () =>
+          await page.evaluate(() =>
+            getComputedStyle(document.documentElement)
+              .getPropertyValue("--almanac-ink-muted")
+              .trim()
+              .toLowerCase(),
+          ),
+      )
+      .toBe("#6b655a");
+
+    // A real muted caption paints the base value, not just the token.
+    await expect(page.locator(caption)).toHaveCSS("color", "rgb(107, 101, 90)");
+  }
+  expect(fixture.unknown).toEqual([]);
+});
+
 // The default proof for the public archive (ADR 0014): nothing stored, the
 // first-paint script itself picks Almanac on `/` and `/showcase` — the
 // masthead's kicker and nameplate are Almanac's, not Grapher's bar — while a

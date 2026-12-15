@@ -107,14 +107,10 @@ html:root[data-language="almanac"] {
 }
 
 html:root[data-language="almanac"][data-theme="light"] {
-  /* Light paper: warm cream, near-black ink, vermilion accent. The muted
-     ink is darkened just past the wash: the ledger's chosen-row and the
-     cards' 8% accent washes sit between the muted labels and the paper, so
-     the muted value is the one that holds 4.5:1 on them, not only on bare
-     paper. */
+  /* Light paper: warm cream, near-black ink, vermilion accent. */
   --almanac-paper: #f4efe4;
   --almanac-ink: #1b1a17;
-  --almanac-ink-muted: #635c4e;
+  --almanac-ink-muted: #6b655a;
   --almanac-rule: #1b1a17;
   --almanac-rule-soft: #d9d0bc;
   --almanac-accent: #b4311f;
@@ -210,12 +206,20 @@ html:root[data-language="almanac"][data-theme="light"] {
   --text-muted: var(--almanac-ink-muted);
 }
 
+/* Inside the shell and its portals the muted ink is darker than the
+   document's light value above: the ledger's chosen-row and the toolbar's
+   8% accent washes sit between the muted labels and the paper there, so
+   the shell's muted value is the one that holds 4.5:1 on them, not only
+   on bare paper. The darker value is scoped to these cockpit surfaces —
+   the public archive renders neither, and keeps the document value, so
+   its computed colours stay exactly as at base. */
 html:root[data-language="almanac"][data-theme="light"] [data-shell="almanac"] {
   --bg: var(--almanac-paper);
   --surface: var(--almanac-paper);
   --surface-2: color-mix(in srgb, var(--almanac-ink) 5%, var(--almanac-paper));
   --border: var(--almanac-rule-soft);
   --text: var(--almanac-ink);
+  --almanac-ink-muted: #635c4e;
   --text-muted: var(--almanac-ink-muted);
 }
 
@@ -242,5 +246,6 @@ html:root[data-language="almanac"][data-theme="light"] [data-shell="almanac"] {
   --surface-2: color-mix(in srgb, var(--almanac-ink) 5%, var(--almanac-paper));
   --border: var(--almanac-rule-soft);
   --text: var(--almanac-ink);
+  --almanac-ink-muted: #635c4e;
   --text-muted: var(--almanac-ink-muted);
 }
