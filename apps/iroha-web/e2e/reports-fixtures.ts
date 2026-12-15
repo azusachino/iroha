@@ -5,7 +5,117 @@ import type {
 } from "@iroha/shared/domain/report";
 import { fakeSession } from "./session";
 
-function reportFor(
+// The verifier's rich ledger (verify-64-1): every domain observed at once,
+// so the figures row carries four long values — Observation coverage
+// 22 / 31 days, Movement 123.5 km, Sleep 7:30:00, Expenses ¥1,234,567 —
+// and the shared provenance chrome renders at full breadth. Media stays
+// empty: the row shows exactly the four figures the fix round asserts on.
+function richSections(month: string): MonthlyReport["sections"] {
+  const distance = month === "2026-08" ? 123500 : 133500;
+  return {
+    movement: {
+      schema: "monthly-report.movement.v1",
+      state: "available",
+      data: {
+        activity_count: 12,
+        distance_m: distance,
+        distance_activity_count: 12,
+        duration_s: 40000,
+        by_sport: [
+          {
+            sport: "running",
+            activity_count: 12,
+            distance_m: distance,
+            distance_activity_count: 12,
+            duration_s: 40000,
+          },
+        ],
+      },
+    },
+    sleep: {
+      schema: "monthly-report.sleep.v1",
+      state: "available",
+      data: {
+        session_count: 28,
+        main_sleep_count: 27,
+        nap_count: 6,
+        average_asleep_s: 27000,
+        average_time_in_bed_s: 28800,
+        average_efficiency: 0.91,
+        stage_seconds: {
+          core: 145000,
+          deep: 40000,
+          rem: 55000,
+          awake: 5000,
+          unspecified: 25000,
+        },
+      },
+    },
+    daily_health: {
+      schema: "monthly-report.daily-health.v1",
+      state: "available",
+      data: {
+        observed_days: 22,
+        metric_averages: [
+          { metric: "steps", value: 8432.5, unit: "count", observed_days: 22 },
+          { metric: "resting_hr", value: 61.4, unit: "bpm", observed_days: 21 },
+          { metric: "hrv_sdnn", value: 48.2, unit: "ms", observed_days: 20 },
+        ],
+      },
+    },
+    media: { schema: "monthly-report.media.v1", state: "empty", data: null },
+    expenses: {
+      schema: "monthly-report.expenses.v1",
+      state: "available",
+      data: {
+        expense_count: 42,
+        purchase_count: 42,
+        refund_count: 0,
+        totals_by_currency: [
+          {
+            currency: "JPY",
+            currency_exponent: 0,
+            amount_minor: 1234567,
+            gross_amount_minor: 1234567,
+            refund_amount_minor: 0,
+            net_amount_minor: 1234567,
+            expense_count: 42,
+            purchase_count: 42,
+            refund_count: 0,
+          },
+        ],
+        by_category: [
+          {
+            category: "groceries",
+            currency: "JPY",
+            currency_exponent: 0,
+            amount_minor: 800000,
+            gross_amount_minor: 800000,
+            refund_amount_minor: 0,
+            net_amount_minor: 800000,
+            expense_count: 30,
+            purchase_count: 30,
+            refund_count: 0,
+          },
+          {
+            category: "utilities",
+            currency: "JPY",
+            currency_exponent: 0,
+            amount_minor: 434567,
+            gross_amount_minor: 434567,
+            refund_amount_minor: 0,
+            net_amount_minor: 434567,
+            expense_count: 12,
+            purchase_count: 12,
+            refund_count: 0,
+          },
+        ],
+      },
+    },
+  };
+}
+
+function reportForBase(
   month: string,
   timezone: string,
   empty: boolean,
@@ -64,8 +174,27 @@ function reportFor(
     },
   };
 }
-export async function installReportsFixtures(page: Page) {
+
+// The rich ledger swaps only the sections in: the period, status and
+// generation envelope stay the thin fixture's, so both variants share one
+// identity and the assertions read the composition's rendering of the
+// sections alone.
+function reportFor(
+  month: string,
+  timezone: string,
+  empty: boolean,
+  rich = false,
+): MonthlyReport {
+  const report = reportForBase(month, timezone, empty);
+  return rich && !empty ? { ...report, sections: richSections(month) } : report;
+}
+
+export async function installReportsFixtures(
+  page: Page,
+  opts: { rich?: boolean } = {},
+) {
   const fixture = {
+    rich: opts.rich ?? false,
     failures: new Set<string>(),
     holds: new Map<string, Promise<void>>(),
     requests: [] as string[],
@@ -114,6 +243,7 @@ export async function installReportsFixtures(page: Page) {
       month,
       timezone,
       fixture.empty || !["2026-08", "2026-09"].includes(month),
+      fixture.rich,
     );
     const [year, number] = month.split("-").map(Number);
     const range = Array.from({ length: months }, (_, index) =>

@@ -53,6 +53,10 @@ html:root[data-language="almanac"] {
   --tile-shadow: none;
   --tile-shadow-hover: none;
   --tile-rim: none;
+  /* The shared chrome's paper mix (ReportReceipt's receipt paper,
+     MediaAssetCard's cover tint) reads the Almanac paper, not the app's
+     Grapher-navy default, so muted ink keeps its contrast on it. */
+  --surface-1: var(--almanac-paper);
 
   /* Domain mark colours, valued for the charcoal paper. The vermilion/slate
      pair carries the identity; the series families keep their hues from the
@@ -132,6 +136,7 @@ html:root[data-language="almanac"][data-theme="light"] {
   --tile-shadow: none;
   --tile-shadow-hover: none;
   --tile-rim: none;
+  --surface-1: var(--almanac-paper);
 
   /* Domain mark colours, valued for the warm paper: darkened series hues so
      each mark holds 3:1 on cream, with the vermilion/slate pair leading. */
