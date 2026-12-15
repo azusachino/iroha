@@ -17,6 +17,7 @@ import GrapherReports from "./grapher/Reports.svelte";
 import GrapherShell from "./grapher/Shell.svelte";
 import GrapherSleep from "./grapher/Sleep.svelte";
 import GrapherToday from "./grapher/Today.svelte";
+import AlmanacActivities from "./almanac/Activities.svelte";
 import AlmanacShell from "./almanac/Shell.svelte";
 import AlmanacToday from "./almanac/Today.svelte";
 
@@ -52,8 +53,12 @@ export const ALMANAC_THEME: ThemeDefinition<ThemeComponents> = {
   identity: THEME_IDENTITIES.almanac,
   implementation: "preview",
   primitives: { periodControl: { appearance: "almanac" } },
-  routes: ["today"],
-  components: { today: AlmanacToday, shell: AlmanacShell },
+  routes: ["today", "activities"],
+  components: {
+    today: AlmanacToday,
+    activities: AlmanacActivities,
+    shell: AlmanacShell,
+  },
 };
 
 export const THEME_DEFINITIONS: readonly ThemeDefinition<ThemeComponents>[] = [

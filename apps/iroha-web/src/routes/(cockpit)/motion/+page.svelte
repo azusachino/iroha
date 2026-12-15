@@ -3,11 +3,21 @@
   import PeriodSelector from "@iroha/shared/components/PeriodSelector.svelte";
   import PeriodToolbar from "@iroha/shared/components/PeriodToolbar.svelte";
   import LoadingBoundary from "$lib/components/LoadingBoundary.svelte";
-  import GrapherActivities from "@iroha/shared/theme-ui/grapher/Activities.svelte";
+  import { getThemeComponent } from "@iroha/shared/theme-ui/registry";
+  import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
 
   import { createMotionState } from "./motion-state.svelte";
 
   const m = createMotionState();
+
+  // The registry resolves the Activities composition for the current design
+  // language: Almanac's when selected, Grapher's otherwise. The data and the
+  // contract stay here; only the composition varies.
+  const themeContext = useTheme();
+  const language = $derived(themeContext ? themeContext.language() : "grapher");
+  const ActivitiesComposition = $derived(
+    getThemeComponent(language, "activities"),
+  );
 </script>
 
 <svelte:head>
@@ -20,8 +30,8 @@
     preserveLayout
     label="Loading activities…"
   >
-    <GrapherActivities
-      theme="grapher"
+    <ActivitiesComposition
+      theme={language}
       activities={m.activities}
       displaySummary={m.displaySummary}
       summaryLoading={m.summaryResource.loading}
@@ -99,7 +109,7 @@
           />
         </PeriodToolbar>
       {/snippet}
-    </GrapherActivities>
+    </ActivitiesComposition>
   </LoadingBoundary>
   {#if m.canLoadMore}
     <div
