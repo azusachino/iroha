@@ -2,11 +2,10 @@
   // The Overview's activity calendar in Almanac: the shared
   // `ActivityHeatmap` in a ruled section with its active-day count. The
   // heatmap component stays shared — this wrapper only dresses it onto the
-  // paper through the almanac tokens: square cells, the empty level on the
-  // soft rule tone instead of the host's bluish `surface-2` that rendered
-  // faint on the warm paper (the slice-57 shell round's finding), the
-  // accent ramp over it with no glow, so the calendar reads on cream and
-  // charcoal in both modes.
+  // paper through the almanac tokens: square cells, the empty level as the
+  // ink-washed rule tone — past 3:1 against the paper in both modes, the
+  // slice-63 fix round's finding — and the accent ramp over it with no
+  // glow, so the calendar reads on cream and charcoal in both modes.
   import type { ActivityActiveDay } from "../../domain/activity";
   import ActivityHeatmap from "../components/ActivityHeatmap.svelte";
   import { formatMetricValue } from "../../format/format";
@@ -15,32 +14,36 @@
   let {
     days,
     endDay,
+    activeDayCount,
   }: {
     days: ActivityActiveDay[];
     endDay: string;
+    activeDayCount: number;
   } = $props();
-
-  // The same count line Grapher's panel meta shows.
-  const activeDayCount = $derived(
-    days.filter((day) => day.activity_count > 0).length,
-  );
 </script>
 
 <div class="almanac-calendar">
   <RuledSection label="Activity calendar">
     <div class="section-head">
-      <span class="section-meta"
-        >{formatMetricValue(activeDayCount, "count")} active days</span
-      >
+      <span class="section-meta">
+        {formatMetricValue(activeDayCount, "count")} active days
+      </span>
     </div>
-    <ActivityHeatmap {days} endDay={endDay} title="Activity calendar" embedded />
+    <ActivityHeatmap {days} {endDay} title="Activity calendar" embedded />
   </RuledSection>
 </div>
 
 <style>
-  /* The wrapper stays out of the host grid's layout. */
+  /* The wrapper stays out of the host grid's layout and anchors the cell
+     ramp: every level mixes over one base tone, ink-washed past 3:1
+     against the paper in both modes. */
   .almanac-calendar {
     display: contents;
+    --almanac-cell-base: color-mix(
+      in srgb,
+      var(--almanac-ink-muted) 70%,
+      var(--almanac-rule-soft)
+    );
   }
 
   .section-head {
@@ -66,14 +69,14 @@
   }
 
   .almanac-calendar :global(.activity-heatmap .cell[data-level="0"]) {
-    background: var(--almanac-rule-soft);
+    background: var(--almanac-cell-base);
   }
 
   .almanac-calendar :global(.activity-heatmap .cell[data-level="1"]) {
     background: color-mix(
       in srgb,
       var(--almanac-accent) 35%,
-      var(--almanac-rule-soft)
+      var(--almanac-cell-base)
     );
   }
 
@@ -81,7 +84,7 @@
     background: color-mix(
       in srgb,
       var(--almanac-accent) 58%,
-      var(--almanac-rule-soft)
+      var(--almanac-cell-base)
     );
   }
 
@@ -89,7 +92,7 @@
     background: color-mix(
       in srgb,
       var(--almanac-accent) 82%,
-      var(--almanac-rule-soft)
+      var(--almanac-cell-base)
     );
   }
 

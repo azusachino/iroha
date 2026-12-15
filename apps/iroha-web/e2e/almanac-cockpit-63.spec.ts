@@ -16,6 +16,7 @@ import { expect, test, type Page, type ViewportSize } from "@playwright/test";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { inspectPilotCharts } from "./pilot-charts";
 import { measureRenderedContrast } from "./rendered-contrast";
+import { contrastRatio, parseComputedColor } from "./color-contrast";
 
 // When E2E_SHOTS_DIR is set, the capture tests write their full-page
 // screenshots there, so a review can see the Almanac Overview without
@@ -142,24 +143,32 @@ test("almanac stored: Overview renders the Almanac composition, its band figures
     .first();
   await expect(calendar).toBeVisible();
   await expect(composition.getByText("2 active days")).toBeVisible();
-  // Light paper: the empty cell is the soft rule tone (not the host's
-  // bluish surface-2 it faintly rendered with before), a populated cell
-  // mixes the vermilion accent over it.
-  const emptyCell = calendar
-    .locator('.heatmap-grid .cell[data-level="0"]:not(.empty)')
-    .first();
-  await expect(emptyCell).toBeVisible();
-  expect(
-    await emptyCell.evaluate((cell) => getComputedStyle(cell).backgroundColor),
-  ).toBe("rgb(217, 208, 188)");
-  const activeCell = calendar
-    .locator('.heatmap-grid .cell[data-level="1"]:not(.empty)')
-    .first();
-  await expect(activeCell).toBeVisible();
-  // Chromium serializes the srgb mix through color-mix's resolution.
-  expect(
-    await activeCell.evaluate((cell) => getComputedStyle(cell).backgroundColor),
-  ).toBe("color(srgb 0.800196 0.597451 0.521765)");
+  // Light paper: the empty cell is the ink-washed rule tone (not the
+  // host's bluish surface-2 it faintly rendered with before), a populated
+  // cell mixes the vermilion accent over that base — and both levels hold
+  // 3:1 non-text contrast against the paper (the fix round's finding: the
+  // soft rule alone measured 1.34:1 here).
+  const paper = await composition.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  for (const [level, expected] of [
+    [0, "color(srgb 0.54902 0.521961 0.468235)"],
+    [1, "color(srgb 0.603922 0.406529 0.346902)"],
+  ] as const) {
+    const cell = calendar
+      .locator(`.heatmap-grid .cell[data-level="${level}"]:not(.empty)`)
+      .first();
+    await expect(cell).toBeVisible();
+    // Chromium serializes the srgb mix through color-mix's resolution.
+    const paint = await cell.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+    expect(paint, `level ${level} cell paint`).toBe(expected);
+    expect(
+      contrastRatio(parseComputedColor(paint), parseComputedColor(paper)),
+      `level ${level} cell vs light paper`,
+    ).toBeGreaterThanOrEqual(3);
+  }
 
   // The monthly distance window: the fixture's second month sits outside
   // the 12-month window, so the single-month note shows — then 24M widens
@@ -314,7 +323,7 @@ test("almanac stored, empty records: every section states its empty signal", asy
   ).toBeVisible();
 });
 
-test("almanac stored 390px dark: nothing overflows and the calendar reads on charcoal", async ({
+test("almanac stored 390px dark: nothing overflows and the composition reads Almanac tones", async ({
   page,
 }) => {
   await installOverviewFixtures(page);
@@ -337,18 +346,66 @@ test("almanac stored 390px dark: nothing overflows and the calendar reads on cha
     "the page does not overflow inline",
   ).toBeLessThanOrEqual(overflow.client);
 
-  // Dark charcoal paper: the empty cell is the dark soft rule tone.
+  // Dark charcoal paper: the empty cell is the ink-washed rule tone, and
+  // levels 0 and 1 hold 3:1 against the charcoal (the fix round's finding:
+  // the soft rule alone measured 1.50:1 here).
   const calendar = page
     .getByRole("region", { name: "Activity calendar", exact: true })
     .first();
   await expect(calendar).toBeVisible();
-  const emptyCell = calendar
-    .locator('.heatmap-grid .cell[data-level="0"]:not(.empty)')
-    .first();
-  await expect(emptyCell).toBeVisible();
+  const paperDark = await composition.evaluate(
+    (el) => getComputedStyle(el).backgroundColor,
+  );
+  for (const [level, expected] of [
+    [0, "color(srgb 0.515686 0.485098 0.417255)"],
+    [1, "color(srgb 0.653627 0.455314 0.379647)"],
+  ] as const) {
+    const cell = calendar
+      .locator(`.heatmap-grid .cell[data-level="${level}"]:not(.empty)`)
+      .first();
+    await expect(cell).toBeVisible();
+    const paint = await cell.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+    expect(paint, `level ${level} cell paint`).toBe(expected);
+    expect(
+      contrastRatio(parseComputedColor(paint), parseComputedColor(paperDark)),
+      `level ${level} cell vs dark paper`,
+    ).toBeGreaterThanOrEqual(3);
+  }
+
+  // Grapher's generic tokens resolve to Almanac tones inside the
+  // composition (the fix round's findings): the shared heatmap's scroll
+  // hint reads ink-muted, not the host's slate rgb(148, 163, 184).
+  const scrollHint = composition.locator(".scroll-hint");
+  await expect(scrollHint).toBeVisible();
+  expect(await scrollHint.evaluate((el) => getComputedStyle(el).color)).toBe(
+    "rgb(163, 154, 134)",
+  );
+
+  // The recent-movement table's header rule is the soft hairline, not the
+  // host's navy rgb(36, 48, 71).
+  const movement = page.getByRole("table", { name: "Recent movement" });
+  await expect(movement).toBeVisible();
   expect(
-    await emptyCell.evaluate((cell) => getComputedStyle(cell).backgroundColor),
+    await movement
+      .getByRole("columnheader", { name: "Date" })
+      .evaluate((el) => getComputedStyle(el).borderBottomColor),
   ).toBe("rgb(58, 53, 42)");
+
+  // The shared chart draws with Almanac tones too: widen to 24M so the
+  // monthly chart renders, then read the axis-label colour the chart
+  // rendered with — ink-muted, not the host slate rgb(148, 163, 184).
+  await page
+    .getByRole("region", { name: "Last 12 months" })
+    .getByRole("button", { name: "24M: Last 24 months", exact: true })
+    .click();
+  const chartsDark = await page.evaluate(inspectPilotCharts);
+  const distanceDark = chartsDark.charts.find((chart) =>
+    chart.series.some((series) => series.name === "Distance"),
+  );
+  expect(distanceDark).toBeTruthy();
+  expect(distanceDark!.xAxis[0]?.axisLabelColor).toBe("#a39a86");
 
   // The mode's own paint holds contrast on the paper.
   await expect

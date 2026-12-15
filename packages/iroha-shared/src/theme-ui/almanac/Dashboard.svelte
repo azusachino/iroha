@@ -20,12 +20,12 @@
   import DashboardCalendar from "./DashboardCalendar.svelte";
   import DashboardSportList from "./DashboardSportList.svelte";
   import DashboardRecentMovement from "./DashboardRecentMovement.svelte";
-  import {
-    formatDistance,
-    formatHumanDuration,
-    formatMetricValue,
-  } from "../../format/format";
+  import { formatDistance } from "../../format/format";
   import { formatMonth } from "../../format/month";
+  import {
+    dashboardBandExploreLinks,
+    dashboardBandFigures,
+  } from "./dashboard-band";
   import {
     DASHBOARD_PERIODS as periods,
     dashboardView,
@@ -74,37 +74,12 @@
     }),
   );
 
-  // The period band's figures: the primary period distance with its
-  // activity-and-duration line, then one figure per secondary reading
-  // (movement, sleep, library) — the same values and wording Grapher's
-  // focal band shows.
-  const figures = $derived.by(() => [
-    {
-      key: "primary",
-      label: "Period distance",
-      value: view.primaryDistanceValue,
-      context:
-        view.periodActivityCount > 0
-          ? `${formatMetricValue(view.periodActivityCount, "count")} ${view.periodActivityCount === 1 ? "activity" : "activities"} · ${formatHumanDuration(view.periodDurationS)}`
-          : "No recorded movement in this window",
-    },
-    ...view.secondaryItems.map((item, index) => ({
-      key: `secondary-${index}`,
-      label: item.label,
-      value: item.value,
-      context: item.detail,
-    })),
-  ]);
-
-  // The band's explore links keep Grapher's names and destinations.
-  const exploreItems = $derived(
-    view.secondaryItems
-      .filter((item) => item.href != null && item.linkLabel != null)
-      .map((item) => ({
-        href: item.href as string,
-        linkLabel: item.linkLabel as string,
-      })),
-  );
+  // The period band's figures — the primary period distance, then the
+  // secondary readings — and its explore links, derived once from the
+  // shared view model in `dashboard-band.ts` with Grapher's exact values
+  // and wording.
+  const figures = $derived(dashboardBandFigures(view));
+  const exploreItems = $derived(dashboardBandExploreLinks(view));
 </script>
 
 <section
@@ -134,9 +109,9 @@
     {/if}
 
     <div class="head-link-row">
-      <a class="head-link" href="/motion"
-        >Open movement archive <span aria-hidden="true">→</span></a
-      >
+      <a class="head-link" href="/motion">
+        Open movement archive <span aria-hidden="true">→</span>
+      </a>
     </div>
 
     <Rule variant="double" />
@@ -151,7 +126,11 @@
       onPeriod={(months) => (period = months)}
     />
 
-    <DashboardCalendar days={activeDays} endDay={heatmapEndDay} />
+    <DashboardCalendar
+      days={activeDays}
+      endDay={heatmapEndDay}
+      activeDayCount={view.activeDayCount}
+    />
 
     <div class="panels">
       <RuledSection label="Monthly distance">
@@ -171,9 +150,7 @@
         {#if view.activeMonths.length >= 2}
           <div class="trend-chart">
             <BarChart
-              categories={view.monthly.map((bucket) =>
-                formatMonth(bucket.key),
-              )}
+              categories={view.monthly.map((bucket) => formatMonth(bucket.key))}
               primary={{
                 name: "Distance",
                 values: view.monthly.map((bucket) => bucket.distance_m / 1000),
@@ -187,9 +164,9 @@
           </div>
         {:else if view.activeMonths.length === 1}
           <p class="note">
-            Single active month: {formatMonth(
-              view.activeMonths[0].key,
-            )} with {formatDistance(view.activeMonths[0].distance_m)}.
+            Single active month: {formatMonth(view.activeMonths[0].key)} with {formatDistance(
+              view.activeMonths[0].distance_m,
+            )}.
           </p>
         {:else}
           <p class="note">No recorded distance in this window.</p>
@@ -198,9 +175,9 @@
 
       <RuledSection label="By activity">
         <div class="section-head">
-          <a class="head-link" href="/motion"
-            >All records <span aria-hidden="true">→</span></a
-          >
+          <a class="head-link" href="/motion">
+            All records <span aria-hidden="true">→</span>
+          </a>
         </div>
         <DashboardSportList sports={view.sports} {onOpenSport} />
       </RuledSection>
@@ -208,9 +185,9 @@
 
     <RuledSection label="Recent movement">
       <div class="section-head">
-        <a class="head-link" href="/motion"
-          >Browse archive <span aria-hidden="true">→</span></a
-        >
+        <a class="head-link" href="/motion">
+          Browse archive <span aria-hidden="true">→</span>
+        </a>
       </div>
       <DashboardRecentMovement {activities} {onOpenActivity} />
     </RuledSection>
@@ -238,6 +215,17 @@
     background: var(--almanac-paper);
     color: var(--almanac-ink);
     font-family: var(--almanac-font-serif);
+    /* The shared charts and tables inside the composition read the host's
+       generic tokens (--text, --text-muted, --border, --surface-2). Scoped
+       here, on the composition's root element, they resolve to Almanac
+       tones in both modes — the values themselves flip with the almanac
+       tokens — so no shared component is forked and the host app and the
+       public archive keep their own values. The broadsheet is flat: the
+       raised surface is the paper behind a hairline rim. */
+    --text: var(--almanac-ink);
+    --text-muted: var(--almanac-ink-muted);
+    --border: var(--almanac-rule-soft);
+    --surface-2: var(--almanac-paper);
   }
 
   .almanac-dashboard > * {
