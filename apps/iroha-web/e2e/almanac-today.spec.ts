@@ -13,8 +13,8 @@
 // Fixtures live in almanac-today-fixtures.ts.
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { installPilotFixtures } from "./pilot-fixtures";
 import { installAlmanacTodayFixtures } from "./almanac-today-fixtures";
+import { installNightFixtures } from "./night-fixtures";
 import { measureRenderedContrast } from "./rendered-contrast";
 
 // When E2E_SHOTS_DIR is set, the capture tests write the two Almanac Today
@@ -423,24 +423,25 @@ test("Today under Almanac holds rendered text contrast in light and dark", async
   }
 });
 
-test("another cockpit route still renders Grapher's composition under Almanac", async ({
+test("every cockpit route renders its own language's composition under Almanac", async ({
   page,
 }) => {
-  // Motion is Almanac's own composition since slice 59 and Overview is
-  // since slice 63, so the unported route this case walks is Night
-  // (Sleep), whose overview read the pilot fixtures serve.
-  await installPilotFixtures(page, "overview");
+  // Slice 50 pinned Motion, slice 63 pinned Overview and this case walked
+  // Night as the last unported route still rendering Grapher's composition
+  // under Almanac. Slice 65 completed the port — every cockpit route owns
+  // an Almanac composition — so the case now walks Night asserting the
+  // merged contract: its own composition, exactly one h1, and none of
+  // another page's composition (Today's nameplate) bleeding in.
+  await installNightFixtures(page);
   await storeAlmanac(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/night");
 
-  const header = page.getByRole("region", {
-    name: "Night header",
-    exact: true,
-  });
-  await expect(header).toBeVisible();
-  const nightH1 = header.getByRole("heading", { name: "Night" });
+  await expect(
+    page.locator('[data-composition="almanac-sleep"]'),
+  ).toBeVisible();
+  const nightH1 = page.getByRole("heading", { name: "Night" });
   await expect(nightH1).toBeVisible();
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(

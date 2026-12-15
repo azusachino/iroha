@@ -152,8 +152,8 @@ test("almanac stored: Overview renders the Almanac composition, its band figures
     (el) => getComputedStyle(el).backgroundColor,
   );
   for (const [level, expected] of [
-    [0, "color(srgb 0.54902 0.521961 0.468235)"],
-    [1, "color(srgb 0.603922 0.406529 0.346902)"],
+    [0, "color(srgb 0.527059 0.497255 0.435294)"],
+    [1, "color(srgb 0.589647 0.390471 0.32549)"],
   ] as const) {
     const cell = calendar
       .locator(`.heatmap-grid .cell[data-level="${level}"]:not(.empty)`)
