@@ -15,12 +15,15 @@ import (
 	"gorm.io/gorm"
 )
 
+// One observation per source and night start: a later push of the same night
+// (same start, later end) updates it instead of adding a second observation.
+// The wake date pins the calendar night; two sources' copies of one night keep
+// separate observations and the session match below unites them.
 func sleepSessionSourceKey(session observations.Sleep) string {
 	return strings.Join([]string{
 		session.Source,
 		session.WakeDate.Format("2006-01-02"),
 		session.StartedAt.Format(time.RFC3339Nano),
-		session.EndedAt.Format(time.RFC3339Nano),
 	}, "|")
 }
 
@@ -61,10 +64,17 @@ func (s *Service) persistSleepSession(tx *gorm.DB, rawFile models.RawFile, sessi
 		return result.Error
 	}
 	if sessionID == uuid.Nil {
-		// Look for an existing sleep session with matching started_at and ended_at
-		// (e.g. across Health Auto Export and native Apple Health export).
+		// One canonical session per night: match by overlapping intervals on the
+		// same wake date, so a later push (same start, later end) extends that
+		// night in place and an HAE and a native-export copy of one night share
+		// the session. Exact end matching forked a second session for every
+		// later push and left the earlier one standing (slice 69); a genuine nap
+		// does not overlap the night and stays its own session.
 		var matchingSession models.SleepSession
-		matchRes := tx.Where("started_at = ? and ended_at = ?", session.StartedAt, session.EndedAt).First(&matchingSession)
+		matchRes := tx.Where(
+			"wake_date = ? and started_at < ? and ended_at > ?",
+			session.WakeDate, session.EndedAt, session.StartedAt,
+		).Order("started_at").First(&matchingSession)
 		if matchRes.Error == nil {
 			sessionID = matchingSession.ID
 		} else if !errors.Is(matchRes.Error, gorm.ErrRecordNotFound) {

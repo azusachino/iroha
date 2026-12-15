@@ -112,7 +112,10 @@ func TestSleepSessionSourceKeyAndContentHash(t *testing.T) {
 	}
 
 	key := sleepSessionSourceKey(session)
-	if want := "Watch|2024-01-02|2024-01-01T22:00:00-07:00|2024-01-02T06:00:00-07:00"; key != want {
+	// The key names the source and the night's start, not the end: a later
+	// push of the same night (same start, later end) updates the observation
+	// instead of adding one (slice 69).
+	if want := "Watch|2024-01-02|2024-01-01T22:00:00-07:00"; key != want {
 		t.Errorf("sleepSessionSourceKey = %q, want %q", key, want)
 	}
 	hash := sleepSessionContentHash(session)
