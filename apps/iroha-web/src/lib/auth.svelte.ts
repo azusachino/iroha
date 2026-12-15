@@ -37,12 +37,26 @@ function apply(session: AuthSession): void {
       : "login";
 }
 
+// At most one session read in flight: the public layout and the public root
+// page both ask on first load, and they share that request instead of paying
+// for it twice. A call after the shared read settled starts a fresh read, so
+// the cockpit's per-mount reads and the login dialog's "Try again" keep
+// re-asking the server as they do today.
+let sessionRead: Promise<void> | null = null;
+
 export async function loadSession(): Promise<void> {
-  try {
-    apply(await getAuthSession());
-  } catch {
-    auth.status = "error";
+  if (!sessionRead) {
+    sessionRead = (async () => {
+      try {
+        apply(await getAuthSession());
+      } catch {
+        auth.status = "error";
+      } finally {
+        sessionRead = null;
+      }
+    })();
   }
+  return sessionRead;
 }
 
 export async function login(username: string, password: string) {

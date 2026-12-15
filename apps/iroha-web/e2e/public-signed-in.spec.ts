@@ -138,3 +138,40 @@ test("the public first load asks once for the session and loads no cockpit chunk
     [...assets, ...linked].filter((url) => url && cockpitAsset.test(url)),
   ).toEqual([]);
 });
+
+test("the public root asks once for the session before any answer lands", async ({
+  page,
+}) => {
+  // On / the signed-in answer sends the owner to /today, whose cockpit layout
+  // then asks for the session again — its own read, out of scope here. The
+  // count below therefore covers only the reads the public load issues
+  // before the first answer: held open, so a duplicate read (the layout and
+  // the root page each asking) shows up as 2 and a redirect cannot race it.
+  let sessionRequests = 0;
+  let release!: () => void;
+  const firstAnswer = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await installPilotFixtures(page, "public");
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/v1/auth/session") {
+      sessionRequests += 1;
+    }
+  });
+  await page.route("**/api/v1/auth/session", async (route) => {
+    await firstAnswer;
+    return route.fulfill({ json: signedIn });
+  });
+
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Activities", exact: true }),
+  ).toBeVisible();
+
+  expect(
+    sessionRequests,
+    "the public layout and the public root page share one session read",
+  ).toBe(1);
+
+  release();
+});
