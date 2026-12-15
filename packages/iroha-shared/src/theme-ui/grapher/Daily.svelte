@@ -11,6 +11,13 @@
   import RingGauge from "../components/RingGauge.svelte";
   import BarChart from "../components/BarChart.svelte";
   import PeriodDrill from "../components/PeriodDrill.svelte";
+  import {
+    axisLabel,
+    dailyStepsLabel,
+    figureValue,
+    shortSeriesSummary,
+    summaryFigures,
+  } from "../components/daily-view-helpers";
 
   const SERIES_CHART_MIN_POINTS = 3;
 
@@ -34,96 +41,35 @@
     chrono.length < SERIES_CHART_MIN_POINTS,
   );
 
-  function display(value: number | null | undefined, digits = 0): string {
-    if (value == null || !Number.isFinite(value)) return "—";
-    return value.toLocaleString(undefined, {
-      maximumFractionDigits: digits,
-      minimumFractionDigits: digits,
-    });
-  }
+  // The focal band and the short-series note state the shared summary
+  // derivation verbatim — Grapher adds no wording of its own, only the
+  // FocalBand mapping — so either language can change the words in one
+  // place.
+  const summary = $derived(summaryFigures(chrono, gran));
 
-  function axisLabel(label: string): string {
-    if (gran !== "day") return label;
-    const date = new Date(`${label}T00:00:00Z`);
-    return `${date.getUTCMonth() + 1}/${date.getUTCDate()}`;
-  }
-
-  const primaryMetric = $derived<FocalPrimaryMetric>({
-    label: gran === "day" ? "Latest day steps" : "Latest period steps",
-    value: latest?.steps == null ? "—" : display(latest.steps),
-    unit:
-      latest?.steps == null ? undefined : gran === "day" ? "steps" : "steps/d",
-    detail: latest ? latest.label : undefined,
+  const primaryMetric = $derived.by<FocalPrimaryMetric>(() => {
+    const steps = summary.figures.find((figure) => figure.key === "steps");
+    return {
+      label: steps?.label ?? dailyStepsLabel(gran),
+      value: steps?.value ?? "—",
+      unit: latest?.steps == null ? undefined : steps?.unit,
+      detail: latest?.label,
+    };
   });
 
-  const secondaryItems = $derived.by<FocalSecondaryItem[]>(() => {
-    if (!latest) return [];
-    const items: FocalSecondaryItem[] = [];
+  const secondaryItems = $derived<FocalSecondaryItem[]>(
+    summary.figures
+      .filter((figure) => figure.key !== "steps")
+      .map((figure) => ({
+        label: figure.label,
+        value: figure.value,
+        detail: figure.sub,
+      })),
+  );
 
-    if (latest.distance != null) {
-      items.push({
-        label: "Distance",
-        value: `${display(latest.distance, 1)} km`,
-        detail: latest.label,
-      });
-    }
+  const focalEmptyNote = $derived(summary.empty);
 
-    if (latest.moveClosedPct != null) {
-      items.push({
-        label: "Move closure",
-        value: `${Math.round(latest.moveClosedPct)}%`,
-        detail: latest.label,
-      });
-    }
-
-    if (latest.resting_hr != null) {
-      items.push({
-        label: "Resting HR",
-        value: `${display(latest.resting_hr, 1)} bpm`,
-        detail: latest.label,
-      });
-    } else if (latest.hrv_sdnn != null) {
-      items.push({
-        label: "HRV (SDNN)",
-        value: `${display(latest.hrv_sdnn, 1)} ms`,
-        detail: latest.label,
-      });
-    }
-
-    return items;
-  });
-
-  const focalEmptyNote = $derived.by(() => {
-    if (chrono.length === 0)
-      return "No pattern periods recorded in this scope.";
-    if (latest?.steps == null)
-      return "Steps unavailable for the latest period.";
-    return undefined;
-  });
-
-  const shortSeriesSummary = $derived.by(() => {
-    if (chrono.length === 0) {
-      return "No periods recorded in this scope.";
-    }
-    if (chrono.length === 1) {
-      const only = chrono[0];
-      const stepsText =
-        only.steps == null
-          ? "steps unavailable"
-          : `${display(only.steps)} steps`;
-      return `Single period recorded: ${only.label} · ${stepsText}.`;
-    }
-    const [first, second] = chrono;
-    const firstSteps =
-      first.steps == null
-        ? "steps unavailable"
-        : `${display(first.steps)} steps`;
-    const secondSteps =
-      second.steps == null
-        ? "steps unavailable"
-        : `${display(second.steps)} steps`;
-    return `Two periods recorded: ${first.label} (${firstSteps}) and ${second.label} (${secondSteps}).`;
-  });
+  const shortSeriesText = $derived(shortSeriesSummary(chrono));
 </script>
 
 <section
@@ -189,7 +135,7 @@
       {/snippet}
       {#if !useShortSeriesSummary}
         <BarChart
-          categories={chrono.map((item) => axisLabel(item.label))}
+          categories={chrono.map((item) => axisLabel(item.label, gran))}
           primary={{
             name: "Steps",
             values: chrono.map((item) => item.steps),
@@ -206,7 +152,7 @@
           <p class="drill-hint">Use a bar or the period table to zoom in.</p>
         {/if}
       {:else}
-        <EmptyNote text={shortSeriesSummary} />
+        <EmptyNote text={shortSeriesText} />
         {#if drillable && chrono.length > 0}
           <p class="drill-hint">Use the period table below to zoom in.</p>
         {/if}
@@ -253,10 +199,10 @@
                     {item.label}
                   {/if}
                 </td>
-                <td>{display(item.steps)}</td>
-                <td>{display(item.distance, 1)}</td>
-                <td>{display(item.resting_hr, 1)}</td>
-                <td>{display(item.hrv_sdnn, 1)}</td>
+                <td>{figureValue(item.steps)}</td>
+                <td>{figureValue(item.distance, 1)}</td>
+                <td>{figureValue(item.resting_hr, 1)}</td>
+                <td>{figureValue(item.hrv_sdnn, 1)}</td>
                 <td>
                   {item.moveClosedPct == null
                     ? "—"
