@@ -160,9 +160,7 @@ html:root[data-language="almanac"][data-theme="light"] {
   --text-muted: var(--almanac-ink-muted);
 
   /* Domain mark colours, valued for the warm paper: darkened series hues so
-     each mark holds 4.5:1 on cream and on the neutral surface-2 plate the
-     parity block below introduces (the text-drawn marks must read as text,
-     not only as chart marks). The vermilion/slate pair leads. */
+     each mark holds 3:1 on cream, with the vermilion/slate pair leading. */
   --chart-grid: rgb(27 26 23 / 0.14);
   --danger: #b91c1c;
   --mark-teal: #076660;
@@ -170,18 +168,18 @@ html:root[data-language="almanac"][data-theme="light"] {
   --mark-amber: #854d0e;
   --mark-violet: #5b21b6;
   --ring-move: #be123c;
-  --ring-exercise: #166534;
+  --ring-exercise: #15803d;
   --ring-stand: #0369a1;
   --sport-run: #0369a1;
-  --sport-walk: #065f46;
+  --sport-walk: #047857;
   --sport-hike: #456b20;
   --sport-ride: #9a3412;
   --sport-swim: #4338ca;
   --sport-other: #475569;
   --sport-elliptical: #6d28d9;
-  --sport-rowing: #115e59;
+  --sport-rowing: #0f766e;
   --sport-cardio_dance: #be185d;
-  --sport-snow_sports: #0c4a6e;
+  --sport-snow_sports: #0e7490;
   --sport-snowboarding: #075985;
   --sport-stair_climbing: #854d0e;
   --sport-step_training: #78350f;
@@ -197,7 +195,7 @@ html:root[data-language="almanac"][data-theme="light"] {
   --sport-preparation_and_recovery: #1e293b;
   --category-groceries: #3f6212;
   --category-shopping: #be123c;
-  --category-utilities: #155e75;
+  --category-utilities: #0e7490;
   --category-health: #9d174d;
   --category-subscriptions: #076660;
   --sleep-deep: #4338ca;

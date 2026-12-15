@@ -225,6 +225,45 @@ for (const [width, mode] of [
   });
 }
 
+// The verifier's overflow fixture: year scope with two observed currencies
+// at the phone width, where the band folds to two ruled columns. A figure
+// overflowing its own box does not widen the page, so the document-level
+// no-overflow check cannot see it — each band figure must fit its box
+// (scrollWidth <= clientWidth) instead.
+test("almanac stored 390px dark: the year-scope band figures fit their ruled columns", async ({
+  page,
+}) => {
+  await storeAlmanac(page);
+  await installExpensesFixtures(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+
+  await page.goto("/expenses?date=2026");
+
+  const composition = page.locator('[data-composition="almanac-expenses"]');
+  await expect(composition).toHaveCount(2);
+  await expect(
+    composition.first().locator(".stat-row").getByText("USD", { exact: true }),
+  ).toBeVisible();
+
+  const figures = composition.first().locator(".stat-value");
+  const count = await figures.count();
+  expect(count, "the two-currency band renders its figures").toBeGreaterThan(0);
+  for (let index = 0; index < count; index++) {
+    const box = await figures.nth(index).evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+      text: el.textContent?.trim() ?? "",
+    }));
+    expect(
+      box.scroll,
+      `"${box.text}" overflows its figure box`,
+    ).toBeLessThanOrEqual(box.client);
+  }
+
+  await capture(page, "expenses-390-dark-year-band");
+});
+
 for (const { route, name, install } of localPages) {
   for (const [width, mode] of [
     [1280, "light"],
