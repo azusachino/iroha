@@ -131,7 +131,6 @@
     {/each}
   </div>
 
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <figure class="board-figure">
     <svg
       class="board"
@@ -139,7 +138,6 @@
       viewBox="0 0 {spec.width} {spec.height}"
       role="group"
       aria-label={spec.ariaLabel}
-      onkeydown={(event) => event.key === "Escape" && clear()}
     >
       <defs>
         <marker id="{uid}-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto">
