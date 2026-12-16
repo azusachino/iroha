@@ -205,6 +205,8 @@ test("the variant lens lights only its edge kind", async ({ page }) => {
   const board = panel.getByRole("group", {
     name: /archive pipeline from sources/i,
   });
+  // The toolbar rides the first diagram block, outside its svg board.
+  const toolbar = panel.locator(".diagram").first().getByRole("toolbar");
 
   // A pill label rides its edge's g, so the dim class lands there.
   const pillDimmed = (label: string) =>
@@ -213,12 +215,12 @@ test("the variant lens lights only its edge kind", async ({ page }) => {
       .evaluate((el) => el.closest("g")?.classList.contains("dim") ?? true);
 
   // "All" lights both the primary haul and the gate path.
-  await board.getByRole("button", { name: "All", exact: true }).click();
+  await toolbar.getByRole("button", { name: "All", exact: true }).click();
   expect(await pillDimmed("parser version")).toBe(false);
   expect(await pillDimmed("sanitize")).toBe(false);
 
   // The privacy-gate lens dims the primary haul and lights the gate path.
-  await board
+  await toolbar
     .getByRole("button", { name: "Privacy gate", exact: true })
     .click();
   expect(await pillDimmed("parser version")).toBe(true);
