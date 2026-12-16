@@ -111,15 +111,11 @@
     gap: 0.25rem;
     padding: 0.75rem;
     border: 1px solid var(--border);
-    border-radius: calc(var(--radius) - 3px);
-    background: color-mix(in srgb, var(--surface-2) 70%, transparent);
-  }
-  /* Almanac: the totals read as ruled boxes on the paper — no glass
-     surface, which Grapher's surface mix would leave on the broadsheet. */
-  :global([data-language="almanac"]) .stage-summary div {
-    border-color: var(--almanac-rule-soft);
-    border-radius: 0;
-    background: var(--almanac-paper);
+    border-radius: var(--plate-radius, calc(var(--radius) - 3px));
+    background: var(
+      --plate-surface,
+      color-mix(in srgb, var(--surface-2) 70%, transparent)
+    );
   }
   .stage-summary span,
   .stage-summary small {

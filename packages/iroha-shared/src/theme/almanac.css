@@ -225,6 +225,22 @@ html:root[data-language="almanac"][data-theme="light"] [data-shell="almanac"] {
   --text-muted: var(--almanac-ink-muted);
 }
 
+/* Host-page surfaces under the shell that paint a deliberate Almanac
+   choice the generic parity layer cannot express: the night detail's
+   stage-total boxes read as ruled plates — solid paper, square corners —
+   rather than the neutral layer's translucent surface-2 wash, and the nap
+   badge reads the slate accent-2 the shared sleep summaries paint naps
+   with, never Grapher's hardcoded violet. Host rules consume these tokens
+   through var() fallbacks valued with Grapher's own paint, so under the
+   default language nothing here resolves and Grapher renders exactly its
+   values; on the broadsheet the Almanac value wins. Both values reference
+   the primitives, so light and dark follow the document's data-theme. */
+[data-shell="almanac"] {
+  --plate-surface: var(--almanac-paper);
+  --plate-radius: 0px;
+  --nap-badge-ink: var(--accent-2);
+}
+
 /* The command palette and the auth dialog render outside the shell subtree
    (siblings of the shell in the cockpit layout), so the shell scope cannot
    reach them by inheritance. A rendered surface that carries
