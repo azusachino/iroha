@@ -1,17 +1,25 @@
 <script lang="ts">
   // The Almanac showcase's "How it works" tab (issue #292): the pipeline the
-  // archive is made of, as one ruled section reading left-to-right (stacked
-  // top-to-bottom at the phone width). The stages render from the typed data
-  // in how-it-works.ts; the ordered list is the screen reader's reading
-  // order and the drawn stage numbers and connector arrows are decorative.
-  // The stages and connectors reveal in sequence the first time the view
-  // opens or scrolls into view, through the same reveal helpers the
-  // showcase's reveal charts use; a reduced-motion reader gets the final
-  // state at once, and the CSS keeps it static by default (motion is opt-in
-  // under prefers-reduced-motion: no-preference).
+  // archive is made of. Slice 74 keeps the five ruled stages as the ordered
+  // list (the screen reader's reading order; the drawn connectors stay
+  // decorative) and adds the Archify-style visual diagrams beside them: the
+  // end-to-end pipeline and the source-priority dataflow render through the
+  // shared PipelineDiagram, and the privacy ledger states what the gate
+  // keeps, trims and strips. The stages reveal in sequence the first time
+  // the view opens or scrolls into view, through the same reveal helpers
+  // the showcase's reveal charts use; a reduced-motion reader gets the
+  // final state at once, and the CSS keeps it static by default (motion is
+  // opt-in under prefers-reduced-motion: no-preference).
   import { onMount } from "svelte";
+  import PipelineDiagram from "./PipelineDiagram.svelte";
   import RuledSection from "./RuledSection.svelte";
-  import { HOW_IT_WORKS_TAB, howItWorksStages } from "./how-it-works";
+  import {
+    HOW_IT_WORKS_TAB,
+    howItWorksStages,
+    pipelineSpec,
+    prioritySpec,
+    privacyDispositions,
+  } from "./how-it-works";
   import {
     observeReveal,
     prefersReducedMotion,
@@ -19,6 +27,21 @@
   } from "../components/reveal-charts";
 
   const stages = howItWorksStages();
+  const pipeline = pipelineSpec();
+  const priority = prioritySpec();
+  const ledger = privacyDispositions();
+  const ledgerSides = [
+    {
+      kind: "kept" as const,
+      head: "Kept",
+      entries: ledger.filter((entry) => entry.kind === "kept"),
+    },
+    {
+      kind: "stripped" as const,
+      head: "Trimmed / stripped",
+      entries: ledger.filter((entry) => entry.kind === "stripped"),
+    },
+  ];
   const panelId = `archive-panel-${HOW_IT_WORKS_TAB.id}`;
 
   // The one-shot reveal: false holds every stage hidden until the list first
@@ -58,12 +81,34 @@
       {/each}
     </ol>
   </RuledSection>
+
+  <RuledSection label="The pipeline, node by node">
+    <PipelineDiagram spec={pipeline} />
+  </RuledSection>
+
+  <RuledSection label="Source priority & the privacy gate">
+    <PipelineDiagram spec={priority} />
+    <dl class="ledger" aria-label="What the privacy gate keeps and strips">
+      {#each ledgerSides as side (side.kind)}
+        <div class="ledger-side" data-kind={side.kind}>
+          <dt class="ledger-head">{side.head}</dt>
+          {#each side.entries as entry (entry.label)}
+            <dd class="ledger-entry">
+              <span class="ledger-label">{entry.label}</span>
+              <span class="ledger-note">{entry.note}</span>
+            </dd>
+          {/each}
+        </div>
+      {/each}
+    </dl>
+  </RuledSection>
 </div>
 
 <style>
   .how {
     display: grid;
     min-inline-size: 0;
+    gap: var(--space-6);
   }
   .lede {
     margin: 0 0 var(--space-4);
@@ -111,6 +156,62 @@
     font-family: var(--almanac-font-serif);
     font-size: 0.9375rem;
     line-height: 1.55;
+    color: var(--almanac-ink-muted);
+    overflow-wrap: anywhere;
+  }
+  .ledger {
+    margin: var(--space-4) 0 0;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+  .ledger-side {
+    min-inline-size: 0;
+    border-block-start: 1px solid var(--almanac-rule-soft);
+    padding-block-start: var(--space-2);
+    display: grid;
+    gap: var(--space-2);
+    align-content: start;
+  }
+  .ledger-head {
+    font-family: var(--font-mono);
+    font-size: var(--type-caption);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--almanac-ink-muted);
+  }
+  .ledger-side[data-kind="kept"] .ledger-label::before {
+    background: var(--mark-teal);
+  }
+  .ledger-side[data-kind="stripped"] .ledger-label::before {
+    background: var(--almanac-accent);
+  }
+  .ledger-entry {
+    margin: 0;
+    display: grid;
+    gap: 0.1rem;
+  }
+  .ledger-label {
+    font-family: var(--almanac-font-serif);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--almanac-ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    overflow-wrap: anywhere;
+  }
+  .ledger-label::before {
+    content: "";
+    inline-size: 8px;
+    block-size: 8px;
+    flex: none;
+  }
+  .ledger-note {
+    font-family: var(--almanac-font-serif);
+    font-size: 0.875rem;
+    line-height: 1.5;
     color: var(--almanac-ink-muted);
     overflow-wrap: anywhere;
   }
@@ -164,6 +265,12 @@
       border-block-end: 1px solid var(--almanac-rule-soft);
       border-inline-end: 1px solid var(--almanac-rule-soft);
       transform: rotate(45deg);
+    }
+  }
+
+  @media (min-width: 640px) {
+    .ledger {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 

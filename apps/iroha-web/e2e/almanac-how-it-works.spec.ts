@@ -141,6 +141,82 @@ test("with reduced motion the stages paint their final state at once", async ({
   }
 });
 
+test("the pipeline diagrams draw with nodes that trace, lock and hop", async ({
+  page,
+}) => {
+  await openAlmanacShowcase(page);
+  await page.getByRole("tab", { name: "How it works" }).click();
+  const panel = howPanel(page);
+  await expect(panel).toBeVisible();
+
+  // Both boards draw from their typed specs; the stage list stays the tab's
+  // only list even beside the diagrams' dl ledgers.
+  await expect(
+    panel.getByRole("group", { name: /archive pipeline from sources/i }),
+  ).toBeVisible();
+  await expect(
+    panel.getByRole("group", { name: /source priority reconciles/i }),
+  ).toBeVisible();
+  await expect(panel.getByRole("list")).toHaveCount(1);
+
+  // Selecting a node locks it and speaks its contract in the passport.
+  const passport = panel.locator(".passport");
+  const gate = panel.getByRole("button", { name: /^Privacy gate\. / });
+  await gate.click();
+  await expect(gate).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    passport.getByRole("heading", { name: "Privacy gate" }),
+  ).toBeVisible();
+  await expect(passport.getByText("Validated snapshot")).toBeVisible();
+
+  // Locking Raw evidence dims the unconnected archive node, keeps the
+  // connected sources lit, and offers its neighborhood as jump chips.
+  await panel.getByRole("button", { name: /^Raw evidence\. / }).click();
+  await expect(
+    panel.getByRole("button", { name: /^This archive\. / }),
+  ).toHaveClass(/dim/);
+  await expect(
+    panel.getByRole("button", { name: /^Apple Health\. / }),
+  ).not.toHaveClass(/dim/);
+  const hop = passport.getByRole("button", { name: "Snapshot cache" });
+  await expect(hop).toHaveCount(1);
+  await hop.click();
+  await expect(
+    passport.getByRole("heading", { name: "Snapshot cache" }),
+  ).toBeVisible();
+
+  // Clear selection resets the passport to its empty state.
+  await passport.getByRole("button", { name: "Clear selection" }).click();
+  await expect(
+    passport.getByText("Select a node to read its contract."),
+  ).toBeVisible();
+});
+
+test("the variant lens lights only its edge kind", async ({ page }) => {
+  await openAlmanacShowcase(page);
+  await page.getByRole("tab", { name: "How it works" }).click();
+  const panel = howPanel(page);
+  await expect(panel).toBeVisible();
+
+  // A pill label rides its edge's g, so the dim class lands there.
+  const pillDimmed = (label: string) =>
+    panel
+      .getByText(label, { exact: true })
+      .evaluate((el) => el.closest("g")?.classList.contains("dim") ?? true);
+
+  // "All" lights both the primary haul and the gate path.
+  await panel.getByRole("button", { name: "All", exact: true }).click();
+  expect(await pillDimmed("parser version")).toBe(false);
+  expect(await pillDimmed("sanitize")).toBe(false);
+
+  // The privacy-gate lens dims the primary haul and lights the gate path.
+  await panel
+    .getByRole("button", { name: "Privacy gate", exact: true })
+    .click();
+  expect(await pillDimmed("parser version")).toBe(true);
+  expect(await pillDimmed("sanitize")).toBe(false);
+});
+
 for (const [width, mode] of [
   [1280, "light"],
   [390, "dark"],
