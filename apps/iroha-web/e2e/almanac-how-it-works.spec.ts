@@ -161,7 +161,7 @@ test("the pipeline diagrams draw with nodes that trace, lock and hop", async ({
   await expect(panel.getByRole("list")).toHaveCount(1);
 
   // Selecting a node locks it and speaks its contract in the passport.
-  const passport = panel.locator(".passport");
+  const passport = panel.locator(".passport").first();
   const gate = board.getByRole("button", { name: /^Privacy gate\. / });
   await gate.click();
   await expect(gate).toHaveAttribute("aria-pressed", "true");
@@ -179,11 +179,14 @@ test("the pipeline diagrams draw with nodes that trace, lock and hop", async ({
   await expect(
     board.getByRole("button", { name: /^Apple Health\. / }),
   ).not.toHaveClass(/dim/);
-  const hop = passport.getByRole("button", { name: "Snapshot cache" });
+  // Two hops downstream the passport offers only the direct neighbors, so
+  // the jump chip is the canonical store the feeds-into row carries.
+  const feedsInto = passport.locator(".chips", { hasText: "Feeds into" });
+  const hop = feedsInto.getByRole("button", { name: "Canonical store" });
   await expect(hop).toHaveCount(1);
   await hop.click();
   await expect(
-    passport.getByRole("heading", { name: "Snapshot cache" }),
+    passport.getByRole("heading", { name: "Canonical store" }),
   ).toBeVisible();
 
   // Clear selection resets the passport to its empty state.
@@ -199,19 +202,23 @@ test("the variant lens lights only its edge kind", async ({ page }) => {
   const panel = howPanel(page);
   await expect(panel).toBeVisible();
 
+  const board = panel.getByRole("group", {
+    name: /archive pipeline from sources/i,
+  });
+
   // A pill label rides its edge's g, so the dim class lands there.
   const pillDimmed = (label: string) =>
-    panel
+    board
       .getByText(label, { exact: true })
       .evaluate((el) => el.closest("g")?.classList.contains("dim") ?? true);
 
   // "All" lights both the primary haul and the gate path.
-  await panel.getByRole("button", { name: "All", exact: true }).click();
+  await board.getByRole("button", { name: "All", exact: true }).click();
   expect(await pillDimmed("parser version")).toBe(false);
   expect(await pillDimmed("sanitize")).toBe(false);
 
   // The privacy-gate lens dims the primary haul and lights the gate path.
-  await panel
+  await board
     .getByRole("button", { name: "Privacy gate", exact: true })
     .click();
   expect(await pillDimmed("parser version")).toBe(true);
