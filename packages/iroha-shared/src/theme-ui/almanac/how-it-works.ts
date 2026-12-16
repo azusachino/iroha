@@ -223,6 +223,29 @@ export function edgePillRect(
   return { x: cx - w / 2, y: route.mid - h / 2, w, h };
 }
 
+/** One edge's render geometry: the orthogonal path plus, for labeled
+ * edges, the pill rectangle (null when the edge is quiet). Pure, so the
+ * unit tests assert the exact boxes the component renders. */
+export interface DrawnEdge {
+  edge: DiagramEdge;
+  path: string;
+  pill: { x: number; y: number; w: number; h: number } | null;
+}
+
+/** Map a spec's edges to the paths and pill boxes the desktop board draws. */
+export function drawnEdgeGeometry(spec: DiagramSpec): DrawnEdge[] {
+  const byId = new Map(spec.nodes.map((node) => [node.id, node]));
+  return spec.edges.map((edge) => {
+    const from = byId.get(edge.from)!;
+    const to = byId.get(edge.to)!;
+    return {
+      edge,
+      path: buildOrthogonalPath(from, to, edge.route),
+      pill: edge.label ? edgePillRect(from, to, edge.route, edge.label) : null,
+    };
+  });
+}
+
 /** The node ids directly wired to `nodeId`: what it receives from, and what
  * it feeds into, in edge order. Unknown ids read as an empty neighborhood. */
 export function connectedNeighborhood(

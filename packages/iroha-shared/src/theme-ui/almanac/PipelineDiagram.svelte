@@ -6,140 +6,47 @@
   // Space) locks it, Escape or "Clear selection" resets, and the Semantic
   // Passport below the board speaks the selected node's contract. Every
   // colour rides an Almanac token, so light and dark parity come from the
-  // theme, and the board is flat and square like the broadsheet.
+  // theme, and the board is flat and square like the broadsheet. The
+  // interaction state lives in pipeline-diagram-state.svelte.ts; this view
+  // renders it and mounts the reduced-motion probe.
   import { onMount } from "svelte";
   import { prefersReducedMotion } from "../components/reveal-charts";
   import {
     DIAGRAM_TONES,
     boundaryRect,
-    buildOrthogonalPath,
-    connectedNeighborhood,
-    edgePillRect,
-    type DiagramEdge,
+    drawnEdgeGeometry,
     type DiagramSpec,
   } from "./how-it-works";
+  import { LENSES, MOTION, PipelineDiagramState } from "./pipeline-diagram-state.svelte";
 
   let { spec }: { spec: DiagramSpec } = $props();
 
   const uid = $props.id();
-
-  // The variant lenses: a lens lights only the edges of its kind (and the
-  // nodes they touch); "All" shows the whole flow.
-  const LENSES = [
-    { id: "all", label: "All", kinds: ["primary", "async", "privacy"] },
-    { id: "primary", label: "Primary", kinds: ["primary"] },
-    { id: "async", label: "Async / backfill", kinds: ["async"] },
-    { id: "privacy", label: "Privacy gate", kinds: ["privacy"] },
-  ] as const;
-  type LensId = (typeof LENSES)[number]["id"];
-  const MOTION = [
-    { label: "Still", live: false },
-    { label: "Live flow", live: true },
-  ] as const;
-
-  let lens = $state<LensId>("all");
-  let live = $state(false);
-  let reduced = $state(false);
-  let previewId = $state<string | null>(null);
-  let lockedId = $state<string | null>(null);
+  const state = new PipelineDiagramState(spec);
+  const drawnEdges = $derived(drawnEdgeGeometry(spec));
 
   onMount(() => {
-    reduced = prefersReducedMotion();
-    if (reduced) live = false;
+    state.reduced = prefersReducedMotion();
+    if (state.reduced) state.live = false;
   });
-
-  const activeId = $derived(lockedId ?? previewId);
-  const selected = $derived(spec.nodes.find((n) => n.id === activeId) ?? null);
-  const neighborhood = $derived(
-    activeId ? connectedNeighborhood(spec, activeId) : null,
-  );
-  const traced = $derived.by(() => {
-    if (!activeId || !neighborhood) return null;
-    const ids = new Set<string>([activeId]);
-    for (const node of neighborhood.upstream) ids.add(node.id);
-    for (const node of neighborhood.downstream) ids.add(node.id);
-    return ids;
-  });
-  const visibleKinds = $derived(
-    new Set(LENSES.find((option) => option.id === lens)!.kinds),
-  );
-  const stackGroups = $derived(
-    spec.lanes
-      .map((lane, stage) => ({
-        lane,
-        stage,
-        nodes: spec.nodes.filter((node) => node.stage === stage),
-      }))
-      .filter((group) => group.nodes.length > 0),
-  );
-
-  function nodeDim(id: string): boolean {
-    if (traced) return !traced.has(id);
-    if (lens === "all") return false;
-    return !spec.edges.some(
-      (edge) =>
-        visibleKinds.has(edge.kind) && (edge.from === id || edge.to === id),
-    );
-  }
-  function edgeDim(edge: DiagramEdge): boolean {
-    if (!visibleKinds.has(edge.kind)) return true;
-    if (traced) return !(traced.has(edge.from) && traced.has(edge.to));
-    return false;
-  }
-  function toggle(id: string): void {
-    lockedId = lockedId === id ? null : id;
-  }
-  function clear(): void {
-    lockedId = null;
-    previewId = null;
-  }
-  function onNodeKey(event: KeyboardEvent, id: string): void {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      toggle(id);
-    }
-    if (event.key === "Escape") clear();
-  }
-  // Window-level Escape: after a passport jump chip moves focus off the
-  // board, the selection must still clear (the passport is inside the same
-  // component, so this stays scoped to this diagram).
-  function onWindowKey(event: KeyboardEvent): void {
-    if (event.key === "Escape" && activeId != null) clear();
-  }
-  // One geometry pass per edge: the orthogonal path plus, for labeled
-  // edges, the pill rectangle (pure `edgePillRect`, so the unit tests
-  // assert the exact boxes this renders).
-  const drawnEdges = $derived(
-    spec.edges.map((edge) => {
-      const from = spec.nodes.find((node) => node.id === edge.from)!;
-      const to = spec.nodes.find((node) => node.id === edge.to)!;
-      return {
-        edge,
-        path: buildOrthogonalPath(from, to, edge.route),
-        pill: edge.label
-          ? edgePillRect(from, to, edge.route, edge.label)
-          : null,
-      };
-    }),
-  );
 </script>
 
-<svelte:window onkeydown={onWindowKey} />
+<svelte:window onkeydown={(event) => state.onWindowKey(event)} />
 
 <div class="diagram">
   <div class="toolbar" role="toolbar" aria-label="Diagram controls">
     <span class="toolbar-label">Lens</span>
     {#each LENSES as option (option.id)}
-      <button type="button" class="chip" aria-pressed={lens === option.id} onclick={() => (lens = option.id)}>
+      <button type="button" class="chip" aria-pressed={state.lens === option.id} onclick={() => (state.lens = option.id)}>
         {option.label}
       </button>
     {/each}
     <span class="motion-controls">
       <span class="toolbar-label">Motion</span>
       {#each MOTION as option (option.label)}
-        <button type="button" class="chip" aria-pressed={live === option.live} disabled={reduced}
-          title={reduced && option.live ? "Live motion is disabled under prefers-reduced-motion" : undefined}
-          onclick={() => (live = option.live)}
+        <button type="button" class="chip" aria-pressed={state.live === option.live} disabled={state.reduced}
+          title={state.reduced && option.live ? "Live motion is disabled under prefers-reduced-motion" : undefined}
+          onclick={() => (state.live = option.live)}
         >
           {option.label}
         </button>
@@ -150,7 +57,7 @@
   <figure class="board-figure">
     <svg
       class="board"
-      class:live
+      class:live={state.live}
       viewBox="0 0 {spec.width} {spec.height}"
       role="group"
       aria-label={spec.ariaLabel}
@@ -173,16 +80,16 @@
         <text class="boundary-label" x={rect.x + 12} y={rect.y + 16}>{boundary.label}</text>
       {/each}
       {#each drawnEdges as item (item.edge.id)}
-        <path class="edge" class:dim={edgeDim(item.edge)} class:dashed={item.edge.dashed} d={item.path}
-          marker-end={edgeDim(item.edge) ? null : `url(#${uid}-arrow)`} />
+        <path class="edge" class:dim={state.edgeDim(item.edge)} class:dashed={item.edge.dashed} d={item.path}
+          marker-end={state.edgeDim(item.edge) ? null : `url(#${uid}-arrow)`} />
       {/each}
       {#each spec.nodes as node (node.id)}
-        <g class="node" class:dim={nodeDim(node.id)} class:active={activeId === node.id} role="button" tabindex="0"
-          aria-pressed={activeId === node.id} aria-label={`${node.label}. ${node.summary}`}
-          style={`--tone:${DIAGRAM_TONES[node.tone]}`} onclick={() => toggle(node.id)}
-          onpointerenter={() => (previewId = node.id)} onpointerleave={() => (previewId = null)}
-          onfocus={() => (previewId = node.id)} onblur={() => (previewId = null)}
-          onkeydown={(event) => onNodeKey(event, node.id)}
+        <g class="node" class:dim={state.nodeDim(node.id)} class:active={state.activeId === node.id} role="button" tabindex="0"
+          aria-pressed={state.activeId === node.id} aria-label={`${node.label}. ${node.summary}`}
+          style={`--tone:${DIAGRAM_TONES[node.tone]}`} onclick={() => state.toggle(node.id)}
+          onpointerenter={() => (state.previewId = node.id)} onpointerleave={() => (state.previewId = null)}
+          onfocus={() => (state.previewId = node.id)} onblur={() => (state.previewId = null)}
+          onkeydown={(event) => state.onNodeKey(event, node.id)}
         >
           <rect class="node-box" x={node.x} y={node.y} width={node.w} height={node.h} />
           <rect class="node-accent" x={node.x} y={node.y} width={node.w} height={3} />
@@ -193,7 +100,7 @@
       {/each}
       {#each drawnEdges as item (item.edge.id)}
         {#if item.pill}
-          <g class="pill" class:dim={edgeDim(item.edge)}>
+          <g class="pill" class:dim={state.edgeDim(item.edge)}>
             <rect x={item.pill.x} y={item.pill.y} width={item.pill.w} height={item.pill.h} />
             <text x={item.pill.x + item.pill.w / 2} y={item.pill.y + item.pill.h / 2 + 3.5}>{item.edge.label}</text>
           </g>
@@ -208,12 +115,12 @@
 
   <!-- The phone stack: same spec, vertical flow, no drawn board. -->
   <div class="stack" aria-label={spec.ariaLabel}>
-    {#each stackGroups as group (group.stage)}
+    {#each state.stackGroups as group (group.stage)}
       <p class="stack-lane">{group.lane}</p>
       {#each group.nodes as node (node.id)}
-        <button type="button" class="stack-node" class:active={activeId === node.id} class:dim={nodeDim(node.id)}
-          aria-pressed={activeId === node.id} style={`--tone:${DIAGRAM_TONES[node.tone]}`}
-          onclick={() => toggle(node.id)}
+        <button type="button" class="stack-node" class:active={state.activeId === node.id} class:dim={state.nodeDim(node.id)}
+          aria-pressed={state.activeId === node.id} style={`--tone:${DIAGRAM_TONES[node.tone]}`}
+          onclick={() => state.toggle(node.id)}
         >
           <span class="stack-tag">{node.tag}</span>
           <span class="stack-label">{node.label}</span>
@@ -224,37 +131,37 @@
   </div>
 
   <div class="passport" aria-live="polite">
-    {#if selected}
+    {#if state.selected}
       <div class="passport-head">
-        <span class="passport-tag">{selected.tag}</span>
-        <h4 class="passport-label">{selected.label}</h4>
-        {#if selected.contract}
-          <span class="passport-contract">{selected.contract}</span>
+        <span class="passport-tag">{state.selected.tag}</span>
+        <h4 class="passport-label">{state.selected.label}</h4>
+        {#if state.selected.contract}
+          <span class="passport-contract">{state.selected.contract}</span>
         {/if}
-        <button type="button" class="chip" onclick={clear}>Clear selection</button>
+        <button type="button" class="chip" onclick={() => state.clear()}>Clear selection</button>
       </div>
-      <p class="passport-summary">{selected.summary}</p>
-      {#if selected.rules.length}
+      <p class="passport-summary">{state.selected.summary}</p>
+      {#if state.selected.rules.length}
         <dl class="passport-rules">
-          {#each selected.rules as rule (rule)}
+          {#each state.selected.rules as rule (rule)}
             <dt>Rule</dt>
             <dd>{rule}</dd>
           {/each}
         </dl>
       {/if}
-      {#if neighborhood && neighborhood.upstream.length}
+      {#if state.neighborhood && state.neighborhood.upstream.length}
         <div class="chips">
           <span class="chips-label">Receives from →</span>
-          {#each neighborhood.upstream as node (node.id)}
-            <button type="button" class="chip" onclick={() => (lockedId = node.id)}>{node.label}</button>
+          {#each state.neighborhood.upstream as node (node.id)}
+            <button type="button" class="chip" onclick={() => (state.lockedId = node.id)}>{node.label}</button>
           {/each}
         </div>
       {/if}
-      {#if neighborhood && neighborhood.downstream.length}
+      {#if state.neighborhood && state.neighborhood.downstream.length}
         <div class="chips">
           <span class="chips-label">Feeds into →</span>
-          {#each neighborhood.downstream as node (node.id)}
-            <button type="button" class="chip" onclick={() => (lockedId = node.id)}>{node.label}</button>
+          {#each state.neighborhood.downstream as node (node.id)}
+            <button type="button" class="chip" onclick={() => (state.lockedId = node.id)}>{node.label}</button>
           {/each}
         </div>
       {/if}
