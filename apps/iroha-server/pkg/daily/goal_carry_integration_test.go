@@ -110,7 +110,9 @@ func TestListCarriesTheLastRecordedRingGoalForward(t *testing.T) {
 	// The carried goal comes from the same rule the closed-ring count uses, so
 	// Patterns cannot disagree with Today: 03-03 (own goal), 03-06 (own goal)
 	// and 03-07 (carried 400 against 420) are closed; 03-04 and 03-05 (200 and
-	// 250 against the carried 300) are not.
+	// 250 against the carried 300) are not. Only the five goal-bearing days
+	// enter the denominator: 03-01 and 03-02 recorded no goal and nothing to
+	// carry, so they are not failed days and must not dilute the share.
 	buckets, err := NewService(db).Aggregates(AggregateFilters{
 		From:        calendarDayPtr(mustCalendarDay(t, "2097-03-01")),
 		To:          calendarDayPtr(mustCalendarDay(t, "2097-04-01")),
@@ -125,9 +127,9 @@ func TestListCarriesTheLastRecordedRingGoalForward(t *testing.T) {
 	if buckets[0].Days != len(days) {
 		t.Fatalf("aggregate days = %d, want %d", buckets[0].Days, len(days))
 	}
-	wantClosedPct := float64(3) / float64(7) * 100
-	if buckets[0].MoveClosedPct != wantClosedPct {
-		t.Fatalf("move closed pct = %v, want %v (3 of 7 rings closed against the effective goal)", buckets[0].MoveClosedPct, wantClosedPct)
+	wantClosedPct := float64(3) / float64(5) * 100
+	if buckets[0].MoveClosedPct == nil || *buckets[0].MoveClosedPct != wantClosedPct {
+		t.Fatalf("move closed pct = %v, want %v (3 of the 5 goal-bearing rings closed against the effective goal)", buckets[0].MoveClosedPct, wantClosedPct)
 	}
 }
 
@@ -211,7 +213,8 @@ func TestListFallsBackToTheTrailingMedianWhenNoGoalWasEverRecorded(t *testing.T)
 	}
 
 	// A baseline never closes a ring: none of January's 29 observed days count
-	// as closed, although every move value exceeds the median.
+	// as closed, although every move value exceeds the median. And because no
+	// day carries a recorded goal, the share is nil -- missing, not 0%.
 	buckets, err := NewService(db).Aggregates(AggregateFilters{
 		From:        calendarDayPtr(windowStart),
 		To:          calendarDayPtr(mustCalendarDay(t, "2096-02-01")),
@@ -223,8 +226,85 @@ func TestListFallsBackToTheTrailingMedianWhenNoGoalWasEverRecorded(t *testing.T)
 	if len(buckets) != 1 {
 		t.Fatalf("aggregate buckets = %+v, want one month", buckets)
 	}
-	if buckets[0].MoveClosedPct != 0 {
-		t.Fatalf("move closed pct = %v, want 0: a 28-day median is not a goal", buckets[0].MoveClosedPct)
+	if buckets[0].MoveClosedPct != nil {
+		t.Fatalf("move closed pct = %v, want nil: a 28-day median is not a goal, and no day carries one", buckets[0].MoveClosedPct)
+	}
+}
+
+// TestAggregatesIgnoresGoalLessDaysInClosureDenominator pins the slice-72
+// fix end to end against real SQL: tb_daily_summaries also holds HAE-only
+// days whose rings the source never sent (zero values, zero goals). A day
+// with no effective goal at all stays out of the closure denominator, so
+// adding it must not dilute the share, and a period with no goal-bearing
+// day at all reports a nil share, not 0%. A goal-less HAE-only day that
+// follows a recorded goal is a different thing: it carries that goal -- the
+// same value the day view draws it against -- so it joins the denominator.
+func TestAggregatesIgnoresGoalLessDaysInClosureDenominator(t *testing.T) {
+	db := openDailyIntegrationDB(t)
+	rawID := seedGoalRawFile(t, db)
+
+	// Phase A: an HAE-only day with no goal recorded anywhere before it. No
+	// effective goal, so no closure share at all -- nil, not 0%.
+	haeOnly := mustCalendarDay(t, "2097-05-04")
+	seedDailySummary(t, db, models.DailySummary{
+		ID: uuid.New(), Day: haeOnly,
+		Source: "test", FirstRawFileID: rawID, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	})
+	month := AggregateFilters{
+		From:        calendarDayPtr(mustCalendarDay(t, "2097-05-01")),
+		To:          calendarDayPtr(mustCalendarDay(t, "2097-06-01")),
+		Granularity: "month",
+	}
+	first, err := NewService(db).Aggregates(month)
+	if err != nil {
+		t.Fatalf("aggregate the goal-less month: %v", err)
+	}
+	if len(first) != 1 || first[0].Days != 1 || first[0].MoveClosedPct != nil {
+		t.Fatalf("bucket = %+v, want one day with nil closure", first)
+	}
+	if first[0].MoveKcalAvg == nil || *first[0].MoveKcalAvg != 0 {
+		t.Fatalf("move average = %v, want the observed zero the row stores", first[0].MoveKcalAvg)
+	}
+
+	// Phase B: a goal-bearing closed day joins the month. The goal-less day
+	// is not a failed day: the denominator is the one goal-bearing day, and
+	// the share holds at 100% instead of the old count(*) dilution to 50%.
+	ringed := mustCalendarDay(t, "2097-05-10")
+	seedDailySummary(t, db, models.DailySummary{
+		ID: uuid.New(), Day: ringed,
+		MoveKcal: 500, MoveGoalKcal: 300, ExerciseMin: 30, StandHours: 10,
+		Source: "test", FirstRawFileID: rawID, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	})
+	second, err := NewService(db).Aggregates(month)
+	if err != nil {
+		t.Fatalf("aggregate with the goal-bearing day: %v", err)
+	}
+	if len(second) != 1 || second[0].Days != 2 || second[0].MoveClosedPct == nil || *second[0].MoveClosedPct != 100 {
+		t.Fatalf("closure = %+v, want 100: the goal-less day must not dilute the share", second)
+	}
+	// The average reads every stored canonical value, including the HAE-only
+	// day's zero (tb_daily_summaries keeps ring values NOT NULL); only closure
+	// is goal-scoped. If average semantics change, this assertion changes
+	// with them deliberately.
+	if second[0].MoveKcalAvg == nil || *second[0].MoveKcalAvg != 250 {
+		t.Fatalf("move average = %v, want 250: the average still reads every stored value", second[0].MoveKcalAvg)
+	}
+
+	// Phase C: another HAE-only day, this one after the goal day. It carries
+	// the recorded 300 -- the same value the day view judges it against (0
+	// kcal, not closed) -- so it joins the denominator and the share reads
+	// 1 of 2 = 50%. That is consistency with the day view, not dilution.
+	carried := mustCalendarDay(t, "2097-05-11")
+	seedDailySummary(t, db, models.DailySummary{
+		ID: uuid.New(), Day: carried,
+		Source: "test", FirstRawFileID: rawID, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	})
+	third, err := NewService(db).Aggregates(month)
+	if err != nil {
+		t.Fatalf("aggregate with the carried day: %v", err)
+	}
+	if len(third) != 1 || third[0].Days != 3 || third[0].MoveClosedPct == nil || *third[0].MoveClosedPct != 50 {
+		t.Fatalf("closure = %+v, want 50: the carried goal joins the denominator like the day view", third)
 	}
 }
 

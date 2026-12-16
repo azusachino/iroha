@@ -244,6 +244,16 @@ test("almanac stored: the library renders the Almanac composition with working c
   const grid = page.locator(".almanac-media-grid");
   await expect(grid.getByRole("link")).toHaveCount(3);
 
+  // The grid fills the page width on desktop: valid auto-fill tracks put
+  // the cards in multiple columns, not one full-width row each. (At 390px
+  // the same grid is covered by the no-inline-overflow check below.)
+  const firstCard = await grid.getByRole("link").first().boundingBox();
+  expect(firstCard, "the first media card is laid out").not.toBeNull();
+  expect(
+    firstCard!.width,
+    "media cards sit in multiple columns on desktop",
+  ).toBeLessThan(260);
+
   // The three charts draw: completions by year, score distribution, by kind.
   const charts = page.locator('[data-composition="almanac-media"] canvas');
   await expect(charts).toHaveCount(3);

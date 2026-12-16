@@ -42,7 +42,22 @@ func sleepSessionContentHash(session observations.Sleep) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// likeEscape escapes SQL LIKE wildcards so a key containing %, _ or \ matches
+// literally under an ESCAPE '\' pattern.
+func likeEscape(value string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)
+}
+
 func (s *Service) persistSleepSession(tx *gorm.DB, rawFile models.RawFile, session observations.Sleep, snapshotID uuid.UUID, reprocess bool) error {
+	// Serialize the sleep persistence path across source kinds: HAE and
+	// native exports take different per-kind publish locks, so concurrent
+	// pushes of one night would otherwise race past the overlap matcher and
+	// fork duplicate sessions. Taken inside the publish transaction, always
+	// after its per-kind lock (kind → sleep everywhere), and released only
+	// when that transaction ends.
+	if err := tx.Exec("select pg_advisory_xact_lock(hashtext(?))", sleepImportLockKey).Error; err != nil {
+		return err
+	}
 	sourceKey := sleepSessionSourceKey(session)
 	if sourceKey == "" {
 		return fmt.Errorf("parsed sleep session missing source key")
@@ -60,12 +75,17 @@ func (s *Service) persistSleepSession(tx *gorm.DB, rawFile models.RawFile, sessi
 		// same observation instead of adding a second one beside the stale
 		// key (the reprocess guard would keep the stale one selected), so
 		// adopt the legacy row for the same source instance, wake date and
-		// start, and re-key it to the current form.
+		// start, and re-key it to the current form. The source and key-shape
+		// filters keep one export's two devices apart: two sources starting
+		// at the same instant must not adopt (and overwrite) each other's
+		// observation, so the row must carry this session's source and the
+		// legacy form of exactly this session's key.
+		legacyPattern := likeEscape(sourceKey) + "|%"
 		legacyRes := tx.Table("tb_source_observations as o").
 			Select("o.*").
 			Joins("join tb_sleep_observations as so on so.id = o.id").
-			Where("o.source_instance_id = ? and o.source_kind = ? and so.wake_date = ? and so.started_at = ?",
-				sourceInstanceID, "sleep", session.WakeDate, session.StartedAt).
+			Where("o.source_instance_id = ? and o.source_kind = ? and so.wake_date = ? and so.started_at = ? and so.source = ? and o.source_key LIKE ? ESCAPE '\\'",
+				sourceInstanceID, "sleep", session.WakeDate, session.StartedAt, session.Source, legacyPattern).
 			Order("o.updated_at desc, o.id desc").
 			First(&sourceObservation)
 		if legacyRes.Error == nil {

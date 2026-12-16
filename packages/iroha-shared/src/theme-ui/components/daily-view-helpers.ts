@@ -43,6 +43,14 @@ export function dailyStepsLabel(gran: "day" | "month" | "year"): string {
   return gran === "day" ? "Latest day steps" : "Latest period steps";
 }
 
+/** The rings block's note when the scanned recent days carry no ring data:
+ * a missing latest reading is a missing setting, stated plainly instead of
+ * letting the hero vanish. Both compositions render it, so the wording
+ * lives here. */
+export function ringsHeroEmptyNote(): string {
+  return "No ring data recorded in the recent days scanned.";
+}
+
 export interface DailySummaryFigure {
   /** Identifies the figure ("steps", "distance", "move", "resting-hr",
    * "hrv") for keyed rendering and adapters. */

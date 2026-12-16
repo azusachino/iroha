@@ -309,7 +309,7 @@
     display: grid;
     grid-template-columns: repeat(
       auto-fill,
-      minmax(9.5rem, minmax(0, 1fr))
+      minmax(min(9.5rem, 100%), 1fr)
     );
     gap: var(--space-3);
     margin-top: var(--space-3);

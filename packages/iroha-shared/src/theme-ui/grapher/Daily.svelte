@@ -15,6 +15,7 @@
     axisLabel,
     dailyStepsLabel,
     figureValue,
+    ringsHeroEmptyNote,
     shortSeriesSummary,
     summaryFigures,
   } from "../components/daily-view-helpers";
@@ -117,6 +118,10 @@
           {#if latestRingDay}<strong>{latestRingDay.day}</strong>{/if}
         {/snippet}
         <RingGauge rings={ringData} />
+      </PanelFrame>
+    {:else}
+      <PanelFrame title="Move, exercise, stand.">
+        <EmptyNote text={ringsHeroEmptyNote()} />
       </PanelFrame>
     {/if}
   {/if}

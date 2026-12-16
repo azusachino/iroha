@@ -70,10 +70,13 @@ export interface DailyMetricAggregate {
 export interface DailyAggregateBucket {
   period: string;
   days: number;
-  move_kcal_avg: number;
-  exercise_min_avg: number;
-  stand_hours_avg: number;
-  move_closed_pct: number;
+  // Null means the period recorded no ring data at all (no summary rows), or
+  // -- for move_closed_pct -- that no day in it carries a Move goal. A real
+  // observed 0 is a number and must stay one.
+  move_kcal_avg: number | null;
+  exercise_min_avg: number | null;
+  stand_hours_avg: number | null;
+  move_closed_pct: number | null;
   metrics: DailyMetricAggregate[];
 }
 

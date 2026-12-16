@@ -160,7 +160,10 @@ export function createPatternsState() {
     ),
   );
 
-  // Hero uses the latest real ring day, independent of the chosen granularity.
+  // Hero uses the latest day that actually carries ring data, independent
+  // of the chosen granularity -- loadLatestDay walks back past ring-less
+  // rows (a metrics-only day), and reports null when the scanned window
+  // has none, which the compositions render as the shared empty note.
   const latestRingDay = $derived(latestDay);
   const latestRing = $derived(latestRingDay?.ring);
   // The rings carry their own provenance from the read model -- recorded,

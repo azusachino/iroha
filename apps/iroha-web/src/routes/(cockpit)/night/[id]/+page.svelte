@@ -280,16 +280,17 @@
     border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border));
     border-radius: 999px;
   }
+  /* The nap badge reads --nap-badge-ink when the Almanac shell defines it
+     (the slate accent-2 the shared sleep summaries paint naps with);
+     Grapher's hardcoded violet is the fallback, so the default language
+     renders exactly its own paint. */
   .session-kind.nap {
-    color: #8b6fd1;
-    border-color: color-mix(in srgb, #8b6fd1 48%, var(--border));
-  }
-  /* Almanac reads the badge in the language's own accent pair: Grapher's
-     hardcoded violet is a Grapher-only colour the paper never carries, and
-     the slate accent-2 is what the shared sleep summaries paint naps with. */
-  :global([data-language="almanac"]) .session-kind.nap {
-    color: var(--accent-2);
-    border-color: color-mix(in srgb, var(--accent-2) 48%, var(--border));
+    color: var(--nap-badge-ink, #8b6fd1);
+    border-color: color-mix(
+      in srgb,
+      var(--nap-badge-ink, #8b6fd1) 48%,
+      var(--border)
+    );
   }
   @media (max-width: 768px) {
     .detail-grid {

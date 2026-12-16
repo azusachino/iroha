@@ -20,6 +20,10 @@ const (
 	// haeTimeLayout is the only timestamp form Format v2 emits; it always
 	// carries the device's UTC offset.
 	haeTimeLayout = "2006-01-02 15:04:05 -0700"
+	// haeMergedSleepGapS is how much unaccounted time a rolled-up HAE sleep
+	// summary may hold before it is read as merged non-contiguous sessions
+	// (a night plus a later nap), not one continuous night.
+	haeMergedSleepGapS = 7200
 	// kilojoulesPerKilocalorie converts energy reported in kJ.
 	kilojoulesPerKilocalorie = 4.184
 )
