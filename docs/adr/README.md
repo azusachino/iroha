@@ -17,5 +17,6 @@ Statuses below are the decisions recorded in each ADR, not inferred approval fro
 | 0011 | [Provider-neutral reading evidence and controlled outbound synchronization](0011-provider-neutral-reading-evidence.md) | Proposed; awaiting owner's final Phase A review |
 | 0013 | [Tooling language split](0013-tooling-language-split.md) | Accepted |
 | 0014 | [Almanac is the public archive's default design language](0014-almanac-is-the-public-archive-default.md) | Accepted |
+| 0015 | [Read-only MCP endpoint and per-client agent credentials](0015-read-only-mcp-endpoint-and-agent-credentials.md) | Proposed |
 
 Keep numbering stable. Extend or supersede a decision explicitly; do not silently promote proposed ADRs while updating this index.
