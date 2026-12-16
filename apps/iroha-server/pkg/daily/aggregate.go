@@ -14,17 +14,19 @@ type AggregateFilters struct {
 	Granularity string
 }
 
-// AggregateBucket is one period's rollup. Ring fields are per-day averages over
-// real ring days; Metrics holds a per-day average per metric slug (steps,
-// vitals, …) so new metrics need no API change — same open-ended shape as
-// tb_daily_metrics.
+// AggregateBucket is one period's rollup. Ring fields are per-day averages
+// over the summary rows that observed them, and are nil when the period has
+// no ring data at all -- a real 0 average and missing data stay distinct.
+// MoveClosedPct is nil unless the period has at least one goal-bearing day.
+// Metrics holds a per-day average per metric slug (steps, vitals, …) so new
+// metrics need no API change -- same open-ended shape as tb_daily_metrics.
 type AggregateBucket struct {
 	Period         time.Time         `json:"period"`
 	Days           int               `json:"days"`
-	MoveKcalAvg    float64           `json:"move_kcal_avg"`
-	ExerciseMinAvg float64           `json:"exercise_min_avg"`
-	StandHoursAvg  float64           `json:"stand_hours_avg"`
-	MoveClosedPct  float64           `json:"move_closed_pct"`
+	MoveKcalAvg    *float64          `json:"move_kcal_avg"`
+	ExerciseMinAvg *float64          `json:"exercise_min_avg"`
+	StandHoursAvg  *float64          `json:"stand_hours_avg"`
+	MoveClosedPct  *float64          `json:"move_closed_pct"`
 	Metrics        []MetricAggregate `json:"metrics"`
 }
 
@@ -46,12 +48,12 @@ type PeriodReport struct {
 }
 
 type ringAggregateRow struct {
-	Period      time.Time
-	MoveAvg     float64
-	ExerciseAvg float64
-	StandAvg    float64
-	RingDays    int
-	MoveClosed  int
+	Period       time.Time
+	MoveAvg      *float64
+	ExerciseAvg  *float64
+	StandAvg     *float64
+	MoveGoalDays int
+	MoveClosed   int
 }
 
 type metricAggregateRow struct {
@@ -86,16 +88,19 @@ func (s *Service) Aggregates(filters AggregateFilters) ([]AggregateBucket, error
 		return q
 	}
 
-	// Q1: ring averages — only real ring days live in tb_daily_summaries. A
-	// closed ring is judged against the effective goal, the same value the day
-	// view draws, so the two pages cannot disagree about closure.
+	// Q1: ring averages over tb_daily_summaries. The table also holds
+	// HAE-only days whose rings the source never sent (zero values, no
+	// goal), so closure counts only days that actually carry a positive
+	// effective Move goal -- a goal-less day is not a failed day, and must
+	// not dilute the share. Closure is judged against the effective goal,
+	// the same value the day view draws, so the two pages cannot disagree.
 	var ringRows []ringAggregateRow
 	if err := applyRange(s.db.Table(dailySummariesTable + " as s")).
 		Select(period + ` as period,
-			coalesce(avg(s.move_kcal),0) as move_avg,
-			coalesce(avg(s.exercise_min),0) as exercise_avg,
-			coalesce(avg(s.stand_hours),0) as stand_avg,
-			count(*)::int as ring_days,
+			avg(s.move_kcal) as move_avg,
+			avg(s.exercise_min) as exercise_avg,
+			avg(s.stand_hours) as stand_avg,
+			count(*) filter (where goal_move.goal > 0 and s.move_kcal is not null)::int as move_goal_days,
 			count(*) filter (where goal_move.goal > 0 and s.move_kcal >= goal_move.goal)::int as move_closed`).
 		Joins(effectiveGoalJoin("goal_move", "move_goal_kcal", "s.day")).
 		Group("period").Scan(&ringRows).Error; err != nil {
@@ -170,8 +175,9 @@ func mergeAggregateRows(ringRows []ringAggregateRow, metricRows []metricAggregat
 		b.MoveKcalAvg = r.MoveAvg
 		b.ExerciseMinAvg = r.ExerciseAvg
 		b.StandHoursAvg = r.StandAvg
-		if r.RingDays > 0 {
-			b.MoveClosedPct = float64(r.MoveClosed) / float64(r.RingDays) * 100
+		if r.MoveGoalDays > 0 {
+			pct := float64(r.MoveClosed) / float64(r.MoveGoalDays) * 100
+			b.MoveClosedPct = &pct
 		}
 	}
 	for _, r := range dayRows {

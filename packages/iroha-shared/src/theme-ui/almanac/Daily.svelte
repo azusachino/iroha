@@ -17,6 +17,7 @@
   import {
     axisLabel,
     figureValue,
+    ringsHeroEmptyNote,
     shortSeriesSummary,
     summaryFigures,
   } from "../components/daily-view-helpers";
@@ -94,6 +95,10 @@
       <RuledSection label="Move, exercise, stand.">
         {#if latestRingDay}<p class="as-of">{latestRingDay.day}</p>{/if}
         <DailyRings rings={ringData} />
+      </RuledSection>
+    {:else}
+      <RuledSection label="Move, exercise, stand.">
+        <EmptyNote text={ringsHeroEmptyNote()} />
       </RuledSection>
     {/if}
   {/if}

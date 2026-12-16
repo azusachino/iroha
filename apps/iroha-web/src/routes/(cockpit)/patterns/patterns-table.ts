@@ -36,7 +36,11 @@ export function fmtPeriod(iso: string, gran: Gran): string {
 export function dayToDisp(r: DailyRow): Disp {
   const ring = r.ring;
   // A ring's values are evidence even when no goal exists; only closure
-  // needs a goal, and a baseline is not one.
+  // needs a goal, and a baseline is not one. At day grain the figure is the
+  // day's actual Move progress toward its goal -- a 95% day reads 95%, not
+  // a binary 0/100 that drops off the trend chart. Month and year grains
+  // share the same column for the backend's share of goal-bearing days
+  // closed (see aggToDisp).
   const hasRing = ring != null;
   const hasGoal = ring != null && ring.move_goal_kcal > 0;
   return {
@@ -47,9 +51,7 @@ export function dayToDisp(r: DailyRow): Disp {
     exercise: hasRing ? ring.exercise_min : null,
     stand: hasRing ? ring.stand_hours : null,
     moveClosedPct: hasGoal
-      ? ring.move_kcal >= ring.move_goal_kcal
-        ? 100
-        : 0
+      ? (ring.move_kcal / ring.move_goal_kcal) * 100
       : null,
     steps: r.steps ?? null,
     distance: r.distance_km ?? null,
@@ -65,15 +67,19 @@ export function dayToDisp(r: DailyRow): Disp {
 export function aggToDisp(b: DailyAggregateBucket, gran: Gran): Disp {
   const metricValue = (metric: string): number | null =>
     b.metrics.find((item) => item.metric === metric)?.value ?? null;
-  const move = b.move_kcal_avg === 0 ? null : b.move_kcal_avg;
+  // The averages pass through as the backend reports them: null is missing
+  // ring data, a 0 is an observed zero -- neither is rewritten into the
+  // other. Closure comes from the backend's goal-bearing denominator, so it
+  // never gates on whether the period happened to record a move average.
   return {
     label: fmtPeriod(b.period, gran),
     period: gran === "year" ? b.period.slice(0, 4) : b.period.slice(0, 7),
     days: b.days,
-    move,
-    exercise: b.exercise_min_avg === 0 ? null : b.exercise_min_avg,
-    stand: b.stand_hours_avg === 0 ? null : b.stand_hours_avg,
-    moveClosedPct: move == null ? null : Math.round(b.move_closed_pct),
+    move: b.move_kcal_avg,
+    exercise: b.exercise_min_avg,
+    stand: b.stand_hours_avg,
+    moveClosedPct:
+      b.move_closed_pct == null ? null : Math.round(b.move_closed_pct),
     steps: metricValue("steps"),
     distance: metricValue("distance_km"),
     resting_hr: metricValue("resting_hr"),

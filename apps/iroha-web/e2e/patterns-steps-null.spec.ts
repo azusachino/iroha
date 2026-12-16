@@ -22,10 +22,12 @@ test("Patterns keeps the non-steps figures when the latest period has no steps",
           {
             period: "2026-08-01T00:00:00Z",
             days: 1,
-            move_kcal_avg: 0,
-            exercise_min_avg: 0,
-            stand_hours_avg: 0,
-            move_closed_pct: 0,
+            // The period observed no ring data at all: the API reports null
+            // averages and no closure share -- not fake zeros.
+            move_kcal_avg: null,
+            exercise_min_avg: null,
+            stand_hours_avg: null,
+            move_closed_pct: null,
             metrics: [
               {
                 metric: "distance_km",
@@ -60,4 +62,46 @@ test("Patterns keeps the non-steps figures when the latest period has no steps",
   await expect(band.locator(".focal-empty")).toHaveText(
     "Steps unavailable for the latest period.",
   );
+});
+
+// A real 0 is an observed value: a period whose goal-bearing days closed
+// none of them reports "Move closure 0%" instead of the old behavior of
+// reading the 0 as missing and silently dropping the figure.
+test("Patterns keeps a real zero closure figure visible", async ({ page }) => {
+  await installPatternsFixtures(page);
+  await page.route("**/api/v1/daily/aggregates**", (route) =>
+    route.fulfill({
+      json: {
+        granularity: new URL(route.request().url()).searchParams.get(
+          "granularity",
+        ),
+        buckets: [
+          {
+            period: "2026-08-01T00:00:00Z",
+            days: 2,
+            move_kcal_avg: 0,
+            exercise_min_avg: 0,
+            stand_hours_avg: 0,
+            move_closed_pct: 0,
+            metrics: [
+              {
+                metric: "steps",
+                value: 3000,
+                unit: "count",
+                observed_days: 2,
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto("/patterns?date=2026&gran=month");
+  const band = page.locator(".focal-band");
+  const secondary = band.locator(".focal-secondary-item");
+  await expect(secondary.nth(0)).toContainText("Move closure");
+  await expect(secondary.nth(0)).toContainText("0%");
+  const table = page.getByRole("table", { name: "Compare signals" });
+  await expect(table).toBeVisible();
+  await expect(table.getByRole("cell", { name: "0%" })).toBeVisible();
 });
