@@ -150,7 +150,7 @@ export interface DiagramBoundary {
   wraps: string[];
   /** Uniform padding around the wrapped boxes (default 16). */
   pad?: number;
-  /** Extra headroom below the boxes, for a corridor an edge rides. */
+  /** Extra headroom below the boxes, kept inside the frame. */
   padBottom?: number;
 }
 
@@ -186,12 +186,41 @@ export function buildOrthogonalPath(
     const y2 = to.y + to.h / 2 + (route.entryOffset ?? 0);
     return `M ${x1} ${y1} L ${route.mid} ${y1} L ${route.mid} ${y2} L ${x2} ${y2}`;
   }
-  const downward = to.y + to.h / 2 > from.y + from.h / 2;
-  const y1 = downward ? from.y + from.h : from.y;
-  const y2 = downward ? to.y : to.y + to.h;
+  // The elbow rides the y=mid corridor, so each wall reads off the corridor
+  // relative to that box's own centre — never off the other box. A same-row
+  // return loop (e-replay) then leaves and enters through the horizontal
+  // walls it actually faces, instead of firing straight through a box.
+  const exitBelow = route.mid > from.y + from.h / 2;
+  const y1 = exitBelow ? from.y + from.h : from.y;
+  const enterBelow = route.mid > to.y + to.h / 2;
+  const y2 = enterBelow ? to.y + to.h : to.y;
   const x1 = from.x + from.w / 2 + (route.exitOffset ?? 0);
   const x2 = to.x + to.w / 2 + (route.entryOffset ?? 0);
   return `M ${x1} ${y1} L ${x1} ${route.mid} L ${x2} ${route.mid} L ${x2} ${y2}`;
+}
+
+/** The mono pill's rectangle for one labeled edge: the same width the
+ * component draws, centred on the elbow segment the route rides (the
+ * vertical corridor for `hvh`, the horizontal one for `vhv`). Pure, so the
+ * unit geometry tests can prove clearance against every node box and
+ * boundary title before anything renders. */
+export function edgePillRect(
+  from: { x: number; y: number; w: number; h: number },
+  to: { x: number; y: number; w: number; h: number },
+  route: OrthoRoute,
+  label: string,
+): { x: number; y: number; w: number; h: number } {
+  const w = label.length * 6.2 + 14;
+  const h = 18;
+  if (route.via === "hvh") {
+    const cy =
+      (from.y + from.h / 2 + (to.y + to.h / 2 + (route.entryOffset ?? 0))) / 2;
+    return { x: route.mid - w / 2, y: cy - h / 2, w, h };
+  }
+  const cx =
+    (from.x + from.w / 2 + (route.exitOffset ?? 0) +
+      (to.x + to.w / 2 + (route.entryOffset ?? 0))) / 2;
+  return { x: cx - w / 2, y: route.mid - h / 2, w, h };
 }
 
 /** The node ids directly wired to `nodeId`: what it receives from, and what

@@ -51,6 +51,12 @@ describe("day grain Move progress", () => {
     );
   });
 
+  it("rounds a fractional progress to a whole percent", () => {
+    // 200 of 300 kcal is 66.66..%; the tooltip and chart data table read
+    // 67%, never a raw float.
+    expect(dayToDisp(day(ring({ move_kcal: 200 }))).moveClosedPct).toBe(67);
+  });
+
   it("reads null when the day carries no Move goal", () => {
     expect(
       dayToDisp(day(ring({ move_goal_kcal: 0 }))).moveClosedPct,

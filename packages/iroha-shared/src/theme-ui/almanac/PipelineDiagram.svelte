@@ -14,6 +14,7 @@
     boundaryRect,
     buildOrthogonalPath,
     connectedNeighborhood,
+    edgePillRect,
     type DiagramEdge,
     type DiagramSpec,
   } from "./how-it-works";
@@ -99,18 +100,31 @@
     }
     if (event.key === "Escape") clear();
   }
-  function edgeGeometry(edge: DiagramEdge): { d: string; pillX: number; pillY: number } {
-    const from = spec.nodes.find((node) => node.id === edge.from)!;
-    const to = spec.nodes.find((node) => node.id === edge.to)!;
-    const d = buildOrthogonalPath(from, to, edge.route);
-    const fromCY = from.y + from.h / 2;
-    const toCY = to.y + to.h / 2 + (edge.route.entryOffset ?? 0);
-    if (edge.route.via === "hvh") return { d, pillX: edge.route.mid, pillY: (fromCY + toCY) / 2 };
-    const fromCX = from.x + from.w / 2 + (edge.route.exitOffset ?? 0);
-    const toCX = to.x + to.w / 2 + (edge.route.entryOffset ?? 0);
-    return { d, pillX: (fromCX + toCX) / 2, pillY: edge.route.mid };
+  // Window-level Escape: after a passport jump chip moves focus off the
+  // board, the selection must still clear (the passport is inside the same
+  // component, so this stays scoped to this diagram).
+  function onWindowKey(event: KeyboardEvent): void {
+    if (event.key === "Escape" && activeId != null) clear();
   }
+  // One geometry pass per edge: the orthogonal path plus, for labeled
+  // edges, the pill rectangle (pure `edgePillRect`, so the unit tests
+  // assert the exact boxes this renders).
+  const drawnEdges = $derived(
+    spec.edges.map((edge) => {
+      const from = spec.nodes.find((node) => node.id === edge.from)!;
+      const to = spec.nodes.find((node) => node.id === edge.to)!;
+      return {
+        edge,
+        path: buildOrthogonalPath(from, to, edge.route),
+        pill: edge.label
+          ? edgePillRect(from, to, edge.route, edge.label)
+          : null,
+      };
+    }),
+  );
 </script>
+
+<svelte:window onkeydown={onWindowKey} />
 
 <div class="diagram">
   <div class="toolbar" role="toolbar" aria-label="Diagram controls">
@@ -120,15 +134,17 @@
         {option.label}
       </button>
     {/each}
-    <span class="toolbar-label">Motion</span>
-    {#each MOTION as option (option.label)}
-      <button type="button" class="chip" aria-pressed={live === option.live} disabled={reduced}
-        title={reduced && option.live ? "Live motion is disabled under prefers-reduced-motion" : undefined}
-        onclick={() => (live = option.live)}
-      >
-        {option.label}
-      </button>
-    {/each}
+    <span class="motion-controls">
+      <span class="toolbar-label">Motion</span>
+      {#each MOTION as option (option.label)}
+        <button type="button" class="chip" aria-pressed={live === option.live} disabled={reduced}
+          title={reduced && option.live ? "Live motion is disabled under prefers-reduced-motion" : undefined}
+          onclick={() => (live = option.live)}
+        >
+          {option.label}
+        </button>
+      {/each}
+    </span>
   </div>
 
   <figure class="board-figure">
@@ -156,17 +172,9 @@
         <rect class="boundary" x={rect.x} y={rect.y} width={rect.w} height={rect.h} />
         <text class="boundary-label" x={rect.x + 12} y={rect.y + 16}>{boundary.label}</text>
       {/each}
-      {#each spec.edges as edge (edge.id)}
-        {@const geometry = edgeGeometry(edge)}
-        <path class="edge" class:dim={edgeDim(edge)} class:dashed={edge.dashed} d={geometry.d}
-          marker-end={edgeDim(edge) ? null : `url(#${uid}-arrow)`} />
-        {#if edge.label}
-          {@const pillWidth = edge.label.length * 6.2 + 14}
-          <g class="pill" class:dim={edgeDim(edge)}>
-            <rect x={geometry.pillX - pillWidth / 2} y={geometry.pillY - 9} width={pillWidth} height={18} />
-            <text x={geometry.pillX} y={geometry.pillY + 3.5}>{edge.label}</text>
-          </g>
-        {/if}
+      {#each drawnEdges as item (item.edge.id)}
+        <path class="edge" class:dim={edgeDim(item.edge)} class:dashed={item.edge.dashed} d={item.path}
+          marker-end={edgeDim(item.edge) ? null : `url(#${uid}-arrow)`} />
       {/each}
       {#each spec.nodes as node (node.id)}
         <g class="node" class:dim={nodeDim(node.id)} class:active={activeId === node.id} role="button" tabindex="0"
@@ -183,9 +191,18 @@
           <text class="node-sub" x={node.x + 10} y={node.y + 45}>{node.sublabel}</text>
         </g>
       {/each}
+      {#each drawnEdges as item (item.edge.id)}
+        {#if item.pill}
+          <g class="pill" class:dim={edgeDim(item.edge)}>
+            <rect x={item.pill.x} y={item.pill.y} width={item.pill.w} height={item.pill.h} />
+            <text x={item.pill.x + item.pill.w / 2} y={item.pill.y + item.pill.h / 2 + 3.5}>{item.edge.label}</text>
+          </g>
+        {/if}
+      {/each}
     </svg>
     <figcaption class="hint">
-      Hover or focus a node to trace its connections; click or press Enter to lock it. Escape clears the selection.
+      <span class="hint-desktop">Hover or focus a node to trace its connections; click or press Enter to lock it. Escape clears the selection.</span>
+      <span class="hint-mobile">Tap a step to inspect it.</span>
     </figcaption>
   </figure>
 
@@ -194,7 +211,7 @@
     {#each stackGroups as group (group.stage)}
       <p class="stack-lane">{group.lane}</p>
       {#each group.nodes as node (node.id)}
-        <button type="button" class="stack-node" class:active={activeId === node.id}
+        <button type="button" class="stack-node" class:active={activeId === node.id} class:dim={nodeDim(node.id)}
           aria-pressed={activeId === node.id} style={`--tone:${DIAGRAM_TONES[node.tone]}`}
           onclick={() => toggle(node.id)}
         >
@@ -306,6 +323,12 @@
   .node.active .node-box { stroke: var(--almanac-accent); stroke-width: 1.6; }
   .dim { opacity: 0.22; }
   .hint { margin: var(--space-1) 0 0; font-style: italic; font-size: 0.8125rem; color: var(--almanac-ink-muted); }
+  /* The Motion toggle and the hover/focus hint describe the drawn board,
+     which only exists at 760px and up; below that the stack shows instead,
+     so the toolbar keeps only controls that work and the hint says what a
+     tap does. `display: contents` keeps the toolbar's flex layout flat. */
+  .motion-controls { display: contents; }
+  .hint-mobile { display: none; }
   .stack { display: grid; gap: var(--space-2); min-inline-size: 0; }
   .stack-lane {
     margin: var(--space-2) 0 0;
@@ -385,6 +408,11 @@
   @media (min-width: 760px) {
     .board { display: block; }
     .stack { display: none; }
+  }
+  @media (max-width: 759.98px) {
+    .motion-controls { display: none; }
+    .hint-desktop { display: none; }
+    .hint-mobile { display: inline; }
   }
   /* Live flow animates only when the reader asked for motion AND chose the
      Live toggle; reduced motion keeps the board still at the CSS layer. */

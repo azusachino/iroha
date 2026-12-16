@@ -26,7 +26,9 @@ const vhv = (
 
 /** Diagram 1 — the end-to-end pipeline: five lane headers, nine nodes, two
  * dashed trust boundaries, and a dashed idempotent-replay return loop that
- * rides the corridor under the vault. */
+ * rides the corridor between the canonical row and the private cockpit.
+ * The horizontal column gaps are sized to their widest pill plus clearance,
+ * so every pill label sits inside open corridor, never behind a box. */
 export function pipelineSpec(): DiagramSpec {
   const nodes: DiagramNode[] = [
     {
@@ -80,7 +82,7 @@ export function pipelineSpec(): DiagramSpec {
       sublabel: "Checksums · parser version",
       tone: "evidence",
       stage: 1,
-      x: 248, y: 128, w: 176, h: 52,
+      x: 328, y: 128, w: 176, h: 52,
       summary:
         "Every upload is receipted with its checksum and parsed at a recorded parser version; the raw bytes stay only for a bounded window.",
       rules: [
@@ -97,7 +99,7 @@ export function pipelineSpec(): DiagramSpec {
       sublabel: "One row per record",
       tone: "canonical",
       stage: 2,
-      x: 472, y: 128, w: 176, h: 52,
+      x: 640, y: 128, w: 176, h: 52,
       summary:
         "Compatible observations reconcile into one normalized record per activity, sleep night or work, preferring the native source and keeping field-level provenance.",
       rules: [
@@ -114,7 +116,7 @@ export function pipelineSpec(): DiagramSpec {
       sublabel: "The owner's own views",
       tone: "private",
       stage: 2,
-      x: 472, y: 228, w: 176, h: 52,
+      x: 640, y: 228, w: 176, h: 52,
       summary:
         "The private cockpit reads the canonical store directly; nothing behind this boundary is ever served to the public site.",
       rules: [
@@ -129,7 +131,7 @@ export function pipelineSpec(): DiagramSpec {
       sublabel: "Validate before serve",
       tone: "privacy",
       stage: 3,
-      x: 696, y: 86, w: 176, h: 52,
+      x: 904, y: 86, w: 176, h: 52,
       summary:
         "The privacy gate strips notes, exact times and private tables, trims the ends of every route, and rounds coordinates before anything is published.",
       rules: [
@@ -146,7 +148,7 @@ export function pipelineSpec(): DiagramSpec {
       sublabel: "Anonymous read API",
       tone: "privacy",
       stage: 3,
-      x: 696, y: 170, w: 176, h: 52,
+      x: 904, y: 170, w: 176, h: 52,
       summary:
         "A validated snapshot of the sanitized projection is cached and served through an anonymous, read-only API.",
       rules: [
@@ -161,7 +163,7 @@ export function pipelineSpec(): DiagramSpec {
       sublabel: "The page you read",
       tone: "public",
       stage: 4,
-      x: 920, y: 128, w: 176, h: 52,
+      x: 1192, y: 128, w: 176, h: 52,
       summary:
         "Every tab, figure and list on this page is drawn live from that public projection.",
       rules: [
@@ -172,22 +174,22 @@ export function pipelineSpec(): DiagramSpec {
     },
   ];
   const edges: DiagramEdge[] = [
-    { id: "e-apple-raw", from: "src-apple-health", to: "raw-evidence", kind: "primary", label: "periodic export", route: hvh(224, -14) },
-    { id: "e-hae-raw", from: "src-hae", to: "raw-evidence", kind: "async", label: "daily intake", route: hvh(224) },
-    { id: "e-media-raw", from: "src-media-gpx", to: "raw-evidence", kind: "async", label: "uploads & syncs", route: hvh(224, 14) },
-    { id: "e-raw-canonical", from: "raw-evidence", to: "canonical-store", kind: "primary", label: "parser version", route: hvh(448) },
+    { id: "e-apple-raw", from: "src-apple-health", to: "raw-evidence", kind: "primary", label: "periodic export", route: hvh(264, -14) },
+    { id: "e-hae-raw", from: "src-hae", to: "raw-evidence", kind: "async", label: "daily intake", route: hvh(264) },
+    { id: "e-media-raw", from: "src-media-gpx", to: "raw-evidence", kind: "async", label: "uploads & syncs", route: hvh(264, 14) },
+    { id: "e-raw-canonical", from: "raw-evidence", to: "canonical-store", kind: "primary", label: "parser version", route: hvh(572) },
     { id: "e-canonical-cockpit", from: "canonical-store", to: "private-cockpit", kind: "primary", route: vhv(204, undefined, 56) },
-    { id: "e-canonical-gate", from: "canonical-store", to: "privacy-gate", kind: "privacy", label: "sanitize", route: hvh(672) },
+    { id: "e-canonical-gate", from: "canonical-store", to: "privacy-gate", kind: "privacy", label: "sanitize", route: hvh(860) },
     { id: "e-gate-cache", from: "privacy-gate", to: "snapshot-cache", kind: "privacy", route: vhv(152) },
-    { id: "e-cache-archive", from: "snapshot-cache", to: "this-archive", kind: "privacy", label: "public read", route: hvh(896) },
-    { id: "e-replay", from: "canonical-store", to: "raw-evidence", kind: "async", label: "idempotent replay", dashed: true, route: vhv(296, undefined, -56) },
+    { id: "e-cache-archive", from: "snapshot-cache", to: "this-archive", kind: "privacy", label: "public read", route: hvh(1136) },
+    { id: "e-replay", from: "canonical-store", to: "raw-evidence", kind: "async", label: "idempotent replay", dashed: true, route: vhv(210, undefined, -72) },
   ];
   return {
     ariaLabel: "The archive pipeline from sources to this page",
-    width: 1120,
-    height: 430,
+    width: 1392,
+    height: 316,
     lanes: ["Sources", "Intake", "Canonical", "Projection", "Archive"],
-    headers: [112, 336, 560, 784, 1008].map((x, lane) => ({
+    headers: [112, 416, 728, 992, 1280].map((x, lane) => ({
       x,
       y: 24,
       text: `0${lane + 1} ${["SOURCES", "INTAKE", "CANONICAL", "PROJECTION", "ARCHIVE"][lane]}`,
@@ -199,7 +201,7 @@ export function pipelineSpec(): DiagramSpec {
         id: "private-vault",
         label: "PRIVATE VAULT & PROCESSING",
         wraps: ["raw-evidence", "canonical-store", "private-cockpit"],
-        padBottom: 28,
+        padBottom: 8,
       },
       {
         id: "public-read",
@@ -275,7 +277,7 @@ export function prioritySpec(): DiagramSpec {
       sublabel: "One normalized row",
       tone: "canonical",
       stage: 2,
-      x: 640, y: 124, w: 200, h: 52,
+      x: 712, y: 124, w: 200, h: 52,
       summary:
         "The reconciled row is the private truth of the archive; the public projection is derived from it, never the other way around.",
       rules: ["Canonical rows are the projection's authority"],
@@ -287,7 +289,7 @@ export function prioritySpec(): DiagramSpec {
       sublabel: "Anonymous read API",
       tone: "public",
       stage: 3,
-      x: 896, y: 124, w: 200, h: 52,
+      x: 1024, y: 124, w: 200, h: 52,
       summary:
         "Only what the privacy gate kept reaches this API: rounded routes, day-precision dates, aggregate buckets and public rows.",
       rules: [
@@ -301,13 +303,13 @@ export function prioritySpec(): DiagramSpec {
     { id: "pe-apple", from: "prio-apple-health", to: "prio-reconcile", kind: "primary", label: "native first", route: hvh(300, -14) },
     { id: "pe-hae", from: "prio-hae", to: "prio-reconcile", kind: "async", label: "backfill gaps", route: hvh(300) },
     { id: "pe-media", from: "prio-gpx-media", to: "prio-reconcile", kind: "async", label: "merge by identity", route: hvh(300, 14) },
-    { id: "pe-reconcile-row", from: "prio-reconcile", to: "prio-canonical", kind: "primary", label: "field provenance", route: hvh(612) },
-    { id: "pe-row-public", from: "prio-canonical", to: "prio-public-v1", kind: "privacy", label: "strip & round", route: hvh(876) },
+    { id: "pe-reconcile-row", from: "prio-reconcile", to: "prio-canonical", kind: "primary", label: "field provenance", route: hvh(644) },
+    { id: "pe-row-public", from: "prio-canonical", to: "prio-public-v1", kind: "privacy", label: "strip & round", route: hvh(968) },
   ];
   return {
     ariaLabel:
       "How source priority reconciles into one canonical record, and what the privacy gate publishes",
-    width: 1120,
+    width: 1248,
     height: 300,
     lanes: ["Priority", "Reconcile", "Canonical", "Publish"],
     nodes,

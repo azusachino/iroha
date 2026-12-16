@@ -4,6 +4,7 @@ import {
   boundaryRect,
   buildOrthogonalPath,
   connectedNeighborhood,
+  edgePillRect,
   howItWorksStages,
   pipelineSpec,
   prioritySpec,
@@ -305,11 +306,99 @@ describe("how-it-works diagrams", () => {
     }
     const outside = spec.nodes.find((n) => n.id === "src-apple-health")!;
     expect(outside.x + outside.w).toBeLessThan(vaultRect.x);
-    // The replay corridor rides below the vault's lowest node, inside the frame.
+    // The frame keeps headroom below the vault's lowest node.
     const cockpit = spec.nodes.find((n) => n.id === "private-cockpit")!;
     expect(vaultRect.y + vaultRect.h).toBeGreaterThan(
       cockpit.y + cockpit.h + 12,
     );
+  });
+
+  it("keeps every edge pill clear of every node box and boundary title", () => {
+    for (const spec of specs) {
+      const byId = new Map(spec.nodes.map((node) => [node.id, node]));
+      // The titles render at each frame's top-left as a 10px tracked mono
+      // label; estimate their boxes generously (8.2px per glyph) so the
+      // assertion holds even a little wider than the drawn text.
+      const titleBoxes = spec.boundaries.map((boundary) => {
+        const rect = boundaryRect(spec, boundary);
+        return {
+          id: boundary.id,
+          x: rect.x + 12,
+          y: rect.y + 4,
+          w: boundary.label.length * 8.2,
+          h: 14,
+        };
+      });
+      const pad = 2;
+      for (const edge of spec.edges) {
+        if (!edge.label) continue;
+        const pill = edgePillRect(
+          byId.get(edge.from)!,
+          byId.get(edge.to)!,
+          edge.route,
+          edge.label,
+        );
+        const px1 = pill.x - pad;
+        const py1 = pill.y - pad;
+        const px2 = pill.x + pill.w + pad;
+        const py2 = pill.y + pill.h + pad;
+        for (const node of spec.nodes) {
+          const clipped =
+            px1 < node.x + node.w &&
+            px2 > node.x &&
+            py1 < node.y + node.h &&
+            py2 > node.y;
+          expect(clipped, `${edge.id} pill clips ${node.id}`).toBe(false);
+        }
+        for (const title of titleBoxes) {
+          const covered =
+            px1 < title.x + title.w &&
+            px2 > title.x &&
+            py1 < title.y + title.h &&
+            py2 > title.y;
+          expect(
+            covered,
+            `${edge.id} pill covers the ${title.id} title`,
+          ).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("routes every edge segment through no node box interior", () => {
+    for (const spec of specs) {
+      const byId = new Map(spec.nodes.map((node) => [node.id, node]));
+      // Half a pixel of slack: an edge may touch the box wall it leaves or
+      // enters, but no segment may run through any box's interior — the
+      // endpoint boxes included. A same-row return loop that picks its
+      // walls off the other box's centre fires straight through both, and
+      // this is the assertion that catches it.
+      const eps = 0.5;
+      for (const edge of spec.edges) {
+        const path = buildOrthogonalPath(
+          byId.get(edge.from)!,
+          byId.get(edge.to)!,
+          edge.route,
+        );
+        for (const [x1, y1, x2, y2] of routeSegments(path)) {
+          for (const node of spec.nodes) {
+            const through =
+              x1 === x2
+                ? x2 > node.x + eps &&
+                  x2 < node.x + node.w - eps &&
+                  Math.max(y1, y2) > node.y + eps &&
+                  Math.min(y1, y2) < node.y + node.h - eps
+                : y1 === y2
+                  ? y2 > node.y + eps &&
+                    y2 < node.y + node.h - eps &&
+                    Math.max(x1, x2) > node.x + eps &&
+                    Math.min(x1, x2) < node.x + node.w - eps
+                  : true; // non-orthogonal segments fail the routing test
+            expect(through, `${edge.id} cuts through ${node.id}`).toBe(false);
+          }
+        }
+      }
+    }
   });
 
   it("traces direct neighborhoods along the edges", () => {

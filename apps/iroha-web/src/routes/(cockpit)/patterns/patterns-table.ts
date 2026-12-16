@@ -38,9 +38,10 @@ export function dayToDisp(r: DailyRow): Disp {
   // A ring's values are evidence even when no goal exists; only closure
   // needs a goal, and a baseline is not one. At day grain the figure is the
   // day's actual Move progress toward its goal -- a 95% day reads 95%, not
-  // a binary 0/100 that drops off the trend chart. Month and year grains
-  // share the same column for the backend's share of goal-bearing days
-  // closed (see aggToDisp).
+  // a binary 0/100 that drops off the trend chart. Rounded to a whole
+  // percent like aggToDisp, so tooltips and chart data tables never print a
+  // raw float. Month and year grains share the same column for the
+  // backend's share of goal-bearing days closed (see aggToDisp).
   const hasRing = ring != null;
   const hasGoal = ring != null && ring.move_goal_kcal > 0;
   return {
@@ -51,7 +52,7 @@ export function dayToDisp(r: DailyRow): Disp {
     exercise: hasRing ? ring.exercise_min : null,
     stand: hasRing ? ring.stand_hours : null,
     moveClosedPct: hasGoal
-      ? (ring.move_kcal / ring.move_goal_kcal) * 100
+      ? Math.round((ring.move_kcal / ring.move_goal_kcal) * 100)
       : null,
     steps: r.steps ?? null,
     distance: r.distance_km ?? null,

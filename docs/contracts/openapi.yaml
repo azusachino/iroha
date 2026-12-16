@@ -3573,10 +3573,10 @@ components:
       properties:
         period: { type: string }
         days: { type: integer }
-        move_kcal_avg: { type: number }
-        exercise_min_avg: { type: number }
-        stand_hours_avg: { type: number }
-        move_closed_pct: { type: number }
+        move_kcal_avg: { type: [number, "null"] }
+        exercise_min_avg: { type: [number, "null"] }
+        stand_hours_avg: { type: [number, "null"] }
+        move_closed_pct: { type: [number, "null"] }
         metrics:
           {
             type: array,
