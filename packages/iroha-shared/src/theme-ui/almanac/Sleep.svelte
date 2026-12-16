@@ -242,7 +242,6 @@
           selected.asleep_s,
         )} asleep
       </strong>
-      <span>Open the standard detail view for stage-level inspection.</span>
     </aside>
   {/if}
 </section>
@@ -334,10 +333,5 @@
   }
   .selected-note strong {
     font-size: var(--almanac-type-subhead);
-  }
-  .selected-note span {
-    color: var(--almanac-ink-muted);
-    font-family: var(--font-sans);
-    font-size: var(--type-caption);
   }
 </style>

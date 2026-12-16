@@ -71,16 +71,18 @@ export function figureGoal(
   return undefined;
 }
 
-/** The muted provenance line under a ring figure. The "goal from <date>"
- * wording was removed by owner decision (2026-12-15, with the ADR-0014
- * amendment): a goal reads as the goal, a median as the habit reference it
- * is. */
-export function figureNote(mode: RingMode, pct: number): string {
+/** The muted provenance line under a ring figure, or undefined for a
+ * closed goal ring: the closed arc carries the fact itself, so no
+ * separate label rides beside it (owner trim, 2026-12-16). The "goal
+ * from <date>" wording was removed by owner decision (2026-12-15, with
+ * the ADR-0014 amendment): a goal reads as the goal, a median as the
+ * habit reference it is. */
+export function figureNote(mode: RingMode, pct: number): string | undefined {
   if (mode === "baseline") {
     return "no goal recorded · 28-day median";
   }
   if (mode === "none") {
     return "no goal recorded · no recent history";
   }
-  return pct >= 100 ? "goal met" : `${pct}% of goal`;
+  return pct >= 100 ? undefined : `${pct}% of goal`;
 }

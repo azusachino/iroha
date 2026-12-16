@@ -132,19 +132,12 @@
           }}
           onBarClick={drillable ? onDrillIndex : undefined}
         />
-        {#if drillable}
-          <p class="note">Use a bar or the period table to zoom in.</p>
-        {/if}
       {:else}
         <EmptyNote text={shortSeriesSummary(chrono)} />
-        {#if drillable && chrono.length > 0}
-          <p class="note">Use the period table below to zoom in.</p>
-        {/if}
       {/if}
     </RuledSection>
 
     <RuledSection label="Compare signals">
-      <p class="note">— means no source value</p>
       {#if chrono.length === 0}
         <EmptyNote text="No periods recorded in this scope." />
       {:else}
@@ -275,12 +268,5 @@
     letter-spacing: 0.14em;
     color: var(--almanac-ink-muted);
     font-variant-numeric: tabular-nums;
-  }
-
-  .note {
-    margin: var(--space-1) 0 var(--space-2);
-    font-family: var(--font-sans);
-    font-size: var(--type-caption);
-    color: var(--almanac-ink-muted);
   }
 </style>

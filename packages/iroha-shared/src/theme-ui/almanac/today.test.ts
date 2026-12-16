@@ -60,9 +60,10 @@ describe("almanac today helpers", () => {
   it("figureNote carries the goal, the median, or the missing history", () => {
     // The "goal from <date>" wording is gone (owner decision 2026-12-15,
     // with the ADR-0014 amendment): a goal reads as the goal, whatever day
-    // it was recorded on.
+    // it was recorded on. A closed ring says the goal is met by its own
+    // shape (owner trim, 2026-12-16), so no label rides beside it.
     expect(figureNote("goal", 85)).toBe("85% of goal");
-    expect(figureNote("goal", 100)).toBe("goal met");
+    expect(figureNote("goal", 100)).toBeUndefined();
     expect(figureNote("baseline", 85)).toBe("no goal recorded · 28-day median");
     expect(figureNote("none", 0)).toBe("no goal recorded · no recent history");
   });

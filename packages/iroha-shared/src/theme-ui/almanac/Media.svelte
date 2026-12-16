@@ -193,7 +193,6 @@
     {#if recordsScope}<p class="scope-line">Observed records: {recordsScope}</p>{/if}
     <header>
       <h2>{recordsReady ? items.length : "—"} visible titles</h2>
-      <span>Chart values stay above the rows.</span>
     </header>
     {#if items.length}<div class="almanac-media-grid">
         {#each items as item (item.id)}
@@ -299,11 +298,6 @@
     font-size: var(--almanac-type-subhead);
     font-weight: 700;
     color: var(--almanac-ink);
-  }
-  .records header > span {
-    font-family: var(--font-sans);
-    font-size: var(--type-caption);
-    color: var(--almanac-ink-muted);
   }
   .almanac-media-grid {
     display: grid;

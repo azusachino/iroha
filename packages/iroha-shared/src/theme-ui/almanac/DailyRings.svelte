@@ -79,7 +79,6 @@
             {g.legend.reference}</span
           >
         </span>
-        {#if g.legend.met}<span class="ring-met">goal met</span>{/if}
       </li>
     {/each}
   </ul>
@@ -164,21 +163,10 @@
     font-weight: 400;
     color: var(--almanac-ink-muted);
   }
-  .ring-met {
-    margin-inline-start: auto;
-    font-family: var(--font-sans);
-    font-size: var(--type-caption);
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--almanac-accent);
-  }
 
   @media (max-width: 640px) {
     .ring-value {
       font-size: var(--type-body);
-    }
-    .ring-met {
-      margin-inline-start: 0;
     }
   }
 </style>
