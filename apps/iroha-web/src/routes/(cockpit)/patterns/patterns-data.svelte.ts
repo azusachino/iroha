@@ -20,6 +20,11 @@ export interface PatternsDataOptions {
 }
 
 export function createPatternsData(options: PatternsDataOptions) {
+  // The rings hero's walk back for the latest ring-bearing day: pages of 30
+  // days, at most 3 (~3 months), so a watch-less stretch cannot paginate the
+  // whole history on every load.
+  const LATEST_RING_SCAN_LIMIT = 30;
+  const LATEST_RING_SCAN_MAX_PAGES = 3;
   const monthlyResource = createAsyncResource<{
     year: string;
     buckets: DailyAggregateBucket[];
@@ -60,10 +65,30 @@ export function createPatternsData(options: PatternsDataOptions) {
       await loadDays(options.activeMonth());
   }
 
+  // The newest row may carry no ring data at all (a metrics-only day has no
+  // summary row, so its ring is null), so the resource returns the latest
+  // day that actually carries a ring: the newest row, or the first older
+  // one within a short walk back through the keyset pages. null means the
+  // scanned window holds no ring day, and the page renders the shared
+  // empty note instead of a vanished hero.
   async function loadLatestDay(forceRefresh = false) {
     await latestDayResource.run(async () => {
-      const result = await listDaily({ limit: 1 }, { forceRefresh });
-      return result.items[0] ?? null;
+      const first = await listDaily({ limit: 1 }, { forceRefresh });
+      const head = first.items[0] ?? null;
+      if (head?.ring != null) return head;
+      if (!first.has_more || !first.next_cursor) return null;
+      let cursor: string = first.next_cursor;
+      for (let page = 0; page < LATEST_RING_SCAN_MAX_PAGES; page++) {
+        const batch = await listDaily(
+          { limit: LATEST_RING_SCAN_LIMIT, cursor },
+          { forceRefresh },
+        );
+        const ringed = batch.items.find((row) => row.ring != null);
+        if (ringed) return ringed;
+        if (!batch.has_more || !batch.next_cursor) return null;
+        cursor = batch.next_cursor;
+      }
+      return null;
     });
   }
 

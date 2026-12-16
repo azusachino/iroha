@@ -91,6 +91,104 @@ test("almanac stored: /patterns renders the Almanac Daily composition with worki
   }
 });
 
+test("almanac stored: the rings hero walks back to a ring-bearing day and states emptiness plainly", async ({
+  page,
+}) => {
+  await storeAlmanac(page);
+  await installPatternsFixtures(page);
+  // A metrics-only newest day (no summary row, so no ring) must not vanish
+  // the hero: the page walks back to the latest ring-bearing day.
+  await page.route("**/api/v1/daily?**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("cursor") === "scan-page") {
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: "synthetic-2026-09-12",
+              day: "2026-09-12",
+              ring: {
+                move_kcal: 100,
+                move_goal_kcal: 500,
+                move_goal_source: "recorded",
+                exercise_min: 10,
+                exercise_goal_min: 30,
+                exercise_goal_source: "recorded",
+                stand_hours: 4,
+                stand_goal_hours: 12,
+                stand_goal_source: "recorded",
+              },
+              source: "synthetic",
+            },
+          ],
+          has_more: false,
+          next_cursor: null,
+        },
+      });
+    }
+    if (params.get("limit") === "1") {
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: "synthetic-2026-09-14",
+              day: "2026-09-14",
+              ring: null,
+              source: "synthetic",
+            },
+          ],
+          has_more: true,
+          next_cursor: "scan-page",
+        },
+      });
+    }
+    return route.fallback();
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/patterns");
+
+  // The same ruled rings section Grapher names, with the walked-back day's
+  // three rings drawn and its date shown.
+  const rings = page.locator('[data-composition="almanac-daily"]').nth(1);
+  await expect(rings.getByText("Move, exercise, stand.")).toBeVisible();
+  await expect(rings.getByText("2026-09-12")).toBeVisible();
+  await expect(rings.locator("circle.arc")).toHaveCount(3);
+});
+
+test("almanac stored: with no ring data the hero states it instead of vanishing", async ({
+  page,
+}) => {
+  await storeAlmanac(page);
+  await installPatternsFixtures(page);
+  await page.route("**/api/v1/daily?**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("limit") !== "1") return route.fallback();
+    return route.fulfill({
+      json: {
+        items: [
+          {
+            id: "synthetic-2026-09-14",
+            day: "2026-09-14",
+            ring: null,
+            source: "synthetic",
+          },
+        ],
+        has_more: false,
+        next_cursor: null,
+      },
+    });
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/patterns");
+
+  const rings = page.locator('[data-composition="almanac-daily"]').nth(1);
+  await expect(rings.getByText("Move, exercise, stand.")).toBeVisible();
+  await expect(
+    rings.getByText("No ring data recorded in the recent days scanned."),
+  ).toBeVisible();
+  await expect(rings.locator("circle.arc")).toHaveCount(0);
+});
+
 for (const [width, mode] of [
   [1280, "light"],
   [390, "dark"],

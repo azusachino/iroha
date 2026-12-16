@@ -120,10 +120,10 @@ type dailyAggregateResponse struct {
 type dailyAggregateBucketResponse struct {
 	Period         string                         `json:"period"`
 	Days           int                            `json:"days"`
-	MoveKcalAvg    float64                        `json:"move_kcal_avg"`
-	ExerciseMinAvg float64                        `json:"exercise_min_avg"`
-	StandHoursAvg  float64                        `json:"stand_hours_avg"`
-	MoveClosedPct  float64                        `json:"move_closed_pct"`
+	MoveKcalAvg    *float64                       `json:"move_kcal_avg"`
+	ExerciseMinAvg *float64                       `json:"exercise_min_avg"`
+	StandHoursAvg  *float64                       `json:"stand_hours_avg"`
+	MoveClosedPct  *float64                       `json:"move_closed_pct"`
 	Metrics        []dailyMetricAggregateResponse `json:"metrics"`
 }
 

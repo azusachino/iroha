@@ -110,7 +110,9 @@ func TestListCarriesTheLastRecordedRingGoalForward(t *testing.T) {
 	// The carried goal comes from the same rule the closed-ring count uses, so
 	// Patterns cannot disagree with Today: 03-03 (own goal), 03-06 (own goal)
 	// and 03-07 (carried 400 against 420) are closed; 03-04 and 03-05 (200 and
-	// 250 against the carried 300) are not.
+	// 250 against the carried 300) are not. Only the five goal-bearing days
+	// enter the denominator: 03-01 and 03-02 recorded no goal and nothing to
+	// carry, so they are not failed days and must not dilute the share.
 	buckets, err := NewService(db).Aggregates(AggregateFilters{
 		From:        calendarDayPtr(mustCalendarDay(t, "2097-03-01")),
 		To:          calendarDayPtr(mustCalendarDay(t, "2097-04-01")),
@@ -125,9 +127,9 @@ func TestListCarriesTheLastRecordedRingGoalForward(t *testing.T) {
 	if buckets[0].Days != len(days) {
 		t.Fatalf("aggregate days = %d, want %d", buckets[0].Days, len(days))
 	}
-	wantClosedPct := float64(3) / float64(7) * 100
-	if buckets[0].MoveClosedPct != wantClosedPct {
-		t.Fatalf("move closed pct = %v, want %v (3 of 7 rings closed against the effective goal)", buckets[0].MoveClosedPct, wantClosedPct)
+	wantClosedPct := float64(3) / float64(5) * 100
+	if buckets[0].MoveClosedPct == nil || *buckets[0].MoveClosedPct != wantClosedPct {
+		t.Fatalf("move closed pct = %v, want %v (3 of the 5 goal-bearing rings closed against the effective goal)", buckets[0].MoveClosedPct, wantClosedPct)
 	}
 }
 
@@ -211,7 +213,8 @@ func TestListFallsBackToTheTrailingMedianWhenNoGoalWasEverRecorded(t *testing.T)
 	}
 
 	// A baseline never closes a ring: none of January's 29 observed days count
-	// as closed, although every move value exceeds the median.
+	// as closed, although every move value exceeds the median. And because no
+	// day carries a recorded goal, the share is nil -- missing, not 0%.
 	buckets, err := NewService(db).Aggregates(AggregateFilters{
 		From:        calendarDayPtr(windowStart),
 		To:          calendarDayPtr(mustCalendarDay(t, "2096-02-01")),
@@ -223,8 +226,75 @@ func TestListFallsBackToTheTrailingMedianWhenNoGoalWasEverRecorded(t *testing.T)
 	if len(buckets) != 1 {
 		t.Fatalf("aggregate buckets = %+v, want one month", buckets)
 	}
-	if buckets[0].MoveClosedPct != 0 {
-		t.Fatalf("move closed pct = %v, want 0: a 28-day median is not a goal", buckets[0].MoveClosedPct)
+	if buckets[0].MoveClosedPct != nil {
+		t.Fatalf("move closed pct = %v, want nil: a 28-day median is not a goal, and no day carries one", buckets[0].MoveClosedPct)
+	}
+}
+
+// TestAggregatesIgnoresGoalLessDaysInClosureDenominator pins the slice-72
+// fix end to end against real SQL: tb_daily_summaries also holds HAE-only
+// days whose rings the source never sent (zero values, zero goals). Adding
+// such a day to a month must not dilute the Move-closure share of the
+// goal-bearing days, and a period with no goal-bearing day at all reports a
+// nil share, not 0%.
+func TestAggregatesIgnoresGoalLessDaysInClosureDenominator(t *testing.T) {
+	db := openDailyIntegrationDB(t)
+	rawID := seedGoalRawFile(t, db)
+
+	ringed := mustCalendarDay(t, "2097-05-10")
+	seedDailySummary(t, db, models.DailySummary{
+		ID: uuid.New(), Day: ringed,
+		MoveKcal: 500, MoveGoalKcal: 300, ExerciseMin: 30, StandHours: 10,
+		Source: "test", FirstRawFileID: rawID, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	})
+
+	month := AggregateFilters{
+		From:        calendarDayPtr(mustCalendarDay(t, "2097-05-01")),
+		To:          calendarDayPtr(mustCalendarDay(t, "2097-06-01")),
+		Granularity: "month",
+	}
+	before, err := NewService(db).Aggregates(month)
+	if err != nil {
+		t.Fatalf("aggregate before the HAE-only day: %v", err)
+	}
+	if len(before) != 1 || before[0].MoveClosedPct == nil || *before[0].MoveClosedPct != 100 {
+		t.Fatalf("closure = %+v, want 100 with one closed goal-bearing day", before)
+	}
+
+	// The HAE-only day: an observed summary row whose rings the source never
+	// sent -- zero values and no recorded goal.
+	haeOnly := mustCalendarDay(t, "2097-05-11")
+	seedDailySummary(t, db, models.DailySummary{
+		ID: uuid.New(), Day: haeOnly,
+		Source: "test", FirstRawFileID: rawID, CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+	})
+
+	after, err := NewService(db).Aggregates(month)
+	if err != nil {
+		t.Fatalf("aggregate after the HAE-only day: %v", err)
+	}
+	if len(after) != 1 || after[0].MoveClosedPct == nil || *after[0].MoveClosedPct != 100 {
+		t.Fatalf("closure = %+v, want 100: the goal-less day must not dilute the share", after)
+	}
+	// The average reads every stored canonical value, including the HAE-only
+	// day's zero (tb_daily_summaries keeps ring values NOT NULL); only closure
+	// is goal-scoped. If average semantics change, this assertion changes
+	// with them deliberately.
+	if after[0].MoveKcalAvg == nil || *after[0].MoveKcalAvg != 250 {
+		t.Fatalf("move average = %v, want 250: the average still reads every stored value", after[0].MoveKcalAvg)
+	}
+
+	// A bucket whose only days carry no goal reports no closure share at all.
+	haeMonth, err := NewService(db).Aggregates(AggregateFilters{
+		From:        calendarDayPtr(haeOnly),
+		To:          calendarDayPtr(mustCalendarDay(t, "2097-05-12")),
+		Granularity: "month",
+	})
+	if err != nil {
+		t.Fatalf("aggregate the HAE-only month: %v", err)
+	}
+	if len(haeMonth) != 1 || haeMonth[0].Days != 1 || haeMonth[0].MoveClosedPct != nil || haeMonth[0].MoveKcalAvg != nil {
+		t.Fatalf("HAE-only bucket = %+v, want one day with nil closure and nil ring averages", haeMonth)
 	}
 }
 
