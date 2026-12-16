@@ -534,3 +534,203 @@ where l.sleep_session_id = ? order by o.source`, night.ID).Scan(&sources).Error;
 			segments[0].Stage, segments[0].StartedAt, segments[0].EndedAt, fx.watchStageStart, fx.watchStageEnd)
 	}
 }
+
+// One Apple Health export can carry the same night from two devices: a Watch
+// and an iPhone whose sessions start at the same instant. Both still sit under
+// v7-era keys carrying the ended_at suffix, so a v8 push of one of them must
+// adopt only its own source's observation — instance, wake date and start
+// alone cannot tell the two apart, and adopting the other device's row would
+// overwrite its key and merge its evidence (#292).
+func TestIntegrationSleepLegacyAdoptionStaysWithinOneSource(t *testing.T) {
+	db := openImportsIntegrationDB(t)
+	service := NewServiceWithRegistry(db, nil, DefaultParserVersion, nil, nil, mustProviderRegistry(t))
+	now := time.Now().UTC()
+
+	exportRawID, exportInstanceID, _, _, exportSnapshotID := createDailySummaryEvidence(t, db, "legacy-two-sources", coreimports.KindAppleHealthExport, now)
+	t.Cleanup(func() {
+		rawIDs := []uuid.UUID{exportRawID}
+		_ = db.Exec("update tb_sleep_sessions set selected_observation_id = null where first_raw_file_id in ?", rawIDs).Error
+		_ = db.Where("first_raw_file_id in ?", rawIDs).Delete(&models.SleepSession{}).Error
+		_ = db.Where("raw_file_id in ?", rawIDs).Delete(&models.SourceObservation{}).Error
+		_ = db.Where("raw_file_id in ?", rawIDs).Delete(&models.ImportSnapshot{}).Error
+		_ = db.Where("raw_file_id in ?", rawIDs).Delete(&models.SourceReceipt{}).Error
+		_ = db.Where("raw_file_id in ?", rawIDs).Delete(&models.ImportJob{}).Error
+		_ = db.Where("id = ?", exportInstanceID).Delete(&models.SourceInstance{}).Error
+		_ = db.Where("id in ?", rawIDs).Delete(&models.RawFile{}).Error
+	})
+
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wakeDate := time.Date(2031, 3, 12, 0, 0, 0, 0, time.UTC)
+	// Both devices recorded the night starting at the same instant.
+	nightStart := time.Date(2031, 3, 11, 23, 30, 0, 0, tokyo)
+	watchEnd := time.Date(2031, 3, 12, 6, 30, 0, 0, tokyo)
+	phoneEnd := time.Date(2031, 3, 12, 6, 0, 0, 0, tokyo)
+
+	watchSessionID, phoneSessionID := uuid.New(), uuid.New()
+	watchObservationID, phoneObservationID := uuid.New(), uuid.New()
+	for _, seeded := range []struct {
+		source, device       string
+		ended                time.Time
+		asleepS              int
+		session, observation uuid.UUID
+		// The iPhone row is the newer one, so the unfiltered legacy-adopt
+		// query would pick it for either device's push.
+		updatedAt time.Time
+	}{
+		{"Apple Watch", "Apple Watch", watchEnd, 24300, watchSessionID, watchObservationID, now},
+		{"iPhone", "iPhone", phoneEnd, 22000, phoneSessionID, phoneObservationID, now.Add(time.Minute)},
+	} {
+		legacyKey := strings.Join([]string{
+			seeded.source,
+			wakeDate.Format("2006-01-02"),
+			nightStart.Format(time.RFC3339Nano),
+			seeded.ended.Format(time.RFC3339Nano),
+		}, "|")
+		session := models.SleepSession{
+			ID: seeded.session, WakeDate: wakeDate, StartedAt: nightStart, EndedAt: seeded.ended,
+			TimeInBedS: int(seeded.ended.Sub(nightStart).Seconds()), AsleepS: seeded.asleepS,
+			Efficiency: float64(seeded.asleepS) / float64(seeded.ended.Sub(nightStart).Seconds()), IsMainSleep: true,
+			CoreS: seeded.asleepS - 1000, DeepS: 500, RemS: 500, AwakeS: 200, UnspecifiedS: 0,
+			Source: seeded.source, FirstRawFileID: exportRawID, CreatedAt: seeded.updatedAt, UpdatedAt: seeded.updatedAt,
+		}
+		if err := db.Create(&session).Error; err != nil {
+			t.Fatalf("seed %s sleep session: %v", seeded.source, err)
+		}
+		source := models.SourceObservation{
+			ID: seeded.observation, SourceInstanceID: exportInstanceID, Provider: "apple_health", SourceKind: "sleep",
+			SourceKey: legacyKey, ContentHash: seeded.source + "-v7", RawFileID: exportRawID,
+			FirstSeenSnapshotID: &exportSnapshotID, LastSeenSnapshotID: &exportSnapshotID, CreatedAt: seeded.updatedAt, UpdatedAt: seeded.updatedAt,
+		}
+		if err := db.Create(&source).Error; err != nil {
+			t.Fatalf("seed %s source observation: %v", seeded.source, err)
+		}
+		observation := models.SleepObservation{
+			ID: seeded.observation, SleepSessionID: seeded.session, WakeDate: wakeDate, StartedAt: nightStart, EndedAt: seeded.ended,
+			TimeInBedS: session.TimeInBedS, AsleepS: seeded.asleepS, Efficiency: session.Efficiency, IsMainSleep: true,
+			CoreS: session.CoreS, DeepS: 500, RemS: 500, AwakeS: 200, UnspecifiedS: 0,
+			Source: seeded.source, MatchStatus: "canonical", CreatedAt: seeded.updatedAt, UpdatedAt: seeded.updatedAt,
+		}
+		if err := db.Create(&observation).Error; err != nil {
+			t.Fatalf("seed %s sleep observation: %v", seeded.source, err)
+		}
+	}
+
+	// A v8 push of the Watch night: the v8 key (no ended_at suffix) misses,
+	// so the legacy-adopt path decides which observation it refreshes.
+	watchNight := observations.Sleep{
+		WakeDate:  wakeDate,
+		StartedAt: nightStart, EndedAt: watchEnd,
+		TimeInBedS: 25200, AsleepS: 24000, Efficiency: 24000.0 / 25200.0,
+		IsMainSleep: true, CoreS: 14400, DeepS: 2700, RemS: 6900, Source: "Apple Watch",
+	}
+	if err := db.Transaction(func(tx *gorm.DB) error {
+		return service.persistSleepSession(tx, models.RawFile{ID: exportRawID}, watchNight, exportSnapshotID, false)
+	}); err != nil {
+		t.Fatalf("persist v8 Watch night: %v", err)
+	}
+
+	var sourceKeys []string
+	if err := db.Model(&models.SourceObservation{}).
+		Where("source_instance_id = ? and source_kind = ?", exportInstanceID, "sleep").
+		Order("source_key").Pluck("source_key", &sourceKeys).Error; err != nil {
+		t.Fatalf("list sleep source keys: %v", err)
+	}
+	if len(sourceKeys) != 2 {
+		t.Fatalf("sleep source observations after the push = %d (%v), want 2", len(sourceKeys), sourceKeys)
+	}
+	watchV8Key := strings.Join([]string{"Apple Watch", wakeDate.Format("2006-01-02"), nightStart.Format(time.RFC3339Nano)}, "|")
+	phoneLegacyKey := strings.Join([]string{"iPhone", wakeDate.Format("2006-01-02"), nightStart.Format(time.RFC3339Nano), phoneEnd.Format(time.RFC3339Nano)}, "|")
+	if sourceKeys[0] != watchV8Key {
+		t.Errorf("first sleep source key = %q, want the re-keyed Watch v8 key %q", sourceKeys[0], watchV8Key)
+	}
+	if sourceKeys[1] != phoneLegacyKey {
+		t.Errorf("second sleep source key = %q, want the untouched iPhone legacy key %q", sourceKeys[1], phoneLegacyKey)
+	}
+
+	var adopted models.SourceObservation
+	if err := db.First(&adopted, "source_key = ?", watchV8Key).Error; err != nil {
+		t.Fatalf("load the re-keyed observation: %v", err)
+	}
+	if adopted.ID != watchObservationID {
+		t.Errorf("the v8 push adopted observation %s, want the Watch observation %s", adopted.ID, watchObservationID)
+	}
+	var untouched models.SleepObservation
+	if err := db.First(&untouched, "id = ?", phoneObservationID).Error; err != nil {
+		t.Fatalf("load the iPhone sleep observation: %v", err)
+	}
+	if untouched.Source != "iPhone" || !untouched.EndedAt.Equal(phoneEnd) {
+		t.Errorf("iPhone observation = source %q ending %v, want the untouched iPhone night ending %v", untouched.Source, untouched.EndedAt, phoneEnd)
+	}
+}
+
+// Concurrent HAE and native-export pushes hold different per-source-kind
+// publish locks, so the sleep persistence path itself must hold a shared
+// sleep-scope transaction lock: while one push persists a night, a second
+// push of the same night must wait, not race past the overlap matcher and
+// fork a duplicate session (#292). Proven without timing: while the first
+// push's transaction is open, no other transaction can take the lock.
+func TestIntegrationSleepPersistHoldsSharedSleepScopeLock(t *testing.T) {
+	db := openImportsIntegrationDB(t)
+	service := NewServiceWithRegistry(db, nil, DefaultParserVersion, nil, nil, mustProviderRegistry(t))
+	now := time.Now().UTC()
+
+	haeRawID, haeInstanceID, _, _, haeSnapshotID := createDailySummaryEvidence(t, db, "sleep-lock", coreimports.KindHealthAutoExport, now)
+	t.Cleanup(func() {
+		rawIDs := []uuid.UUID{haeRawID}
+		_ = db.Exec("update tb_sleep_sessions set selected_observation_id = null where first_raw_file_id in ?", rawIDs).Error
+		_ = db.Where("first_raw_file_id in ?", rawIDs).Delete(&models.SleepSession{}).Error
+		_ = db.Where("raw_file_id in ?", rawIDs).Delete(&models.SourceObservation{}).Error
+		_ = db.Where("raw_file_id in ?", rawIDs).Delete(&models.ImportSnapshot{}).Error
+		_ = db.Where("raw_file_id in ?", rawIDs).Delete(&models.SourceReceipt{}).Error
+		_ = db.Where("raw_file_id in ?", rawIDs).Delete(&models.ImportJob{}).Error
+		_ = db.Where("id = ?", haeInstanceID).Delete(&models.SourceInstance{}).Error
+		_ = db.Where("id in ?", rawIDs).Delete(&models.RawFile{}).Error
+	})
+
+	night := observations.Sleep{
+		WakeDate:  time.Date(2031, 3, 12, 0, 0, 0, 0, time.UTC),
+		StartedAt: time.Date(2031, 3, 11, 23, 30, 0, 0, time.UTC), EndedAt: time.Date(2031, 3, 12, 6, 30, 0, 0, time.UTC),
+		TimeInBedS: 25200, AsleepS: 24000, Efficiency: 24000.0 / 25200.0,
+		IsMainSleep: true, CoreS: 14400, DeepS: 2700, RemS: 6900, Source: "health_auto_export",
+	}
+
+	first := db.Begin()
+	if first.Error != nil {
+		t.Fatalf("begin first push transaction: %v", first.Error)
+	}
+	failed := true
+	defer func() {
+		if failed {
+			_ = first.Rollback()
+		}
+	}()
+	if err := service.persistSleepSession(first, models.RawFile{ID: haeRawID}, night, haeSnapshotID, false); err != nil {
+		t.Fatalf("first push: %v", err)
+	}
+
+	// Another transaction must find the sleep-scope lock held now.
+	var heldWhileFirstOpen bool
+	if err := db.Raw("select pg_try_advisory_xact_lock(hashtext(?)) as held", sleepImportLockKey).Scan(&heldWhileFirstOpen).Error; err != nil {
+		t.Fatalf("probe sleep lock while held: %v", err)
+	}
+	if heldWhileFirstOpen {
+		t.Errorf("the sleep-scope lock was free while a push was persisting a night; concurrent HAE and export pushes can fork duplicate sessions")
+	}
+
+	failed = false
+	if err := first.Rollback().Error; err != nil {
+		t.Fatalf("roll back first push: %v", err)
+	}
+
+	// The xact lock releases with the push's transaction, never earlier.
+	var heldAfterRollback bool
+	if err := db.Raw("select pg_try_advisory_xact_lock(hashtext(?)) as held", sleepImportLockKey).Scan(&heldAfterRollback).Error; err != nil {
+		t.Fatalf("probe sleep lock after rollback: %v", err)
+	}
+	if !heldAfterRollback {
+		t.Errorf("the sleep-scope lock stayed held after the push's transaction ended")
+	}
+}

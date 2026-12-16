@@ -644,3 +644,53 @@ func TestParseHealthAutoExportSleepPrefersTotalSleepOverUnstagedAsleep(t *testin
 		t.Errorf("IsMainSleep = false for a %.2fh night, want true", float64(sleep.AsleepS)/3600)
 	}
 }
+
+// Real 2026-11-23 day: a night sleep and an afternoon nap arrive as one
+// rolled-up daily summary whose sleepStart..sleepEnd spans ~15h (inBed =
+// 55062s) while the staged night is 30224s and the unstaged nap `asleep` is
+// 6376s. The gap far exceeds staged+awake+unstaged, so HAE merged
+// non-contiguous sessions: the canonical row must represent the night
+// cleanly, not a 15h window with a bogus ~55% efficiency (#292).
+func TestParseHealthAutoExportSleepBoundsNightNapRollUpToTheNight(t *testing.T) {
+	// Hours chosen so math.Round(h*3600) lands on the real second counts:
+	// core 19097s, deep 2887s, rem 8240s, awake 1504s, nap asleep 6376s,
+	// inBed 55062s, totalSleep 30224s.
+	body := `{"data":{"metrics":[{"name":"sleep_analysis","units":"hr","data":[
+		{"sleepStart":"2026-11-22 23:57:40 +0900","sleepEnd":"2026-11-23 15:15:22 +0900",
+			"inBed":15.295,"asleep":1.771111,"totalSleep":8.395556,
+			"core":5.304722,"deep":0.801944,"rem":2.288889,"awake":0.417778}]}]}}`
+	batch, err := ParseHealthAutoExport(writeHAE(t, body), "hash", time.UTC)
+	if err != nil {
+		t.Fatalf("ParseHealthAutoExport() failed: %v", err)
+	}
+	if len(batch.Sleep) != 1 {
+		t.Fatalf("got %d sleep sessions, want 1", len(batch.Sleep))
+	}
+	sleep := batch.Sleep[0]
+	start, err := time.Parse(time.RFC3339, "2026-11-22T14:57:40Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sleep.StartedAt.Equal(start) {
+		t.Errorf("StartedAt = %v, want %v", sleep.StartedAt, start)
+	}
+	if sleep.AsleepS != 30224 {
+		t.Errorf("AsleepS = %d, want 30224 (the staged night, not the 6376s nap)", sleep.AsleepS)
+	}
+	if sleep.TimeInBedS != 31728 {
+		t.Errorf("TimeInBedS = %d, want 31728 (staged 30224 + awake 1504), not the 55062s roll-up", sleep.TimeInBedS)
+	}
+	if sleep.Efficiency <= 0 || sleep.Efficiency > 1.0 {
+		t.Errorf("Efficiency = %v, want in (0, 1]", sleep.Efficiency)
+	}
+	if !sleep.IsMainSleep {
+		t.Errorf("IsMainSleep = false, want true for the staged night")
+	}
+	wantEnd := start.Add(time.Duration(sleep.TimeInBedS) * time.Second)
+	if !sleep.EndedAt.Equal(wantEnd) {
+		t.Errorf("EndedAt = %v, want %v (night end, not the 15h roll-up end 2026-11-23T06:15:22Z)", sleep.EndedAt, wantEnd)
+	}
+	if sleep.WakeDate.Format("2006-01-02") != "2026-11-23" {
+		t.Errorf("WakeDate = %v, want 2026-11-23", sleep.WakeDate)
+	}
+}
