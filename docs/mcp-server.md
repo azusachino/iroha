@@ -53,7 +53,7 @@ Luna pod (harus-tools, in-cluster) ──► HTTP POST http://iroha-server.harus
 - **Reject browser `Origin` headers:** add middleware on `/mcp` returning `403 Forbidden` whenever an `Origin` header is present (MCP Streamable HTTP DNS-rebinding defense; all callers are non-browser agents).
 - **Never honor `Cf-Connecting-Ip` on `/mcp`:** `/mcp` is tailnet/in-cluster only, never behind Cloudflare. Always use `r.RemoteAddr` for failed-auth logging/bucketing on `/mcp`.
 - **Never add `/mcp` to `ops/images/Caddyfile`.** `iroha-web`'s Caddy proxies only `/api/*` and `/public/v1/*`, so `POST https://iroha.azusachino.com/mcp` continues to return the SPA shell.
-- **Tailnet ingress (`harus-k3s`):** add a **separate** `IngressRoute` (`name: iroha-mcp`) in `03-core/iroha/ingressroute.yaml` with `entryPoints: [websecure]` ONLY, `tls: {}`, `match: Host(\`iroha.h.azusachino.com\`) && Path(\`/mcp\`)`, `middlewares: [iroha-strip-forwarded-client]`, -> `iroha-server:80`. Do not add `/mcp` to the existing `IngressRoute/iroha` (which listens on both `web` and `websecure`). Plain `http://iroha.h.azusachino.com/mcp` will hit `iroha-web` (SPA shell), never `iroha-server`.
+- **Tailnet ingress (`harus-k3s`):** add a **separate** `IngressRoute` (`name: iroha-mcp`) in `03-core/iroha/ingressroute.yaml` with `entryPoints: [websecure]` ONLY, `tls: {}`, ``match: Host(`iroha.h.azusachino.com`) && Path(`/mcp`)``, `middlewares: [iroha-strip-forwarded-client]`, -> `iroha-server:80`. Do not add `/mcp` to the existing `IngressRoute/iroha` (which listens on both `web` and `websecure`). Plain `http://iroha.h.azusachino.com/mcp` will hit `iroha-web` (SPA shell), never `iroha-server`.
 - **Luna in-cluster routing (`harus-k3s`):** Luna's `NetworkPolicy` (`05-tools/luna/networkpolicy.yaml`) enforces egress rules that explicitly exclude `100.64.0.0/10` (tailnet CGNAT). Route Luna directly to `http://iroha-server.harus-core/mcp` (matching `LUNA_MEMOS_URL` and `LUNA_SEARXNG_URL`) by adding narrow egress from `harus-tools/app=luna` -> `harus-core/app=iroha-server:8080` and narrow ingress on `03-core/iroha/networkpolicy.yaml`. Luna's `scratch-bash` sidecar cannot read `LUNA_IROHA_MCP_TOKEN` and cannot forge `Cf-Connecting-Ip` because `/mcp` ignores it.
 
 ### Read cache and snapshot semantics
@@ -65,17 +65,18 @@ Luna pod (harus-tools, in-cluster) ──► HTTP POST http://iroha-server.harus
 
 - Use `github.com/modelcontextprotocol/go-sdk` (pinned in `go.mod`) with `StreamableHTTPOptions{Stateless: true, JSONResponse: true}`.
 - Register every tool via `mcp.AddTool[In, Out]` so `go-sdk` emits typed `InputSchema` and `OutputSchema` and populates both `structuredContent` and a backward-compatible JSON text content block. Keep output structs concise to avoid bloating `tools/list`.
-- Annotate every tool with:
-  ```go
-  &mcp.ToolAnnotations{
-      ReadOnlyHint:    true,
-      DestructiveHint: ptr(false),
-      IdempotentHint:  true,
-      OpenWorldHint:   ptr(false),
-  }
-  ```
-  so MCP clients (`claude`, `agy`, `pi`) recognize all 10 tools as safe read-only operations without prompting on every call.
 - Standard MCP clients send `initialize`, `tools/list`, and `tools/call` over `POST /mcp`. Luna sends bare `tools/call` requests with `Accept: application/json, text/event-stream` and `MCP-Protocol-Version` (matching the pinned `go-sdk` protocol version); verify this in an integration test against the real `go-sdk` handler.
+
+Annotate every tool so MCP clients (`claude`, `agy`, `pi`) recognize all 10 tools as safe read-only operations without prompting on every call:
+
+```go
+&mcp.ToolAnnotations{
+    ReadOnlyHint:    true,
+    DestructiveHint: ptr(false),
+    IdempotentHint:  true,
+    OpenWorldHint:   ptr(false),
+}
+```
 
 ## Authentication and credential lifecycle
 
