@@ -151,9 +151,10 @@ test("the pipeline diagrams draw with nodes that trace, lock and hop", async ({
 
   // Both boards draw from their typed specs; the stage list stays the tab's
   // only list even beside the diagrams' dl ledgers.
-  await expect(
-    panel.getByRole("group", { name: /archive pipeline from sources/i }),
-  ).toBeVisible();
+  const board = panel.getByRole("group", {
+    name: /archive pipeline from sources/i,
+  });
+  await expect(board).toBeVisible();
   await expect(
     panel.getByRole("group", { name: /source priority reconciles/i }),
   ).toBeVisible();
@@ -161,7 +162,7 @@ test("the pipeline diagrams draw with nodes that trace, lock and hop", async ({
 
   // Selecting a node locks it and speaks its contract in the passport.
   const passport = panel.locator(".passport");
-  const gate = panel.getByRole("button", { name: /^Privacy gate\. / });
+  const gate = board.getByRole("button", { name: /^Privacy gate\. / });
   await gate.click();
   await expect(gate).toHaveAttribute("aria-pressed", "true");
   await expect(
@@ -171,12 +172,12 @@ test("the pipeline diagrams draw with nodes that trace, lock and hop", async ({
 
   // Locking Raw evidence dims the unconnected archive node, keeps the
   // connected sources lit, and offers its neighborhood as jump chips.
-  await panel.getByRole("button", { name: /^Raw evidence\. / }).click();
+  await board.getByRole("button", { name: /^Raw evidence\. / }).click();
   await expect(
-    panel.getByRole("button", { name: /^This archive\. / }),
+    board.getByRole("button", { name: /^This archive\. / }),
   ).toHaveClass(/dim/);
   await expect(
-    panel.getByRole("button", { name: /^Apple Health\. / }),
+    board.getByRole("button", { name: /^Apple Health\. / }),
   ).not.toHaveClass(/dim/);
   const hop = passport.getByRole("button", { name: "Snapshot cache" });
   await expect(hop).toHaveCount(1);
