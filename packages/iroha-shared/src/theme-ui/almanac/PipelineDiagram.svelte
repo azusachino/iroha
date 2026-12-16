@@ -107,10 +107,6 @@
         {/if}
       {/each}
     </svg>
-    <figcaption class="hint">
-      <span class="hint-desktop">Hover or focus a node to trace its connections; click or press Enter to lock it. Escape clears the selection.</span>
-      <span class="hint-mobile">Tap a step to inspect it.</span>
-    </figcaption>
   </figure>
 
   <!-- The phone stack: same spec, vertical flow, no drawn board. -->
@@ -219,7 +215,7 @@
     transition: stroke var(--motion-quick-state);
   }
   .node-accent { fill: var(--tone); }
-  .node-label, .stack-label, .passport-label, .passport-summary, .passport-rules dd, .hint, .passport-empty {
+  .node-label, .stack-label, .passport-label, .passport-summary, .passport-rules dd, .passport-empty {
     font-family: var(--almanac-font-serif);
   }
   .node-tag { font-size: 8.5px; letter-spacing: 0.14em; fill: var(--almanac-ink-muted); }
@@ -229,13 +225,11 @@
   .node:focus-visible { outline: none; }
   .node.active .node-box { stroke: var(--almanac-accent); stroke-width: 1.6; }
   .dim { opacity: 0.22; }
-  .hint { margin: var(--space-1) 0 0; font-style: italic; font-size: 0.8125rem; color: var(--almanac-ink-muted); }
-  /* The Motion toggle and the hover/focus hint describe the drawn board,
-     which only exists at 760px and up; below that the stack shows instead,
-     so the toolbar keeps only controls that work and the hint says what a
-     tap does. `display: contents` keeps the toolbar's flex layout flat. */
+  /* The Motion toggle describes the drawn board, which only exists at 760px
+     and up; below that the stack shows instead, so the toolbar keeps only
+     controls that work. `display: contents` keeps the toolbar's flex layout
+     flat. */
   .motion-controls { display: contents; }
-  .hint-mobile { display: none; }
   .stack { display: grid; gap: var(--space-2); min-inline-size: 0; }
   .stack-lane {
     margin: var(--space-2) 0 0;
@@ -318,8 +312,6 @@
   }
   @media (max-width: 759.98px) {
     .motion-controls { display: none; }
-    .hint-desktop { display: none; }
-    .hint-mobile { display: inline; }
   }
   /* Live flow animates only when the reader asked for motion AND chose the
      Live toggle; reduced motion keeps the board still at the CSS layer. */

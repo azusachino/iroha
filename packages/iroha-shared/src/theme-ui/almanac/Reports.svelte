@@ -86,9 +86,6 @@
   <header class="reports-head">
     <p class="kicker">Monthly comparison</p>
     <h2 id={headingId}>Compare the canonical signals.</h2>
-    <p class="note">
-      Every chart exposes its unit, coverage, table parity, and source method.
-    </p>
   </header>
   <Rule variant="double" />
 
