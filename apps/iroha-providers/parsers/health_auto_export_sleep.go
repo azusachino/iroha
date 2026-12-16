@@ -99,6 +99,9 @@ func parseHaeSleep(metric haeMetric) ([]observations.Sleep, time.Time, time.Time
 		// HAE sent it, then the plain asleep summary, then the staged sum.
 		totalSleepH, _ := getFloat(pt, "totalSleep")
 		asleepH, _ := getFloat(pt, "asleep")
+		// Keep the raw unstaged `asleep` for the merge gap check below; the
+		// switch replaces asleepH with the night total when HAE sent one.
+		unstagedAsleepH := asleepH
 		switch {
 		case totalSleepH > 0:
 			asleepH = totalSleepH
@@ -119,9 +122,39 @@ func parseHaeSleep(metric haeMetric) ([]observations.Sleep, time.Time, time.Time
 			asleepS = timeInBedS
 		}
 
+		// HAE's daily roll-up can merge a night and a later nap into one
+		// non-contiguous window: the span then exceeds staged + awake + the
+		// unstaged nap by hours. Bound the canonical row to the night, so a
+		// later same-key push cannot stretch the morning observation into a
+		// 15h window with bogus efficiency (#292).
+		coreS := int(math.Round(coreH * 3600))
+		deepS := int(math.Round(deepH * 3600))
+		remS := int(math.Round(remH * 3600))
+		awakeS := int(math.Round(awakeH * 3600))
+		stagedS := coreS + deepS + remS
+		spanS := int(sessionEnd.Sub(sessionStart).Seconds())
+		accountedS := stagedS + awakeS + int(math.Round(unstagedAsleepH*3600))
+		if stagedS > 0 && spanS-accountedS > haeMergedSleepGapS {
+			if timeInBedS <= 0 || timeInBedS > stagedS+awakeS+haeMergedSleepGapS {
+				timeInBedS = stagedS + awakeS
+			}
+			// The unstaged nap `asleep` must never become the night's sleep:
+			// keep totalSleep when it fits the bounded window, else the staged sum.
+			if totalSleepH <= 0 || asleepS > timeInBedS {
+				asleepS = stagedS
+			}
+			if timeInBedS < asleepS {
+				timeInBedS = asleepS
+			}
+			sessionEnd = sessionStart.Add(time.Duration(timeInBedS) * time.Second)
+		}
+
 		efficiency := 0.0
 		if timeInBedS > 0 {
 			efficiency = float64(asleepS) / float64(timeInBedS)
+		}
+		if efficiency > 1.0 {
+			efficiency = 1.0
 		}
 
 		sessions = append(sessions, observations.Sleep{
@@ -132,10 +165,10 @@ func parseHaeSleep(metric haeMetric) ([]observations.Sleep, time.Time, time.Time
 			AsleepS:      asleepS,
 			Efficiency:   efficiency,
 			IsMainSleep:  asleepS >= 3*3600,
-			CoreS:        int(math.Round(coreH * 3600)),
-			DeepS:        int(math.Round(deepH * 3600)),
-			RemS:         int(math.Round(remH * 3600)),
-			AwakeS:       int(math.Round(awakeH * 3600)),
+			CoreS:        coreS,
+			DeepS:        deepS,
+			RemS:         remS,
+			AwakeS:       awakeS,
 			UnspecifiedS: 0,
 			Source:       KindHealthAutoExport,
 		})

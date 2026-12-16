@@ -13,6 +13,14 @@ import (
 	"gorm.io/gorm"
 )
 
+// sleepImportLockKey serializes the sleep persistence path across source
+// kinds: an HAE push and a native-export push hold different per-kind publish
+// locks below, so without a shared sleep lock both could race past the
+// overlap matcher and fork duplicate sessions for one night. persistSleepSession
+// takes it inside that transaction, always after the per-kind lock, so every
+// sleep write orders kind → sleep and no import can deadlock (#292).
+const sleepImportLockKey = "iroha:sleep"
+
 // publish holds the job claim first and then the raw-file source scope. All
 // canonical writes and the import receipt completion use that order.
 func (s *Service) publish(ctx context.Context, jobID uuid.UUID, rawFile models.RawFile, publish func(*gorm.DB) error) error {
