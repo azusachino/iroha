@@ -37,7 +37,7 @@
 		"@lucide/svelte": "1.84.0",
 		"bits-ui": "2.22.0",
 		"echarts": "^6.1.0",
-		"maplibre-gl": "^6.18.0",
+		"maplibre-gl": "^6.22.0",
 		"zrender": "6.1.0"
 	}
 }
