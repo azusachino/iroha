@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "peerDependencies": {
-    "svelte": "^5.57.3"
+    "svelte": "^5.61.1"
   },
   "dependencies": {
-    "@lucide/svelte": "1.84.0",
-    "echarts": "^6.1.0"
+    "@lucide/svelte": "1.94.0",
+    "echarts": "6.1.0"
   }
 }
