@@ -1,7 +1,7 @@
 // The design-language preview survives first paint: the inline script in
 // app.html keeps a stored choice that names a known id, drops an unknown one,
-// and applies the route's own default when nothing is stored — Almanac on the
-// public archive routes, Grapher everywhere else (ADR 0014). Specs run signed
+// and applies the default when nothing is stored — Almanac on every route
+// (ADR 0014). Specs run signed
 // out, so `/` renders the public archive inside its default language's shell —
 // the proof that a language owning no renderers still paints a working page.
 import { expect, test, type Page } from "@playwright/test";
@@ -70,7 +70,7 @@ test("a stored almanac choice survives first paint and the page renders", async 
   expect(errors).toEqual([]);
 });
 
-test("an unknown stored choice is removed and the page ends on the route's default", async ({
+test("an unknown stored choice is removed and the page ends on the default", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -80,7 +80,6 @@ test("an unknown stored choice is removed and the page ends on the route's defau
 
   await page.goto(ROUTE);
 
-  // `/` is a public archive route, so the route's default is Almanac.
   await expect(page.locator("html")).toHaveAttribute(
     "data-language",
     "almanac",
@@ -109,7 +108,7 @@ test("with nothing stored the public archive defaults to almanac", async ({
   expect(errors).toEqual([]);
 });
 
-test("with nothing stored a cockpit route defaults to grapher", async ({
+test("with nothing stored a cockpit route defaults to almanac", async ({
   page,
 }) => {
   await fakeSession(page, signedOut);
@@ -118,7 +117,7 @@ test("with nothing stored a cockpit route defaults to grapher", async ({
 
   await expect(page.locator("html")).toHaveAttribute(
     "data-language",
-    "grapher",
+    "almanac",
   );
   await expect(
     page.getByRole("heading", { name: "Owner login required" }),

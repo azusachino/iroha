@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { installExpensesFixtures } from "./expenses-fixtures";
+import { useDesignLanguage } from "./design-language";
+
+// These specs pin Grapher's markup; Almanac is the default (ADR 0014).
+test.beforeEach(({ page }) => useDesignLanguage(page, "grapher"));
 
 for (const mode of ["light", "dark"] as const) {
   test(`Expenses ${mode} first failure does not fabricate empty records`, async ({

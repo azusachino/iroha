@@ -4,6 +4,10 @@
 // rendered result rather than the intended markup.
 import { expect, test, type Page } from "@playwright/test";
 import { fakeSession } from "./session";
+import { useDesignLanguage } from "./design-language";
+
+// These specs pin Grapher's markup; Almanac is the default (ADR 0014).
+test.beforeEach(({ page }) => useDesignLanguage(page, "grapher"));
 
 const status = {
   availability: "supported",

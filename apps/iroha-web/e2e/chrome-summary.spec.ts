@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { installPilotFixtures } from "./pilot-fixtures";
+import { useDesignLanguage } from "./design-language";
+
+// These specs pin Grapher's markup; Almanac is the default (ADR 0014).
+test.beforeEach(({ page }) => useDesignLanguage(page, "grapher"));
 
 for (const mode of ["light", "dark"] as const) {
   test(`Expenses ${mode} summary geometry stays stable when a loaded amount becomes zero`, async ({

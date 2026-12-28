@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   THEME_IDS,
@@ -13,26 +13,10 @@ import {
   getThemeShell,
   hasThemeRoute,
 } from "@iroha/shared/theme-ui/registry";
-
-// The routes a SvelteKit route-group directory serves, as pathname strings:
-// a +page.svelte at the group root serves /, one in a child directory serves
-// the directory's path. Used to pin the first-paint script's route list.
-function publicRoutes(dir: URL, prefix = ""): string[] {
-  const routes: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isFile() && entry.name === "+page.svelte") {
-      routes.push(prefix === "" ? "/" : `/${prefix}`);
-    } else if (entry.isDirectory()) {
-      const childPrefix =
-        prefix === "" ? entry.name : `${prefix}/${entry.name}`;
-      routes.push(...publicRoutes(new URL(`${entry.name}/`, dir), childPrefix));
-    }
-  }
-  return routes;
-}
+import { getDesignLanguage } from "./design-language";
 
 describe("Iroha theme registry", () => {
-  it("ships grapher and the almanac preview as the design languages", () => {
+  it("ships grapher and almanac as the design languages", () => {
     expect(THEME_DEFINITIONS.map((theme) => theme.identity.id)).toEqual([
       "grapher",
       "almanac",
@@ -62,29 +46,15 @@ describe("Iroha theme registry", () => {
     expect(listed).toEqual([...THEME_IDS]);
   });
 
-  it("keeps the first-paint script's public route list in step with the (public) route group", () => {
-    // The inline script picks the archive default from the path, so it
-    // carries its own copy of the public routes. A route added to the
-    // (public) group without updating that literal would silently open in
-    // the cockpit's default; this test fails until the script names it.
+  it("keeps the first-paint script's default in step with the app's", () => {
     const appHtml = readFileSync(
       new URL("../app.html", import.meta.url),
       "utf8",
     );
-    const match = /var PUBLIC_ROUTES = \[([^\]]*)\];/.exec(appHtml);
-    expect(match, "app.html declares PUBLIC_ROUTES").not.toBeNull();
-    const listed = (match as RegExpMatchArray)[1]
-      .split(",")
-      .map((entry) => entry.trim().replace(/^["']|["']$/g, ""))
-      .filter(Boolean);
-    // Every route the group serves: a +page.svelte at the group root serves
-    // /, one nested below serves the directory path with the group prefix
-    // and the +page.svelte filename removed.
-    const served = publicRoutes(
-      new URL("../routes/(public)/", import.meta.url),
-    );
-    served.sort();
-    expect(listed.sort()).toEqual(served);
+    const match = /var defaultLanguage = "([^"]*)";/.exec(appHtml);
+    expect(match, "app.html declares defaultLanguage").not.toBeNull();
+    // Without a document, getDesignLanguage() answers the app's default.
+    expect((match as RegExpMatchArray)[1]).toBe(getDesignLanguage());
   });
 
   it("requires every theme to own its period control appearance", () => {
@@ -124,7 +94,10 @@ describe("Iroha theme registry", () => {
     const curated = THEME_DEFINITIONS.filter(
       (theme) => theme.implementation === "curated",
     );
-    expect(curated.map((theme) => theme.identity.id)).toEqual(["grapher"]);
+    expect(curated.map((theme) => theme.identity.id)).toEqual([
+      "grapher",
+      "almanac",
+    ]);
     expect(curated.every((theme) => theme.components?.shell)).toBe(true);
     const routes = [
       "today",
@@ -172,9 +145,9 @@ describe("Iroha theme registry", () => {
     expect(getThemeShell("almanac")).not.toBe(GRAPHER_THEME.components.shell);
   });
 
-  it("registers almanac as a preview that owns its shell, Today, the record detail, the Media routes, Sleep, Reports, Activities, Dashboard, Daily, Expenses and no other routes", () => {
+  it("registers almanac as a curated language that owns its shell, Today, the record detail, the Media routes, Sleep, Reports, Activities, Dashboard, Daily, Expenses and no other routes", () => {
     const almanac = getThemeDefinition("almanac");
-    expect(almanac.implementation).toBe("preview");
+    expect(almanac.implementation).toBe("curated");
     expect(almanac.routes).toEqual([
       "today",
       "activity-detail",

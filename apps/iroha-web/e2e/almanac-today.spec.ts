@@ -39,7 +39,7 @@ function expectedDateline(day: string): string {
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
-test("the design control switches Today to Almanac and back, and the choice survives a reload", async ({
+test("the design control switches Today to Grapher and back, and the choice survives a reload", async ({
   page,
 }) => {
   const { unknown } = await installAlmanacTodayFixtures(page);
@@ -47,53 +47,39 @@ test("the design control switches Today to Almanac and back, and the choice surv
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.goto("/today");
 
-  const menuButton = page.getByRole("button", { name: /Account menu for/ });
-  await expect(menuButton).toBeVisible();
-  await menuButton.click();
-  const almanacOption = page.getByRole("menuitemradio", {
-    name: "Almanac (preview)",
-  });
-  await expect(almanacOption).toBeVisible();
-  const grapherOption = page.getByRole("menuitemradio", { name: "Grapher" });
-  await expect(grapherOption).toBeVisible();
-  await expect(grapherOption).toHaveAttribute("aria-checked", "true");
-  await almanacOption.click();
-
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-language",
-    "almanac",
-  );
+  const html = page.locator("html");
   const masthead = page.getByRole("heading", { name: "The Iroha Daily" });
-  await expect(masthead).toBeVisible();
-  const stored = await page.evaluate(() =>
-    localStorage.getItem("iroha-design-language"),
-  );
-  expect(stored).toBe("almanac");
+  const grapherHeading = page.getByRole("heading", {
+    name: "What did this day contain?",
+  });
+  const menuButton = page.getByRole("button", { name: /Account menu for/ });
+  const almanacOption = page.getByRole("menuitemradio", { name: "Almanac" });
+  const grapherOption = page.getByRole("menuitemradio", { name: "Grapher" });
+  const stored = () =>
+    page.evaluate(() => localStorage.getItem("iroha-design-language"));
 
+  // Nothing stored: the default, unsaved.
+  await expect(masthead).toBeVisible();
+  expect(await stored()).toBeNull();
+  await menuButton.click();
+  await expect(almanacOption).toHaveAttribute("aria-checked", "true");
+  await grapherOption.click();
+
+  await expect(html).toHaveAttribute("data-language", "grapher");
+  await expect(grapherHeading).toBeVisible();
+  expect(await stored()).toBe("grapher");
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-language",
-    "almanac",
-  );
-  await expect(
-    page.getByRole("heading", { name: "The Iroha Daily" }),
-  ).toBeVisible();
+  await expect(html).toHaveAttribute("data-language", "grapher");
+  await expect(grapherHeading).toBeVisible();
 
   await menuButton.click();
-  await expect(grapherOption).toBeVisible();
-  await grapherOption.click();
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-language",
-    "grapher",
-  );
-  await expect(
-    page.getByRole("heading", { name: "What did this day contain?" }),
-  ).toBeVisible();
+  await expect(almanacOption).toBeVisible();
+  await almanacOption.click();
+  await expect(html).toHaveAttribute("data-language", "almanac");
+  await expect(masthead).toBeVisible();
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-language",
-    "grapher",
-  );
+  await expect(html).toHaveAttribute("data-language", "almanac");
+  await expect(masthead).toBeVisible();
   expect(unknown).toEqual([]);
 });
 

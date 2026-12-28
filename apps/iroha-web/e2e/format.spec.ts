@@ -166,6 +166,7 @@ for (const host of ["private", "public"] as const) {
 test("Overview groups large counts without changing units", async ({
   page,
 }) => {
+  await useDesignLanguage(page, "grapher");
   await mockPrivate(page, 12345);
   await page.goto("/overview");
   await expect(page.locator(".grapher-dashboard .focal-band")).toContainText(

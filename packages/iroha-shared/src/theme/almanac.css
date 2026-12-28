@@ -231,8 +231,8 @@ html:root[data-language="almanac"][data-theme="light"] [data-shell="almanac"] {
    rather than the neutral layer's translucent surface-2 wash, and the nap
    badge reads the slate accent-2 the shared sleep summaries paint naps
    with, never Grapher's hardcoded violet. Host rules consume these tokens
-   through var() fallbacks valued with Grapher's own paint, so under the
-   default language nothing here resolves and Grapher renders exactly its
+   through var() fallbacks valued with Grapher's own paint, so under
+   Grapher nothing here resolves and Grapher renders exactly its
    values; on the broadsheet the Almanac value wins. Both values reference
    the primitives, so light and dark follow the document's data-theme. */
 [data-shell="almanac"] {

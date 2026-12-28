@@ -1,6 +1,6 @@
 <script lang="ts">
   // The visible design-language control, living in the user menu: the
-  // registry's languages with Almanac labelled as the preview it is.
+  // registry's languages, the default first.
   // Selecting through the theme context keeps the provider, the document
   // attribute and the stored choice in step; persistence and first paint
   // stay the layout's job.
@@ -9,8 +9,8 @@
 
   const themeContext = useTheme();
   const DESIGN_OPTIONS: { id: DesignLanguage; label: string }[] = [
+    { id: "almanac", label: "Almanac" },
     { id: "grapher", label: "Grapher" },
-    { id: "almanac", label: "Almanac (preview)" },
   ];
   const language = $derived(themeContext ? themeContext.language() : "grapher");
 

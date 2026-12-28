@@ -13,6 +13,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Page, type ViewportSize } from "@playwright/test";
 import { installMotionFixtures } from "./motion-fixtures";
 import { measureRenderedContrast } from "./rendered-contrast";
+import { useDesignLanguage } from "./design-language";
 
 // When E2E_SHOTS_DIR is set, the capture tests write their full-page
 // screenshots there, so a review can see the Almanac Motion page without
@@ -326,9 +327,33 @@ test("almanac stored 390px dark: the ruled tables scroll inside their regions, n
   await capture(page, "motion-almanac-390-dark");
 });
 
-test("with nothing stored, Motion renders Grapher's composition", async ({
+test("almanac stored: retrying the date range from the keyboard returns focus to the period filter", async ({
   page,
 }) => {
+  const fixture = await installMotionFixtures(page);
+  fixture.failures.add("bounds");
+  await storeAlmanac(page);
+  await page.goto("/motion?date=2026-08");
+
+  const retry = page.getByRole("button", {
+    name: "Retry activity date range",
+    exact: true,
+  });
+  await expect(retry).toBeVisible();
+  fixture.failures.clear();
+  await retry.press("Enter");
+
+  await expect(retry).toHaveCount(0);
+  await expect(
+    page.getByRole("combobox", { name: "Filter by year" }),
+  ).toBeFocused();
+  expect(fixture.unknown).toEqual([]);
+});
+
+test("with grapher stored, Motion renders Grapher's composition", async ({
+  page,
+}) => {
+  await useDesignLanguage(page, "grapher");
   const fixture = await installMotionFixtures(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });

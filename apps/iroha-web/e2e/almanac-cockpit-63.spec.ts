@@ -17,6 +17,7 @@ import { installPilotFixtures } from "./pilot-fixtures";
 import { inspectPilotCharts } from "./pilot-charts";
 import { measureRenderedContrast } from "./rendered-contrast";
 import { contrastRatio, parseComputedColor } from "./color-contrast";
+import { useDesignLanguage } from "./design-language";
 
 // When E2E_SHOTS_DIR is set, the capture tests write their full-page
 // screenshots there, so a review can see the Almanac Overview without
@@ -445,9 +446,10 @@ test("almanac stored 390px dark: nothing overflows and the composition reads Alm
   await capture(page, "overview-almanac-390-dark");
 });
 
-test("with nothing stored, Overview renders Grapher's composition", async ({
+test("with grapher stored, Overview renders Grapher's composition", async ({
   page,
 }) => {
+  await useDesignLanguage(page, "grapher");
   await installOverviewFixtures(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });

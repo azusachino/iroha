@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { installLibraryFixtures } from "./library-fixtures";
+import { useDesignLanguage } from "./design-language";
+
+// These specs pin Grapher's markup; Almanac is the default (ADR 0014).
+test.beforeEach(({ page }) => useDesignLanguage(page, "grapher"));
 
 for (const mode of ["light", "dark"] as const) {
   test(`Library ${mode} failed initial reads do not invent titles or empty history`, async ({

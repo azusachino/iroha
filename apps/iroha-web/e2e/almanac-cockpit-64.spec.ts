@@ -310,9 +310,10 @@ test("almanac stored at 390 dark: every rich-ledger figure fits its own box", as
   await expectNoInlineOverflow(page);
 });
 
-test("with nothing stored, Reports renders Grapher's composition unchanged", async ({
+test("with grapher stored, Reports renders Grapher's composition unchanged", async ({
   page,
 }) => {
+  await useDesignLanguage(page, "grapher");
   await openReports(page, undefined, { width: 1280, mode: "light" });
 
   await expect(page.locator("html")).toHaveAttribute(
