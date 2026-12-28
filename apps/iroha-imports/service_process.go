@@ -12,9 +12,11 @@ import (
 	coreimports "github.com/azusachino/iroha/apps/iroha-core/imports"
 	"github.com/azusachino/iroha/apps/iroha-core/observations"
 	provider "github.com/azusachino/iroha/apps/iroha-core/provider/v1"
+	"github.com/azusachino/iroha/apps/iroha-runtime/cache"
 	"github.com/azusachino/iroha/apps/iroha-runtime/ids"
 	"github.com/azusachino/iroha/apps/iroha-runtime/jobs"
 	"github.com/azusachino/iroha/apps/iroha-runtime/models"
+	"github.com/azusachino/iroha/apps/iroha-runtime/revisions"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -167,7 +169,11 @@ func (s *Service) ProcessContext(ctx context.Context, jobID uuid.UUID) error {
 		snapshot.TakenAt = &rawFile.CreatedAt
 	}
 
-	err = s.publish(ctx, jobID, rawFile, func(tx *gorm.DB) error {
+	change, namespaces := cache.ChangeImport, revisions.ImportNamespaces
+	if mediaOK || job.ParserKind == coreimports.KindAniListActivity {
+		change, namespaces = cache.ChangeMedia, revisions.MediaImportNamespaces
+	}
+	err = s.publish(ctx, jobID, rawFile, namespaces, func(tx *gorm.DB) error {
 		if job.ParserKind == coreimports.KindAniListActivity {
 			return s.persistMediaHistoryTx(tx, rawFile, parsedMediaHistory, snapshot)
 		}
@@ -183,7 +189,7 @@ func (s *Service) ProcessContext(ctx context.Context, jobID uuid.UUID) error {
 		return s.fail(ctx, jobID, err)
 	}
 
-	s.flushCache()
+	s.flushCache(change)
 	return nil
 }
 

@@ -22,8 +22,9 @@ import (
 const sleepImportLockKey = "iroha:sleep"
 
 // publish holds the job claim first and then the raw-file source scope. All
-// canonical writes and the import receipt completion use that order.
-func (s *Service) publish(ctx context.Context, jobID uuid.UUID, rawFile models.RawFile, publish func(*gorm.DB) error) error {
+// canonical writes and the import receipt completion use that order. namespaces
+// are the cached reads the import makes stale.
+func (s *Service) publish(ctx context.Context, jobID uuid.UUID, rawFile models.RawFile, namespaces []string, publish func(*gorm.DB) error) error {
 	commit := func(tx *gorm.DB) error {
 		// Source instances are introduced in Task 7. Until then, serialize
 		// all publications for one provider/source kind with the same lock.
@@ -33,7 +34,7 @@ func (s *Service) publish(ctx context.Context, jobID uuid.UUID, rawFile models.R
 		if err := publish(tx); err != nil {
 			return err
 		}
-		if err := revisions.Bump(tx, revisions.ImportNamespaces...); err != nil {
+		if err := revisions.Bump(tx, namespaces...); err != nil {
 			return err
 		}
 		finishedAt := time.Now().UTC()

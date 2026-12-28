@@ -32,7 +32,21 @@ The Iroha read cache is implemented as an edge HTTP middleware/interceptor (`Rea
 | **`read_metrics`** | `/api/v1/metrics`, `/{metricId}`, `/series` | Direct canonical Postgres read | Canonical date range, effective timezone, metric definition version | `ChangeImport`, `ChangeMedia`, `ChangeExpense`, `ChangeCoverage` |
 | **`read_briefing`** | `/api/v1/briefing` | Direct canonical Postgres read | Target date, effective timezone | `ChangeImport`, `ChangeMedia`, `ChangeCoverage` |
 | **`read_coverage`** | `/api/v1/coverage` | Direct canonical Postgres read | Query parameters | `ChangeCoverage` |
-| **`public_*`** | `/public/v1/*` (summary, activities, routes) | Memory snapshot + Valkey cache | Sanitized public projection | `ChangeImport`, `ChangeGeocode` |
+| **`public_*`** | `/public/v1/*` | In-process snapshot per year | Sanitized public projection, keyed on the `read_activities` and `read_media` revisions | `ChangeImport`, `ChangeMedia` (index and media parts), `ChangeGeocode` |
+
+An import that carries only media is a `ChangeMedia`; every other import is a `ChangeImport`.
+
+### Public lifetimes
+
+| Data | Expires | Rebuilt when |
+| :--- | :--- | :--- |
+| Summary, activities and routes of a past year | Never | The activity revision changes |
+| Summary, activities and routes of the current year | 24 hours | The same |
+| Index (`meta`) | 24 hours | The activity or media revision changes |
+| Books, anime, games and manga | 24 hours | The media revision changes |
+
+Any write that changes a public activity part must bump `read_activities`, because a past year has no expiry to correct a missed one. The server checks every year at startup and every five minutes and rebuilds the stale ones.
+Private reads keep 24 hours in every scope: each invalidation strands the old generation in Valkey until it expires, so a longer lifetime would only accumulate dead entries.
 
 ---
 

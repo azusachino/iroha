@@ -2,9 +2,6 @@ package httpapi
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -25,9 +22,9 @@ const (
 	// bounded by the finite public item set behind the imagefetch cache and
 	// singleflight, so covers get their own, wider budget instead of none.
 	publicCoverRateLimitPerMin = 1200
-	// publicSnapshotTTL caps how long one projection is served. It is also
-	// keyed on the activity revision, so a new or changed activity rebuilds
-	// it at once and anonymous traffic never triggers more than that.
+	// publicSnapshotTTL caps how long the current year, the media parts and
+	// the index are served. A past year's activity parts have no expiry: only
+	// a changed activity revision rebuilds them (public_cache.go).
 	publicSnapshotTTL = 24 * time.Hour
 	// publicCacheControl lets browsers and the edge keep public data a day. It
 	// stays on the activity detail and the covers, whose URLs are stable or
@@ -82,11 +79,11 @@ type publicRepresentation struct {
 func encodePublicSnapshot(snapshot publicexport.Snapshot) (map[string]publicRepresentation, error) {
 	encoded := make(map[string]publicRepresentation)
 	for part, value := range map[string]any{"summary": snapshot.Summary, "activities": snapshot.Activities, "routes": snapshot.Routes, "meta": snapshot.Meta} {
-		var body bytes.Buffer
-		if err := json.NewEncoder(&body).Encode(value); err != nil {
+		representation, err := encodePublicPart(value)
+		if err != nil {
 			return nil, err
 		}
-		encoded[part] = publicRepresentation{body: body.Bytes(), etag: fmt.Sprintf("\"%x\"", sha256.Sum256(body.Bytes()))}
+		encoded[part] = representation
 	}
 	return encoded, nil
 }

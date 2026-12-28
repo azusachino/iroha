@@ -38,6 +38,17 @@ var ImportNamespaces = []string{
 	NamespacePublicRoutes,
 }
 
+// MediaImportNamespaces are the reads a media-only import makes stale. It leaves
+// the activity namespaces alone, so frequent media syncs do not rebuild them.
+var MediaImportNamespaces = []string{
+	NamespaceBriefing,
+	NamespaceDaily,
+	NamespaceMedia,
+	NamespaceMetrics,
+	NamespaceReports,
+	NamespaceCoverage,
+}
+
 // Bump advances each distinct namespace once, using lexical order for every
 // multi-namespace mutation. The order is part of the transaction contract and
 // prevents two writers from deadlocking while acquiring overlapping scopes.
