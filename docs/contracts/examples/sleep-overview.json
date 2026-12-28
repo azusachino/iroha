@@ -2,5 +2,8 @@
   "session_count": 2,
   "main_sleep_count": 1,
   "average_asleep_s": 28800,
-  "average_efficiency": 0.96
+  "average_efficiency": 0.96,
+  "main_sleep_by_month": [
+    { "month": "2026-08", "night_count": 1, "asleep_s": 28800 }
+  ]
 }

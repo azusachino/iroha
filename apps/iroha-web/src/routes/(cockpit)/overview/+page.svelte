@@ -10,6 +10,7 @@
     getSleepOverview,
     type Activity,
     type ActivityActiveDay,
+    type ActivitySportMonth,
     type MediaAggregates,
     type RouteFeatureCollection,
     type SleepOverview,
@@ -28,20 +29,18 @@
     summary: Summary;
     recent: Activity[];
     active_days: ActivityActiveDay[];
+    sports_by_month: ActivitySportMonth[];
     current_streak: number;
   }>();
   const routesResource = createAsyncResource<RouteFeatureCollection>();
 
-  // Recent-nights window for the Overview's sleep tile -- same averaging
-  // approach as the Night page, just a smaller recent slice since this is a
-  // summary tile, not the full history.
-  const SLEEP_SWEEP_LIMIT = 30;
   const sleepResource = createAsyncResource<SleepOverview>();
   const mediaResource = createAsyncResource<MediaAggregates>();
 
   const summary = $derived(overviewResource.data?.summary ?? null);
   const activities = $derived(overviewResource.data?.recent ?? []);
   const activeDays = $derived(overviewResource.data?.active_days ?? []);
+  const sportsByMonth = $derived(overviewResource.data?.sports_by_month ?? []);
   const currentStreak = $derived(overviewResource.data?.current_streak ?? 0);
   const routes = $derived(routesResource.data ?? null);
   const sleepOverview = $derived(sleepResource.data ?? null);
@@ -51,11 +50,7 @@
 
   const heatmapEndDay = todayInTimezone(new Date(), IROHA_TIMEZONE);
 
-  const sleepSummary = $derived({
-    averageAsleepS: sleepOverview?.average_asleep_s ?? 0,
-    averageEfficiency: sleepOverview?.average_efficiency ?? 0,
-    nightCount: sleepOverview?.main_sleep_count ?? 0,
-  });
+  const sleepMonths = $derived(sleepOverview?.main_sleep_by_month ?? []);
   const streakValue = $derived(
     currentStreak === 1 ? "1 day" : `${currentStreak} days`,
   );
@@ -74,9 +69,7 @@
     // The Overview's sleep tile is supplemental -- a failure here shouldn't
     // block the rest of the dashboard from rendering (sleepResource.error
     // isn't surfaced anywhere on this page).
-    await sleepResource.run(() =>
-      getSleepOverview({ recent: SLEEP_SWEEP_LIMIT }),
-    );
+    await sleepResource.run(() => getSleepOverview());
   }
 
   async function loadMedia() {
@@ -129,7 +122,8 @@
       streak={streakValue}
       loading={overviewResource.loading}
       error={overviewResource.error}
-      {sleepSummary}
+      {sleepMonths}
+      {sportsByMonth}
       sleepLoading={sleepResource.loading}
       sleepError={sleepResource.error}
       {mediaAggregates}

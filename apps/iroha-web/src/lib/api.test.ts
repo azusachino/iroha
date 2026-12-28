@@ -873,6 +873,7 @@ describe("getActivityOverview", () => {
         by_sport: [],
       },
       active_days: [{ day: "2026-08-15", activity_count: 1 }],
+      sports_by_month: [],
       recent: [],
       current_streak: 1,
     };

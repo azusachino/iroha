@@ -31,7 +31,8 @@
     onRetry,
     onOpenActivity,
     onOpenSport,
-    sleepSummary,
+    sleepMonths,
+    sportsByMonth,
     sleepLoading,
     sleepError,
     mediaAggregates,
@@ -50,7 +51,8 @@
       activeDays,
       heatmapEndDay,
       streak,
-      sleepSummary,
+      sleepMonths,
+      sportsByMonth,
       sleepLoading,
       sleepError,
       mediaAggregates,
@@ -121,7 +123,7 @@
     <div class="heatmap-panel">
       <PanelFrame title="Activity calendar">
         {#snippet meta()}
-          <span>{formatMetricValue(view.activeDayCount, "count")} active days</span>
+          <span>{formatMetricValue(view.calendarActiveDayCount, "count")} active {view.calendarActiveDayCount === 1 ? "day" : "days"}</span>
         {/snippet}
         <ActivityHeatmap
           days={activeDays}
@@ -199,7 +201,7 @@
         <div class="route-panel">
           <PanelFrame title="Route footprint">
             {#snippet meta()}
-              <span>{routes.features.length} traces</span>
+              <span>{routes.features.length} traces · all time</span>
             {/snippet}
             {@render children?.()}
           </PanelFrame>

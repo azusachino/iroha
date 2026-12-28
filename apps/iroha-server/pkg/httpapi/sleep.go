@@ -19,10 +19,11 @@ type sleepListResponse struct {
 }
 
 type sleepOverviewResponse struct {
-	SessionCount      int     `json:"session_count"`
-	MainSleepCount    int     `json:"main_sleep_count"`
-	AverageAsleepS    float64 `json:"average_asleep_s"`
-	AverageEfficiency float64 `json:"average_efficiency"`
+	SessionCount      int                  `json:"session_count"`
+	MainSleepCount    int                  `json:"main_sleep_count"`
+	AverageAsleepS    float64              `json:"average_asleep_s"`
+	AverageEfficiency float64              `json:"average_efficiency"`
+	MainSleepByMonth  []sleep.MonthlySleep `json:"main_sleep_by_month"`
 }
 
 type sleepResponse struct {
@@ -118,6 +119,7 @@ func (s *Server) handleSleepOverview(w http.ResponseWriter, r *http.Request) {
 		MainSleepCount:    overview.MainSleepCount,
 		AverageAsleepS:    overview.AverageAsleepS,
 		AverageEfficiency: overview.AverageEfficiency,
+		MainSleepByMonth:  overview.MainSleepByMonth,
 	})
 }
 

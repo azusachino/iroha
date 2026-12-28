@@ -228,6 +228,7 @@ func (s *Server) handleActivityOverview(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, activityOverviewResponse{
 		Summary:       overview.Summary,
 		ActiveDays:    overview.ActiveDays,
+		SportsByMonth: overview.SportsByMonth,
 		Recent:        recent,
 		CurrentStreak: overview.CurrentStreak,
 	})

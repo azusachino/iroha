@@ -59,9 +59,16 @@ export interface ActivityActiveDay {
   activity_count: number;
 }
 
+export interface ActivitySportMonth {
+  month: string;
+  sport: string;
+  activity_count: number;
+}
+
 export interface ActivityOverview {
   summary: ActivitySummary;
   active_days: ActivityActiveDay[];
+  sports_by_month: ActivitySportMonth[];
   recent: Activity[];
   current_streak: number;
 }

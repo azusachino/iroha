@@ -47,11 +47,18 @@ export interface SleepAggregates {
   buckets: SleepAggregateBucket[];
 }
 
+export interface SleepMonth {
+  month: string;
+  night_count: number;
+  asleep_s: number;
+}
+
 export interface SleepOverview {
   session_count: number;
   main_sleep_count: number;
   average_asleep_s: number;
   average_efficiency: number;
+  main_sleep_by_month: SleepMonth[];
 }
 
 export interface ListSleepParams {

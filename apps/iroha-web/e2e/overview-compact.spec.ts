@@ -39,6 +39,9 @@ for (const mode of ["light", "dark"] as const)
                 day: `2026-08-${String(index + 1).padStart(2, "0")}`,
                 activity_count: 160,
               })),
+              sports_by_month: [
+                { month: "2026-08", sport: "run", activity_count: 5000 },
+              ],
               current_streak: 125,
             },
           }),
@@ -93,7 +96,7 @@ for (const mode of ["light", "dark"] as const)
       await expect(secondaryItems).toHaveCount(1);
       await expect(secondaryItems.first().locator("dt")).toHaveText("Movement");
       await expect(secondaryItems.first().locator("dd")).toContainText(
-        dense ? "125 days" : "2 days",
+        dense ? "31 days" : "1 day",
       );
       await expect(band.locator(".focal-empty")).toHaveText(
         "Sleep has no records · Library has no records · No routes recorded yet",

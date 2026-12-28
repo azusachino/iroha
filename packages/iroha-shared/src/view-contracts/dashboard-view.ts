@@ -2,21 +2,18 @@ import type { Snippet } from "svelte";
 import type {
   Activity,
   ActivityActiveDay,
+  ActivitySportMonth,
   ActivitySummary,
   RouteFeatureCollection,
 } from "../domain/activity";
 import type { MediaAggregates } from "../domain/media";
+import type { SleepMonth } from "../domain/sleep";
 import type { DesignLanguage } from "../theme/themes";
-
-export interface DashboardSleepSummary {
-  averageAsleepS: number;
-  averageEfficiency: number;
-  nightCount: number;
-}
 
 export type DashboardThemeProps = {
   summary: ActivitySummary | null;
   activeDays: ActivityActiveDay[];
+  sportsByMonth: ActivitySportMonth[];
   heatmapEndDay: string;
   activities: Activity[];
   routes: RouteFeatureCollection | null;
@@ -26,7 +23,7 @@ export type DashboardThemeProps = {
   onRetry: () => void;
   onOpenActivity: (id: string) => void;
   onOpenSport: (sport: string) => void;
-  sleepSummary: DashboardSleepSummary;
+  sleepMonths: SleepMonth[];
   sleepLoading: boolean;
   sleepError: string | null;
   mediaAggregates: MediaAggregates | null;

@@ -1,10 +1,11 @@
 import type { DashboardThemeProps } from "../../view-contracts/dashboard-view";
 import {
   formatDistance,
-  formatElevation,
   formatHumanDuration,
   formatMetricValue,
 } from "../../format/format";
+import { shiftMonth } from "../../format/month";
+import { buildActivityHeatmap } from "../components/activity-heatmap";
 import { buildMonthlyDistanceSeries } from "../components/monthly-distance";
 
 export type DashboardPeriod = 6 | 12 | 24;
@@ -27,11 +28,11 @@ export interface DashboardView {
   primaryDistanceValue: string;
   periodActivityCount: number;
   periodDurationS: number;
-  activeDayCount: number;
+  calendarActiveDayCount: number;
   comparison: { difference: number; previous: { key: string } } | null;
   secondaryItems: DashboardSecondaryItem[];
   emptyNotes: string[];
-  sports: NonNullable<DashboardThemeProps["summary"]>["by_sport"];
+  sports: { key: string; activity_count: number }[];
 }
 
 type ViewInput = Pick<
@@ -40,7 +41,8 @@ type ViewInput = Pick<
   | "activeDays"
   | "heatmapEndDay"
   | "streak"
-  | "sleepSummary"
+  | "sleepMonths"
+  | "sportsByMonth"
   | "sleepLoading"
   | "sleepError"
   | "mediaAggregates"
@@ -59,7 +61,8 @@ export function dashboardView({
   activeDays,
   heatmapEndDay,
   streak,
-  sleepSummary,
+  sleepMonths,
+  sportsByMonth,
   sleepLoading,
   sleepError,
   mediaAggregates,
@@ -100,60 +103,46 @@ export function dashboardView({
     return formatDistance(periodDistanceM);
   })();
 
+  // Every figure beside the period distance reads the same months it does.
+  const windowStart = shiftMonth(heatmapEndDay.slice(0, 7), -(period - 1));
+  const windowEnd = heatmapEndDay.slice(0, 7);
+  const inWindow = (month: string) =>
+    month >= windowStart && month <= windowEnd;
   const activeDayCount = activeDays.filter(
-    (day) => day.activity_count > 0,
+    (day) => day.activity_count > 0 && inWindow(day.day.slice(0, 7)),
   ).length;
+  const nights = sleepMonths.filter((entry) => inWindow(entry.month));
+  const nightCount = nights.reduce((sum, entry) => sum + entry.night_count, 0);
+  const asleepS = nights.reduce((sum, entry) => sum + entry.asleep_s, 0);
+  const finishedCount = (mediaAggregates?.completions_by_month ?? [])
+    .filter((entry) => inWindow(entry.month))
+    .reduce((sum, entry) => sum + entry.count, 0);
 
-  const movementSecondary = (() => {
-    if (!summary || summary.totals.activity_count <= 0) return null;
-    if (!/^0\b/.test(streak.trim())) {
-      return { value: streak, detail: "Active streak" };
-    }
-    if (activeDayCount > 0) {
-      return {
+  const secondaryItems: DashboardSecondaryItem[] = [];
+  if (summary) {
+    if (summary.totals.activity_count > 0) {
+      secondaryItems.push({
+        label: "Movement",
         value:
           activeDayCount === 1
             ? "1 day"
             : `${formatMetricValue(activeDayCount, "count")} days`,
-        detail: "Active days",
-      };
-    }
-    if (summary.totals.elevation_gain_m > 0) {
-      return {
-        value: formatElevation(summary.totals.elevation_gain_m),
-        detail: "Total elevation gain",
-      };
-    }
-    if (summary.by_sport.length > 0) {
-      return {
-        value: formatMetricValue(summary.by_sport.length, "count"),
-        detail:
-          summary.by_sport.length === 1 ? "Activity type" : "Activity types",
-      };
-    }
-    return {
-      value: formatMetricValue(summary.totals.activity_count, "count"),
-      detail: "All-time records",
-    };
-  })();
-
-  const secondaryItems: DashboardSecondaryItem[] = [];
-  if (summary) {
-    if (movementSecondary) {
-      secondaryItems.push({
-        label: "Movement",
-        value: movementSecondary.value,
-        detail: movementSecondary.detail,
+        // The streak is a fact about today, so it stays a note beside the
+        // period's own count.
+        detail: /^0\b/.test(streak.trim())
+          ? "Active days"
+          : `Active days · current streak ${streak}`,
         href: "/motion",
         linkLabel: "Explore movement →",
       });
     }
 
-    if (!sleepLoading && !sleepError && sleepSummary.nightCount > 0) {
+    if (!sleepLoading && !sleepError && sleepMonths.length > 0) {
       secondaryItems.push({
         label: "Main sleep",
-        value: formatHumanDuration(sleepSummary.averageAsleepS),
-        detail: "Average per night",
+        value: nightCount > 0 ? formatHumanDuration(asleepS / nightCount) : "—",
+        detail:
+          nightCount > 0 ? "Average per night" : "No nights in this window",
         href: "/night",
         linkLabel: "Explore sleep →",
       });
@@ -166,11 +155,8 @@ export function dashboardView({
     ) {
       secondaryItems.push({
         label: "Library",
-        value: formatMetricValue(
-          mediaAggregates?.totals.item_count ?? 0,
-          "count",
-        ),
-        detail: "Total items",
+        value: formatMetricValue(finishedCount, "count"),
+        detail: `Finished · ${formatMetricValue(mediaAggregates?.totals.item_count ?? 0, "count")} items in total`,
         href: "/library",
         linkLabel: "Explore library →",
       });
@@ -185,7 +171,7 @@ export function dashboardView({
     if (!sleepLoading) {
       if (sleepError) {
         emptyNotes.push("Sleep unavailable");
-      } else if (sleepSummary.nightCount === 0) {
+      } else if (sleepMonths.length === 0) {
         emptyNotes.push("Sleep has no records");
       }
     }
@@ -201,7 +187,18 @@ export function dashboardView({
     }
   }
 
-  const sports = (summary?.by_sport ?? [])
+  const sportCounts = new Map<string, number>();
+  for (const entry of sportsByMonth) {
+    if (!inWindow(entry.month)) continue;
+    sportCounts.set(
+      entry.sport,
+      (sportCounts.get(entry.sport) ?? 0) + entry.activity_count,
+    );
+  }
+  const sports = Array.from(sportCounts, ([key, activity_count]) => ({
+    key,
+    activity_count,
+  }))
     .toSorted((left, right) => right.activity_count - left.activity_count)
     .slice(0, 5);
 
@@ -222,7 +219,9 @@ export function dashboardView({
     primaryDistanceValue,
     periodActivityCount,
     periodDurationS,
-    activeDayCount,
+    // The calendar always draws its own 365 days, whatever the period.
+    calendarActiveDayCount: buildActivityHeatmap(activeDays, heatmapEndDay)
+      .activeDayCount,
     comparison,
     secondaryItems,
     emptyNotes,

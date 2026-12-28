@@ -52,6 +52,14 @@ type ActiveDay struct {
 	ActivityCount int    `json:"activity_count"`
 }
 
+// SportMonth counts one sport's activities in one calendar month, so a reader
+// can total the sports of any run of months.
+type SportMonth struct {
+	Month         string `json:"month"`
+	Sport         string `json:"sport"`
+	ActivityCount int    `json:"activity_count"`
+}
+
 // Overview is the server-owned projection used by the cockpit dashboard. It
 // keeps the heatmap and recent list from having to sweep the activity ledger.
 // Recent remains as canonical rows; the HTTP layer is responsible for its
@@ -59,6 +67,7 @@ type ActiveDay struct {
 type Overview struct {
 	Summary       Summary
 	ActiveDays    []ActiveDay
+	SportsByMonth []SportMonth
 	Recent        []models.Activity
 	CurrentStreak int
 }
@@ -296,6 +305,13 @@ func (s *Service) Overview(timezone string, recentLimit int) (Overview, error) {
 		activeDays = []ActiveDay{}
 	}
 
+	sportsByMonth := []SportMonth{}
+	if err := s.db.Model(&models.Activity{}).
+		Select("to_char(started_at AT TIME ZONE ?, 'YYYY-MM') as month, sport_type as sport, count(*) as activity_count", location.String()).
+		Group("month, sport_type").Order("month desc, sport_type").Scan(&sportsByMonth).Error; err != nil {
+		return Overview{}, fmt.Errorf("overview sports by month: %w", err)
+	}
+
 	active := make(map[string]struct{}, len(activeDays))
 	for _, day := range activeDays {
 		active[day.Day] = struct{}{}
@@ -311,6 +327,7 @@ func (s *Service) Overview(timezone string, recentLimit int) (Overview, error) {
 	return Overview{
 		Summary:       summary,
 		ActiveDays:    activeDays,
+		SportsByMonth: sportsByMonth,
 		Recent:        recent.Items,
 		CurrentStreak: streak,
 	}, nil

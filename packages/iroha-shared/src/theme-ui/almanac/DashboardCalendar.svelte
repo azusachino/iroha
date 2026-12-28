@@ -26,7 +26,7 @@
   <RuledSection label="Activity calendar">
     <div class="section-head">
       <span class="section-meta">
-        {formatMetricValue(activeDayCount, "count")} active days
+        {formatMetricValue(activeDayCount, "count")} active {activeDayCount === 1 ? "day" : "days"}
       </span>
     </div>
     <ActivityHeatmap {days} {endDay} title="Activity calendar" embedded />

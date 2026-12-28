@@ -15,10 +15,11 @@ type activityListResponse struct {
 }
 
 type activityOverviewResponse struct {
-	Summary       activities.Summary     `json:"summary"`
-	ActiveDays    []activities.ActiveDay `json:"active_days"`
-	Recent        []activityResponse     `json:"recent"`
-	CurrentStreak int                    `json:"current_streak"`
+	Summary       activities.Summary      `json:"summary"`
+	ActiveDays    []activities.ActiveDay  `json:"active_days"`
+	SportsByMonth []activities.SportMonth `json:"sports_by_month"`
+	Recent        []activityResponse      `json:"recent"`
+	CurrentStreak int                     `json:"current_streak"`
 }
 
 type activityResponse struct {

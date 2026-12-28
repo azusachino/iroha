@@ -59,10 +59,19 @@ type Page struct {
 }
 
 type Overview struct {
-	SessionCount      int     `json:"session_count"`
-	MainSleepCount    int     `json:"main_sleep_count"`
-	AverageAsleepS    float64 `json:"average_asleep_s"`
-	AverageEfficiency float64 `json:"average_efficiency"`
+	SessionCount      int            `json:"session_count"`
+	MainSleepCount    int            `json:"main_sleep_count"`
+	AverageAsleepS    float64        `json:"average_asleep_s"`
+	AverageEfficiency float64        `json:"average_efficiency"`
+	MainSleepByMonth  []MonthlySleep `json:"main_sleep_by_month"`
+}
+
+// MonthlySleep totals the main sleeps of one wake month. It carries the sum,
+// not an average, so months can be combined without weighting errors.
+type MonthlySleep struct {
+	Month      string `json:"month"`
+	NightCount int    `json:"night_count"`
+	AsleepS    int64  `json:"asleep_s"`
 }
 
 type AggregateFilters struct {
@@ -152,7 +161,13 @@ func (s *Service) Overview(recentLimit int) (Overview, error) {
 	if err := s.db.Order("wake_date desc, id desc").Limit(recentLimit).Find(&recent).Error; err != nil {
 		return Overview{}, err
 	}
-	result := Overview{SessionCount: int(sessionCount)}
+	result := Overview{SessionCount: int(sessionCount), MainSleepByMonth: []MonthlySleep{}}
+	if err := s.db.Model(&models.SleepSession{}).
+		Select("to_char(wake_date, 'YYYY-MM') as month, count(*) as night_count, coalesce(sum(asleep_s), 0) as asleep_s").
+		Where("is_main_sleep").Group("month").Order("month desc").
+		Scan(&result.MainSleepByMonth).Error; err != nil {
+		return Overview{}, err
+	}
 	for _, session := range recent {
 		if !session.IsMainSleep {
 			continue

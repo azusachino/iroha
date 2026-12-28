@@ -75,6 +75,7 @@ export interface MediaAggregates {
     average_rating: number;
   };
   completions_by_year: MediaCompletionBucket[];
+  completions_by_month: { month: string; count: number }[];
   score_distribution: MediaScoreBucket[];
   type_split: MediaTypeBucket[];
 }

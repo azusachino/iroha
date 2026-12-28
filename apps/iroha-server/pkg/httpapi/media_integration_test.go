@@ -61,6 +61,15 @@ func TestMediaAggregatesIntegration(t *testing.T) {
 		t.Fatalf("completions_by_year = %+v, want 2025:1 2026:2", result.CompletionsByYear)
 	}
 
+	months, inMonths := map[string]int{}, 0
+	for _, bucket := range result.CompletionsByMonth {
+		months[bucket.Month] = bucket.Count
+		inMonths += bucket.Count
+	}
+	if months["2026-05"] != 1 || inMonths != 3 {
+		t.Fatalf("completions_by_month = %+v, want 2026-05:1 and 3 in total", result.CompletionsByMonth)
+	}
+
 	// Score distribution: normalized 8,8,3 -> {3:1, 8:2}.
 	byScore := map[float64]int{}
 	for _, bucket := range result.ScoreDistribution {

@@ -3278,14 +3278,26 @@ components:
       properties:
         day: { type: string, format: date }
         activity_count: { type: integer }
+    ActivitySportMonth:
+      type: object
+      description: One sport's activity count in one calendar month.
+      required: [month, sport, activity_count]
+      properties:
+        month: { type: string, pattern: '^\d{4}-\d{2}$' }
+        sport: { type: string }
+        activity_count: { type: integer, minimum: 1 }
     ActivityOverview:
       type: object
-      required: [summary, active_days, recent, current_streak]
+      required:
+        [summary, active_days, sports_by_month, recent, current_streak]
       properties:
         summary: { $ref: "#/components/schemas/ActivitySummary" }
         active_days:
           type: array
           items: { $ref: "#/components/schemas/ActivityActiveDay" }
+        sports_by_month:
+          type: array
+          items: { $ref: "#/components/schemas/ActivitySportMonth" }
         recent:
           type: array
           items: { $ref: "#/components/schemas/Activity" }
@@ -3505,12 +3517,29 @@ components:
     SleepOverview:
       type: object
       required:
-        [session_count, main_sleep_count, average_asleep_s, average_efficiency]
+        [
+          session_count,
+          main_sleep_count,
+          average_asleep_s,
+          average_efficiency,
+          main_sleep_by_month,
+        ]
       properties:
         session_count: { type: integer }
         main_sleep_count: { type: integer }
         average_asleep_s: { type: number }
         average_efficiency: { type: number }
+        main_sleep_by_month:
+          type: array
+          items: { $ref: "#/components/schemas/SleepMonth" }
+    SleepMonth:
+      type: object
+      description: The main sleeps of one wake month; asleep_s is their sum.
+      required: [month, night_count, asleep_s]
+      properties:
+        month: { type: string, pattern: '^\d{4}-\d{2}$' }
+        night_count: { type: integer, minimum: 1 }
+        asleep_s: { type: integer }
     DateBounds:
       type: object
       description: The earliest and latest calendar date with a real record. Both fields are omitted when the domain has no data yet.
@@ -3843,13 +3872,25 @@ components:
         cover_image_url: { type: string }
     MediaAggregates:
       type: object
-      required: [totals, completions_by_year, score_distribution, type_split]
+      required:
+        [
+          totals,
+          completions_by_year,
+          completions_by_month,
+          score_distribution,
+          type_split,
+        ]
       properties:
         totals: { $ref: "#/components/schemas/MediaTotals" }
         completions_by_year:
           {
             type: array,
             items: { $ref: "#/components/schemas/MediaCompletionBucket" },
+          }
+        completions_by_month:
+          {
+            type: array,
+            items: { $ref: "#/components/schemas/MediaCompletionMonth" },
           }
         score_distribution:
           {
@@ -3861,6 +3902,12 @@ components:
             type: array,
             items: { $ref: "#/components/schemas/MediaTypeBucket" },
           }
+    MediaCompletionMonth:
+      type: object
+      required: [month, count]
+      properties:
+        month: { type: string, pattern: '^\d{4}-\d{2}$' }
+        count: { type: integer, minimum: 1 }
     MediaTotals:
       type: object
       required:

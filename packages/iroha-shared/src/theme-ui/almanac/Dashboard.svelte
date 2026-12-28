@@ -44,7 +44,8 @@
     onRetry,
     onOpenActivity,
     onOpenSport,
-    sleepSummary,
+    sleepMonths,
+    sportsByMonth,
     sleepLoading,
     sleepError,
     mediaAggregates,
@@ -64,7 +65,8 @@
       activeDays,
       heatmapEndDay,
       streak,
-      sleepSummary,
+      sleepMonths,
+      sportsByMonth,
       sleepLoading,
       sleepError,
       mediaAggregates,
@@ -129,7 +131,7 @@
     <DashboardCalendar
       days={activeDays}
       endDay={heatmapEndDay}
-      activeDayCount={view.activeDayCount}
+      activeDayCount={view.calendarActiveDayCount}
     />
 
     <div class="panels">
@@ -195,7 +197,7 @@
     {#if routes && routes.features.length > 0}
       <RuledSection label="Route footprint">
         <div class="section-head">
-          <span class="section-meta">{routes.features.length} traces</span>
+          <span class="section-meta">{routes.features.length} traces · all time</span>
         </div>
         <div class="route-map">
           {@render children?.()}

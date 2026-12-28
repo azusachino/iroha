@@ -20,7 +20,7 @@ const (
 	// contract or identity scheme.
 	// Bump whenever a cached wire representation or range interpretation
 	// changes; old Valkey entries must never satisfy the new contract.
-	readCacheKeyVersion = "v13"
+	readCacheKeyVersion = "v14"
 	// readCacheTTL covers every read that includes today or names no period.
 	readCacheTTL = 24 * time.Hour
 	// closedReadCacheTTL covers a day, month, year or range that ended before

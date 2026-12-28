@@ -5,6 +5,7 @@
 export type {
   Activity,
   ActivityActiveDay,
+  ActivitySportMonth,
   ActivityDisplaySummary,
   ActivityOverview,
   ActivitySummary,

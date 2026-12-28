@@ -43,6 +43,11 @@ const sleepWithRecords = {
   main_sleep_count: 12,
   average_asleep_s: 27000,
   average_efficiency: 0.92,
+  // Two nights inside the 12-month window, two more only inside 24 months.
+  main_sleep_by_month: [
+    { month: "2026-08", night_count: 2, asleep_s: 54000 },
+    { month: "2025-08", night_count: 2, asleep_s: 43200 },
+  ],
 };
 const mediaWithRecords = {
   totals: {
@@ -53,6 +58,10 @@ const mediaWithRecords = {
     average_rating: 4.2,
   },
   completions_by_year: [],
+  completions_by_month: [
+    { month: "2025-08", count: 4 },
+    { month: "2026-08", count: 3 },
+  ],
   score_distribution: [],
   type_split: [],
 };
@@ -113,12 +122,15 @@ test("almanac stored: Overview renders the Almanac composition, its band figures
   ).toHaveAttribute("aria-pressed", "true");
   await expect(band.getByText("12.50 km")).toBeVisible();
   await expect(band.getByText("1 activity")).toBeVisible();
-  await expect(band.getByText("2 days")).toBeVisible();
+  await expect(band.getByText("1 day", { exact: true })).toBeVisible();
   await expect(band.getByText("Active days")).toBeVisible();
   await expect(band.getByText("7 h 30 min")).toBeVisible();
   await expect(band.getByText("Average per night")).toBeVisible();
-  await expect(band.getByText("57")).toBeVisible();
-  await expect(band.getByText("Total items")).toBeVisible();
+  await expect(band.getByText("3", { exact: true })).toBeVisible();
+  await expect(band.getByText("Finished · 57 items in total")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "run: 1 activity records", exact: true }),
+  ).toBeVisible();
 
   // The explore links of the band's secondary items keep their names and
   // destinations.
@@ -142,7 +154,9 @@ test("almanac stored: Overview renders the Almanac composition, its band figures
     .getByRole("region", { name: "Activity calendar", exact: true })
     .first();
   await expect(calendar).toBeVisible();
-  await expect(composition.getByText("2 active days")).toBeVisible();
+  await expect(
+    composition.getByText("1 active day", { exact: true }),
+  ).toBeVisible();
   // Light paper: the empty cell is the ink-washed rule tone (not the
   // host's bluish surface-2 it faintly rendered with before), a populated
   // cell mixes the vermilion accent over that base — and both levels hold
@@ -189,6 +203,14 @@ test("almanac stored: Overview renders the Almanac composition, its band figures
   // Both fixture months now sit in the window, so the band's period
   // distance reads the sum of the two.
   await expect(band24.getByText("20.50 km")).toBeVisible();
+  // So does every other figure: active days, the night average, the titles
+  // finished and the sport counts all read the wider window.
+  await expect(band24.getByText("2 days", { exact: true })).toBeVisible();
+  await expect(band24.getByText("6 h 45 min")).toBeVisible();
+  await expect(band24.getByText("7", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "run: 2 activity records", exact: true }),
+  ).toBeVisible();
   const charts = await page.evaluate(inspectPilotCharts);
   expect(charts.verified).toBe(true);
   const distance = charts.charts.find((chart) =>
@@ -232,7 +254,7 @@ test("almanac stored: sport rows and recent movement navigate with Grapher's nam
   // The sport list: the same accessible name per row, and the click lands
   // on Motion filtered by the sport.
   const sportRow = page.getByRole("button", {
-    name: "run: 2 activity records",
+    name: "run: 1 activity records",
     exact: true,
   });
   await expect(sportRow).toBeVisible();

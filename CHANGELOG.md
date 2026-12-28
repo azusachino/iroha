@@ -14,6 +14,7 @@ contract between minor versions.
 
 ### Fixed
 
+- **The Overview's 6M/12M/24M control now filters everything it heads.** Active days, average main sleep, finished library titles and the "By activity" counts follow the selected months; before, only the distance figures did, and the sleep average always read the latest 30 sessions. The activity calendar's count now covers the 365 days it draws.
 - **A Refresh button's result replaces the cached copy.** The cache store refused the reloaded data, so the next ordinary visit could show the older copy again.
 - **The public archive's distance total counts runs only, and each activity row shows both distance and duration.** The tile is now "Running distance", read from the same runs as "Running count" whatever the sport filter. The "Distance / Duration" column showed only the distance for distance sports.
 
