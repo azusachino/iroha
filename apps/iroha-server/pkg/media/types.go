@@ -188,10 +188,11 @@ type Totals struct {
 }
 
 type Aggregates struct {
-	Totals            Totals             `json:"totals"`
-	CompletionsByYear []CompletionBucket `json:"completions_by_year"`
-	ScoreDistribution []ScoreBucket      `json:"score_distribution"`
-	TypeSplit         []TypeBucket       `json:"type_split"`
+	Totals             Totals             `json:"totals"`
+	CompletionsByYear  []CompletionBucket `json:"completions_by_year"`
+	CompletionsByMonth []CompletionMonth  `json:"completions_by_month"`
+	ScoreDistribution  []ScoreBucket      `json:"score_distribution"`
+	TypeSplit          []TypeBucket       `json:"type_split"`
 }
 
 type PeriodFilters struct {

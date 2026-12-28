@@ -277,7 +277,9 @@ func exampleRequiredFields(schema string) []string {
 	case "SleepAggregateResponse":
 		return []string{"granularity", "buckets"}
 	case "SleepOverview":
-		return []string{"session_count", "main_sleep_count", "average_asleep_s", "average_efficiency"}
+		return []string{"session_count", "main_sleep_count", "average_asleep_s", "average_efficiency", "main_sleep_by_month"}
+	case "ActivityOverview":
+		return []string{"summary", "active_days", "sports_by_month", "recent", "current_streak"}
 	case "MetricCatalog":
 		return []string{"schema", "metrics"}
 	case "MetricSeries":

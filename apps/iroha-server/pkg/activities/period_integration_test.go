@@ -127,6 +127,18 @@ func TestSummaryUsesRequestedTimezoneAndKeepsFacetsUsefulForFilters(t *testing.T
 		t.Cleanup(func() { db.Exec("delete from tb_activities where id = ?", row.ID) })
 	}
 
+	overview, err := NewService(db).Overview("Asia/Tokyo", 5)
+	if err != nil {
+		t.Fatalf("overview: %v", err)
+	}
+	sports := map[string]int{}
+	for _, entry := range overview.SportsByMonth {
+		sports[entry.Month+" "+entry.Sport] = entry.ActivityCount
+	}
+	if sports["2099-01 run"] != 1 || sports["2099-01 bike"] != 1 || sports["2099-02 run"] != 1 {
+		t.Fatalf("sports by month = %+v, want Tokyo months", overview.SportsByMonth)
+	}
+
 	summary, err := NewService(db).SummaryInTimezone("2099", "run", "Asia/Tokyo")
 	if err != nil {
 		t.Fatalf("summary: %v", err)

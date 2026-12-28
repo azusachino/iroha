@@ -6,6 +6,12 @@ import (
 	"time"
 )
 
+// CompletionMonth counts the items completed in one calendar month.
+type CompletionMonth struct {
+	Month string `gorm:"column:month" json:"month"`
+	Count int    `gorm:"column:count" json:"count"`
+}
+
 func (s *Service) Aggregates(now time.Time) (Aggregates, error) {
 	return s.AggregatesFiltered(now, ListFilters{})
 }
@@ -32,14 +38,29 @@ func (s *Service) AggregatesFiltered(now time.Time, filters ListFilters) (Aggreg
 			LEFT JOIN completions ON completions.media_item_id = item.id
 			WHERE %s
 		)
-		SELECT extract(year FROM completed_at)::int AS year, count(*)::int AS count
+		SELECT extract(year FROM completed_at)::int AS year,
+			to_char(completed_at, 'YYYY-MM') AS month, count(*)::int AS count
 		FROM filtered_items
 		WHERE completed_at IS NOT NULL
-		GROUP BY year
-		ORDER BY year`, filterSQL)
-	var completionRows []CompletionBucket
-	if err := s.db.Raw(completionSQL, filterArgs...).Scan(&completionRows).Error; err != nil {
+		GROUP BY year, month
+		ORDER BY month`, filterSQL)
+	var monthRows []struct {
+		Year  int    `gorm:"column:year"`
+		Month string `gorm:"column:month"`
+		Count int    `gorm:"column:count"`
+	}
+	if err := s.db.Raw(completionSQL, filterArgs...).Scan(&monthRows).Error; err != nil {
 		return Aggregates{}, err
+	}
+	completionMonths := make([]CompletionMonth, 0, len(monthRows))
+	var completionRows []CompletionBucket
+	for _, row := range monthRows {
+		completionMonths = append(completionMonths, CompletionMonth{Month: row.Month, Count: row.Count})
+		if last := len(completionRows) - 1; last >= 0 && completionRows[last].Year == row.Year {
+			completionRows[last].Count += row.Count
+		} else {
+			completionRows = append(completionRows, CompletionBucket{Year: row.Year, Count: row.Count})
+		}
 	}
 
 	ratingSQL := fmt.Sprintf(`
@@ -151,9 +172,10 @@ func (s *Service) AggregatesFiltered(now time.Time, filters ListFilters) (Aggreg
 	}
 
 	result := Aggregates{
-		CompletionsByYear: make([]CompletionBucket, 0, len(completionRows)),
-		ScoreDistribution: make([]ScoreBucket, 0, len(scoreRows)),
-		TypeSplit:         make([]TypeBucket, 0, len(typeRows)),
+		CompletionsByYear:  make([]CompletionBucket, 0, len(completionRows)),
+		CompletionsByMonth: completionMonths,
+		ScoreDistribution:  make([]ScoreBucket, 0, len(scoreRows)),
+		TypeSplit:          make([]TypeBucket, 0, len(typeRows)),
 	}
 	result.CompletionsByYear = append(result.CompletionsByYear, completionRows...)
 	result.ScoreDistribution = append(result.ScoreDistribution, scoreRows...)

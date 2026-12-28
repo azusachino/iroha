@@ -7,6 +7,8 @@ contract between minor versions.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-28
+
 ### Changed
 
 - **The public archive no longer makes a visitor wait for a cold year.** The server rebuilds every public year in the background at startup and within five minutes of an import, and building one year reads only that year's route points instead of the whole table. A past year's activities, summary and routes no longer expire: only an activity change or a newly resolved city rebuilds them, while the current year keeps its 24 hours. A media import no longer clears cached activity reads.
@@ -14,6 +16,7 @@ contract between minor versions.
 
 ### Fixed
 
+- **The Overview's 6M/12M/24M control now filters everything it heads.** Active days, average main sleep, finished library titles and the "By activity" counts follow the selected months; before, only the distance figures did, and the sleep average always read the latest 30 sessions. The activity calendar's count now covers the 365 days it draws.
 - **A Refresh button's result replaces the cached copy.** The cache store refused the reloaded data, so the next ordinary visit could show the older copy again.
 - **The public archive's distance total counts runs only, and each activity row shows both distance and duration.** The tile is now "Running distance", read from the same runs as "Running count" whatever the sport filter. The "Distance / Duration" column showed only the distance for distance sports.
 

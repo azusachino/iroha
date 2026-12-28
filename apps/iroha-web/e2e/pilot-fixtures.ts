@@ -480,6 +480,11 @@ export async function installPilotFixtures(
           day: activity.started_at.slice(0, 10),
           activity_count: 1,
         })),
+        sports_by_month: records.map((activity) => ({
+          month: activity.started_at.slice(0, 7),
+          sport: activity.sport_type,
+          activity_count: 1,
+        })),
         current_streak: 0,
       },
       "/api/v1/activities/routes": routes,
@@ -488,6 +493,7 @@ export async function installPilotFixtures(
         main_sleep_count: 0,
         average_asleep_s: 0,
         average_efficiency: 0,
+        main_sleep_by_month: [],
       },
       "/api/v1/media/aggregates": {
         totals: {
@@ -498,6 +504,7 @@ export async function installPilotFixtures(
           average_rating: 0,
         },
         completions_by_year: [],
+        completions_by_month: [],
         score_distribution: [],
         type_split: [],
       },

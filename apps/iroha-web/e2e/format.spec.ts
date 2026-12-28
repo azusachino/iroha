@@ -59,6 +59,9 @@ async function mockPrivate(page: Page, count = 1) {
       },
       recent: [recent],
       active_days: [{ day: "2026-08-14", activity_count: count }],
+      sports_by_month: [
+        { month: "2026-08", sport: "run", activity_count: count },
+      ],
       current_streak: 0,
     },
     "/api/v1/activities/routes": routes,
@@ -67,6 +70,9 @@ async function mockPrivate(page: Page, count = 1) {
       main_sleep_count: 1,
       average_asleep_s: 2700,
       average_efficiency: 90,
+      main_sleep_by_month: [
+        { month: "2026-08", night_count: 1, asleep_s: 2700 },
+      ],
     },
     "/api/v1/media/aggregates": {
       totals: {
@@ -77,6 +83,7 @@ async function mockPrivate(page: Page, count = 1) {
         average_rating: 0,
       },
       completions_by_year: [],
+      completions_by_month: [],
       score_distribution: [],
       type_split: [],
     },
