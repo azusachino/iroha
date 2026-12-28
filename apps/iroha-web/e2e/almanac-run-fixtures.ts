@@ -14,7 +14,7 @@ export function storeAlmanac(page: Page) {
 
 // The five stat figures, in both languages' reading order.
 export const runStatLabels = [
-  "Distance",
+  "Running distance",
   "Activities",
   "Running count",
   "Moving time",

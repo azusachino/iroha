@@ -344,16 +344,31 @@ test("time tiles say what they measure, and a gym filter drops the distance colu
           duration_s: 1800,
           avg_hr: 130,
         },
+        {
+          id: "synthetic-walk",
+          sport_type: "walk",
+          title: "Walking",
+          started_at: "2026-08-16T12:00:00Z",
+          timezone: "UTC",
+          distance_m: 2000,
+          duration_s: 1200,
+          moving_time_s: 1200,
+        },
       ],
     }),
   );
   await page.goto(PUBLIC_BASE_URL);
 
+  // The distance total is the runs' alone: the walk's 2 km stays out of it.
+  const distance = page.locator(".stat-tile-wrap", {
+    hasText: "Running distance",
+  });
+  await expect(distance.locator(".stat-value")).toHaveText("5.00 km");
   const moving = page.locator(".stat-tile-wrap", { hasText: "Moving time" });
-  await expect(moving).toContainText("Moving time for 1 of 2 activities");
-  await expect(moving).toContainText("55 min");
+  await expect(moving).toContainText("Moving time for 2 of 3 activities");
+  await expect(moving).toContainText("1 h 15 min");
   const elapsed = page.locator(".stat-tile-wrap", { hasText: "Elapsed time" });
-  await expect(elapsed).toContainText("1 h 30 min");
+  await expect(elapsed).toContainText("1 h 50 min");
   await expect(page.getByText("Total time", { exact: true })).toHaveCount(0);
 
   // A device title that only names the sport is not repeated beside the badge:
@@ -365,6 +380,14 @@ test("time tiles say what they measure, and a gym filter drops the distance colu
   await expect(
     table.getByRole("button", { name: /^Distance \/ Duration/ }),
   ).toBeVisible();
+
+  // A distance sport shows both readings; a gym record only its duration.
+  await expect(table.getByRole("row", { name: /Run/ })).toContainText(
+    "5.00 km · 1:00:00",
+  );
+  await expect(table.getByRole("row", { name: /Elliptical/ })).toContainText(
+    "30:00",
+  );
 
   // A gym filter has no distance to show, so its columns are not offered.
   await page

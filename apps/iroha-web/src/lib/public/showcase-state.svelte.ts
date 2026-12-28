@@ -32,7 +32,7 @@ import {
   nextSorting,
   routeReadingsFor,
   scopeOptionsFor,
-  selectedYearRunningCountFor,
+  selectedYearRunningTotalsFor,
   selectedYearTotalsFor,
   sortedActivitiesFor,
   sportBucketsFor,
@@ -132,11 +132,11 @@ export function createShowcaseState(
   const selectedYearTotals = $derived(
     selectedYearTotalsFor(activities, selectedYear, sportFilter),
   );
-  const distanceSub = $derived(distanceSubFor(selectedYearTotals));
-  const distanceValue = $derived(distanceValueFor(selectedYearTotals));
-  const selectedYearRunningCount = $derived(
-    selectedYearRunningCountFor(activities, selectedYear),
+  const selectedYearRunningTotals = $derived(
+    selectedYearRunningTotalsFor(activities, selectedYear),
   );
+  const distanceSub = $derived(distanceSubFor(selectedYearRunningTotals));
+  const distanceValue = $derived(distanceValueFor(selectedYearRunningTotals));
   const monthlyAll = $derived(monthlyAllFor(activities, sportFilter));
   const monthSlots = $derived(monthSlotsFor(selectedYear, monthlyAll));
   const monthMetric = $derived(monthMetricFor(monthSlots));
@@ -332,8 +332,8 @@ export function createShowcaseState(
     get distanceValue() {
       return distanceValue;
     },
-    get selectedYearRunningCount() {
-      return selectedYearRunningCount;
+    get selectedYearRunningTotals() {
+      return selectedYearRunningTotals;
     },
     get monthlyAll() {
       return monthlyAll;

@@ -19,14 +19,17 @@ export type RunStatFigure = {
 };
 
 export function runStatFigures(state: ShowcaseState): RunStatFigure[] {
+  const runningContext = state.selectedYear
+    ? `${state.selectedYear} · All running records`
+    : "No records";
   return [
     {
       key: "distance",
-      label: "Distance",
+      label: "Running distance",
       accent: "#00e5bf",
       value: state.distanceValue,
       sub: state.distanceSub,
-      context: state.summaryContext,
+      context: runningContext,
     },
     {
       key: "activities",
@@ -42,10 +45,11 @@ export function runStatFigures(state: ShowcaseState): RunStatFigure[] {
       key: "running",
       label: "Running count",
       accent: "#38bdf8",
-      value: formatMetricValue(state.selectedYearRunningCount, "count"),
-      context: state.selectedYear
-        ? `${state.selectedYear} · All running records`
-        : "No records",
+      value: formatMetricValue(
+        state.selectedYearRunningTotals.activity_count,
+        "count",
+      ),
+      context: runningContext,
     },
     {
       key: "moving",
