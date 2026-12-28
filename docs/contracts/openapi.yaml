@@ -3288,8 +3288,7 @@ components:
         activity_count: { type: integer, minimum: 1 }
     ActivityOverview:
       type: object
-      required:
-        [summary, active_days, sports_by_month, recent, current_streak]
+      required: [summary, active_days, sports_by_month, recent, current_streak]
       properties:
         summary: { $ref: "#/components/schemas/ActivitySummary" }
         active_days:
