@@ -11,6 +11,7 @@ import (
 	"time"
 
 	imports "github.com/azusachino/iroha/apps/iroha-imports"
+	"github.com/azusachino/iroha/apps/iroha-runtime/models"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -222,6 +223,29 @@ func TestIntegrationPublicMediaPublishesOriginalTitle(t *testing.T) {
 	}
 }
 
+// seedRoutedRun stores a run whose route is long enough to survive the shared
+// endpoint privacy trim, attached to the raw file already in the database.
+func seedRoutedRun(t *testing.T, db *gorm.DB, startedAt time.Time) {
+	t.Helper()
+	var raw models.RawFile
+	if err := db.First(&raw).Error; err != nil {
+		t.Fatalf("find raw file: %v", err)
+	}
+	id := uuid.New()
+	if err := db.Create(&models.Activity{
+		ID: id, SportType: "run", StartedAt: startedAt, Timezone: "UTC", SourceKind: "test",
+		FirstRawFileID: raw.ID, CreatedAt: startedAt, UpdatedAt: startedAt,
+	}).Error; err != nil {
+		t.Fatalf("create activity: %v", err)
+	}
+	for seq, lat := range []float64{35.678, 35.681, 35.682, 35.685} {
+		if err := db.Exec(`insert into tb_activity_route_points (activity_id, seq, lat, lon, geom)
+			values (?, ?, ?, 139.767, ST_SetSRID(ST_MakePoint(139.767, ?), 4326)::geography)`, id, seq, lat, lat).Error; err != nil {
+			t.Fatalf("create route point %d: %v", seq, err)
+		}
+	}
+}
+
 // TestIntegrationPublicActivityPartsScopeByYear proves the activity-derived
 // parts narrow with the same parameter: a year with no activities returns no
 // rows and no route features, while every year still returns the import.
@@ -269,6 +293,31 @@ func TestIntegrationPublicActivityPartsScopeByYear(t *testing.T) {
 	}
 	if got := featuresIn("1900"); got != 0 {
 		t.Fatalf("an empty year returned %d route features", got)
+	}
+
+	// A year returns its own routes and no other's, and the warmer fills every
+	// year the archive offers before anyone asks for it.
+	srv := server.(*Server)
+	srv.publicCache = &publicSnapshotCache{}
+	srv.publicMediaCache = &publicSnapshotCache{}
+	if err := srv.warmPublic(t.Context()); err != nil {
+		t.Fatalf("warm public: %v", err)
+	}
+	if _, ok := srv.publicCache.entries["2026"]; !ok {
+		t.Fatal("warming left the imported year cold")
+	}
+	if _, ok := srv.publicMediaCache.entries["2026"]; !ok {
+		t.Fatal("warming left the imported year's media cold")
+	}
+	seedRoutedRun(t, db, time.Date(2025, time.May, 1, 12, 0, 0, 0, time.UTC))
+	for year, want := range map[string]int{"2025": 1, "2024": 0} {
+		lines, err := srv.deps.ActivityService.RouteLines(year)
+		if err != nil {
+			t.Fatalf("route lines %s: %v", year, err)
+		}
+		if len(lines) != want {
+			t.Fatalf("route lines %s = %d, want %d", year, len(lines), want)
+		}
 	}
 }
 

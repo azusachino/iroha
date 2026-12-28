@@ -159,6 +159,10 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if warmer, ok := server.(*httpapi.Server); ok {
+		go warmer.KeepPublicWarm(ctx)
+	}
+
 	serveErr := make(chan error, 1)
 	go func() {
 		serveErr <- httpServer.ListenAndServe()

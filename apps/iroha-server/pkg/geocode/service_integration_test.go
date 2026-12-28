@@ -12,6 +12,7 @@ import (
 
 	"github.com/azusachino/iroha/apps/iroha-runtime/cache"
 	"github.com/azusachino/iroha/apps/iroha-runtime/models"
+	"github.com/azusachino/iroha/apps/iroha-runtime/revisions"
 	"github.com/azusachino/iroha/apps/iroha-runtime/testdb"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -96,8 +97,19 @@ func TestRefreshInvalidatesGeocodeDependentCaches(t *testing.T) {
 		}, nil
 	})}
 
+	before, err := revisions.Read(db, revisions.NamespaceActivities)
+	if err != nil {
+		t.Fatalf("read revision: %v", err)
+	}
 	if err := service.Refresh(context.Background(), RefreshPayload{CoordinateKey: key, Latitude: latitude, Longitude: longitude}); err != nil {
 		t.Fatalf("refresh: %v", err)
+	}
+	after, err := revisions.Read(db, revisions.NamespaceActivities)
+	if err != nil {
+		t.Fatalf("read revision: %v", err)
+	}
+	if after[revisions.NamespaceActivities] <= before[revisions.NamespaceActivities] {
+		t.Fatalf("a resolved city must bump the activity revision: %v, then %v", before, after)
 	}
 
 	want := []string{cache.NamespaceActivities, cache.NamespacePublicRoutes}

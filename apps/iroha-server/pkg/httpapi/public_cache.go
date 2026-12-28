@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"sort"
 	"strconv"
@@ -25,6 +27,11 @@ type publicCacheEntry struct {
 	encoded  map[string]publicRepresentation
 	builtAt  time.Time
 	revision string
+
+	// The index's own age, used by the activity snapshots only.
+	meta          publicexport.Meta
+	metaBuiltAt   time.Time
+	mediaRevision string
 }
 
 // parsePublicScope reads ?year= and resolves the server's calendar timezone.
@@ -49,44 +56,82 @@ func (s *Server) parsePublicScope(r *http.Request) (publicexport.Scope, *time.Lo
 	return publicexport.Scope{Year: year}, loc, nil
 }
 
-func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *time.Location) (map[string]publicRepresentation, error) {
+// publicSnapshot serves one scope's activity parts and its index. The two age
+// apart: the activity parts are costly and change only with activities, while
+// the index is cheap and also counts media, so a media import refreshes the
+// index alone.
+func (s *Server) publicSnapshot(ctx context.Context, scope publicexport.Scope, loc *time.Location) (map[string]publicRepresentation, error) {
 	cache := s.publicCache
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	now := s.now()
-	vector, err := s.readCacheRevisionVector(r.Context(), readcache.NamespaceActivities)
+	vector, err := s.readCacheRevisionVector(ctx, readcache.NamespaceActivities)
 	if err != nil {
 		return nil, err
 	}
-	revision := fmt.Sprint(vector)
-	if entry, ok := cache.entries[scope.Key()]; ok && !entry.builtAt.IsZero() && now.Sub(entry.builtAt) < publicSnapshotTTL && revision == entry.revision {
+	mediaVector, err := s.readCacheRevisionVector(ctx, readcache.NamespaceMedia)
+	if err != nil {
+		return nil, err
+	}
+	revision, mediaRevision := fmt.Sprint(vector), fmt.Sprint(mediaVector)
+
+	entry, ok := cache.entries[scope.Key()]
+	past := scope.Year != 0 && scope.Year < now.In(loc).Year()
+	partsFresh := ok && revision == entry.revision && (past || now.Sub(entry.builtAt) < publicSnapshotTTL)
+	if partsFresh && mediaRevision == entry.mediaRevision && now.Sub(entry.metaBuiltAt) < publicSnapshotTTL {
 		return entry.encoded, nil
 	}
-	snap, err := publicexport.BuildSnapshot(r.Context(), s.deps.ActivityService, s.deps.GeocodeService, now, scope, loc)
-	if err != nil {
-		return nil, err
+
+	var encoded map[string]publicRepresentation
+	if partsFresh {
+		meta := entry.meta
+		meta.GeneratedAt = now.UTC()
+		if err := s.fillPublicMeta(&meta, loc); err != nil {
+			return nil, err
+		}
+		representation, err := encodePublicPart(meta)
+		if err != nil {
+			return nil, err
+		}
+		// Copied, not edited: a response may still be reading the old map.
+		encoded = maps.Clone(entry.encoded)
+		encoded["meta"] = representation
+		entry.meta = meta
+	} else {
+		snap, err := publicexport.BuildSnapshot(ctx, s.deps.ActivityService, s.deps.GeocodeService, now, scope, loc)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.fillPublicMeta(&snap.Meta, loc); err != nil {
+			return nil, err
+		}
+		if encoded, err = encodePublicSnapshot(snap); err != nil {
+			return nil, err
+		}
+		entry = publicCacheEntry{builtAt: now, revision: revision, meta: snap.Meta}
 	}
-	if snap.Meta.Years, err = s.publicYearIndex(loc); err != nil {
-		return nil, err
-	}
-	if snap.Meta.Undated, err = s.publicUndatedCounts(loc); err != nil {
-		return nil, err
-	}
-	if snap.Meta.ScoreBuckets, snap.Meta.ScoreUnrated, err = s.publicScoreDistribution(loc, snap.Meta.Years); err != nil {
-		return nil, err
-	}
-	if err = publicexport.ValidateMeta(snap.Meta); err != nil {
-		return nil, err
-	}
-	encoded, err := encodePublicSnapshot(snap)
-	if err != nil {
-		return nil, err
-	}
+	entry.encoded, entry.metaBuiltAt, entry.mediaRevision = encoded, now, mediaRevision
 	if cache.entries == nil {
 		cache.entries = make(map[string]publicCacheEntry)
 	}
-	cache.entries[scope.Key()] = publicCacheEntry{encoded: encoded, builtAt: now, revision: revision}
+	cache.entries[scope.Key()] = entry
 	return encoded, nil
+}
+
+// fillPublicMeta sets the index every scope shares: years, undated counts and
+// scores.
+func (s *Server) fillPublicMeta(meta *publicexport.Meta, loc *time.Location) error {
+	var err error
+	if meta.Years, err = s.publicYearIndex(loc); err != nil {
+		return err
+	}
+	if meta.Undated, err = s.publicUndatedCounts(loc); err != nil {
+		return err
+	}
+	if meta.ScoreBuckets, meta.ScoreUnrated, err = s.publicScoreDistribution(loc, meta.Years); err != nil {
+		return err
+	}
+	return publicexport.ValidateMeta(*meta)
 }
 
 // publicYearIndex lists the years the archive can browse, newest first, with

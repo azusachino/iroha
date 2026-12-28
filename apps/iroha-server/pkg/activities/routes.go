@@ -49,18 +49,22 @@ type routePointRow struct {
 	Lon        *float64
 }
 
-// RouteLines returns all activities' routes as decimated polylines for the
-// public map, privacy-trimmed (dropping the first/last routeTrimMeters so a
+// RouteLines returns the routes of one calendar year ("" for every year) as
+// decimated polylines for the public map, privacy-trimmed (dropping the first/last routeTrimMeters so a
 // viewer cannot pinpoint exact start/end locations) and coordinate-rounded
 // to 5 decimal places (~1.1m precision).
-func (s *Service) RouteLines() ([]RouteLine, error) {
+func (s *Service) RouteLines(year string) ([]RouteLine, error) {
 	var rows []routePointRow
-	err := s.db.Table("tb_activity_route_points AS p").
+	query := s.db.Table("tb_activity_route_points AS p").
 		Select("p.activity_id", "a.sport_type", "to_char(a.started_at, 'YYYY') as year", "p.seq", "p.lat", "p.lon").
 		Joins("JOIN tb_activities AS a ON a.id = p.activity_id").
-		Order("p.activity_id, p.seq asc").
-		Find(&rows).Error
-	if err != nil {
+		Order("p.activity_id, p.seq asc")
+	if year != "" {
+		// Filter here, not in the caller: the table holds every GPS point of
+		// every year, and one year is a small part of it.
+		query = query.Where("to_char(a.started_at, 'YYYY') = ?", year)
+	}
+	if err := query.Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("route lines: %w", err)
 	}
 

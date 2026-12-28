@@ -24,7 +24,7 @@ func TestPublicRouterConditionalMethodsAndRateLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := NewServer(Dependencies{Now: func() time.Time { return now }}).(*Server)
-	s.publicCache = &publicSnapshotCache{entries: map[string]publicCacheEntry{"2026": {encoded: encoded, builtAt: now, revision: "map[]"}}}
+	s.publicCache = &publicSnapshotCache{entries: map[string]publicCacheEntry{"2026": {encoded: encoded, builtAt: now, revision: "map[]", metaBuiltAt: now, mediaRevision: "map[]"}}}
 	for name, headers := range map[string]http.Header{
 		"strong":   {"If-Match": {encoded["meta"].etag}},
 		"wildcard": {"If-Match": {"*"}},
@@ -50,7 +50,7 @@ func TestPublicRouterConditionalMethodsAndRateLimit(t *testing.T) {
 		}
 	}
 	s = NewServer(Dependencies{Now: func() time.Time { return now }}).(*Server)
-	s.publicCache = &publicSnapshotCache{entries: map[string]publicCacheEntry{"2026": {encoded: encoded, builtAt: now, revision: "map[]"}}}
+	s.publicCache = &publicSnapshotCache{entries: map[string]publicCacheEntry{"2026": {encoded: encoded, builtAt: now, revision: "map[]", metaBuiltAt: now, mediaRevision: "map[]"}}}
 	for index := 0; index <= publicRateLimitPerMin; index++ {
 		r := httptest.NewRequest(http.MethodGet, "/public/v1/meta", nil)
 		r.Header.Set("Origin", "https://fixture.example.invalid")
@@ -91,7 +91,7 @@ func TestPublicSnapshotValidator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{now: func() time.Time { return now }, publicCache: &publicSnapshotCache{entries: map[string]publicCacheEntry{"2026": {encoded: encoded, builtAt: now, revision: "map[]"}}}}
+	s := &Server{now: func() time.Time { return now }, publicCache: &publicSnapshotCache{entries: map[string]publicCacheEntry{"2026": {encoded: encoded, builtAt: now, revision: "map[]", metaBuiltAt: now, mediaRevision: "map[]"}}}}
 	handler := s.servePublic("meta")
 	first := httptest.NewRecorder()
 	handler(first, httptest.NewRequest(http.MethodGet, "/public/v1/meta", nil))
@@ -156,7 +156,7 @@ func TestPublicSnapshotValidator(t *testing.T) {
 	if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("ETag") != "" || w.Header().Get("Content-Type") != "" || w.Body.Len() != 0 {
 		t.Fatal("412 must not be cached as a public representation")
 	}
-	reused, err := s.publicSnapshot(r, publicexport.Scope{Year: 2026}, time.UTC)
+	reused, err := s.publicSnapshot(r.Context(), publicexport.Scope{Year: 2026}, time.UTC)
 	if err != nil || &reused["meta"].body[0] != &encoded["meta"].body[0] {
 		t.Fatal("cache hit re-encoded representation")
 	}

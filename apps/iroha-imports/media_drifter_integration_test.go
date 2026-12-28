@@ -28,6 +28,7 @@ import (
 	"github.com/azusachino/iroha/apps/iroha-runtime/jobs"
 	"github.com/azusachino/iroha/apps/iroha-runtime/models"
 	"github.com/azusachino/iroha/apps/iroha-runtime/rawfiles"
+	"github.com/azusachino/iroha/apps/iroha-runtime/revisions"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -104,9 +105,20 @@ func TestIntegrationDrifterImportPersistsCreatorsAndFinishedEvent(t *testing.T) 
 	}
 	t.Cleanup(func() { cleanupDrifterIntegrationRows(t, db, importJob.ID, enqueuer.job.ID, rawID) })
 
+	before, err := revisions.Read(db, revisions.NamespaceActivities, revisions.NamespaceMedia)
+	if err != nil {
+		t.Fatalf("read revisions: %v", err)
+	}
 	ctx := jobs.WithClaim(context.Background(), jobs.Claim{JobID: enqueuer.job.ID, WorkerID: "drifter-integration", Attempt: 1})
 	if err := service.ProcessContext(ctx, importJob.ID); err != nil {
 		t.Fatalf("process drifter import: %v", err)
+	}
+	after, err := revisions.Read(db, revisions.NamespaceActivities, revisions.NamespaceMedia)
+	if err != nil {
+		t.Fatalf("read revisions: %v", err)
+	}
+	if after[revisions.NamespaceMedia] <= before[revisions.NamespaceMedia] || after[revisions.NamespaceActivities] != before[revisions.NamespaceActivities] {
+		t.Fatalf("a media import must bump media and leave activities: before %v, after %v", before, after)
 	}
 
 	var itemRef models.MediaExternalRef

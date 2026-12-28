@@ -14,12 +14,12 @@ import (
 	"gorm.io/gorm"
 )
 
-func (s *Service) flushCache() {
+func (s *Service) flushCache(change cache.ChangeKind) {
 	if s.cacheClient == nil {
 		return
 	}
-	s.logger.Info("invalidating read cache namespaces after import job completion", "change", cache.ChangeImport)
-	if err := s.cacheClient.InvalidateChange(context.Background(), cache.ChangeImport); err != nil {
+	s.logger.Info("invalidating read cache namespaces after import job completion", "change", change)
+	if err := s.cacheClient.InvalidateChange(context.Background(), change); err != nil {
 		s.logger.Error("failed to invalidate caches after import", "error", err)
 	}
 }

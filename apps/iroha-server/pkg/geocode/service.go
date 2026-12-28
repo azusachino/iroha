@@ -17,6 +17,7 @@ import (
 	"github.com/azusachino/iroha/apps/iroha-runtime/cache"
 	"github.com/azusachino/iroha/apps/iroha-runtime/jobs"
 	"github.com/azusachino/iroha/apps/iroha-runtime/models"
+	"github.com/azusachino/iroha/apps/iroha-runtime/revisions"
 	"gorm.io/gorm"
 )
 
@@ -189,7 +190,8 @@ func (s *Service) Refresh(ctx context.Context, payload RefreshPayload) error {
 		return s.recordFailure(payload.CoordinateKey, err)
 	}
 	now := time.Now().UTC()
-	if err := s.db.WithContext(ctx).Exec(`
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`
 		insert into tb_geocode_cache (coordinate_key, latitude, longitude, provider, city, response_json, fetched_at, expires_at, refresh_queued_at, last_error, created_at, updated_at)
 		values (?, ?, ?, ?, ?, ?::jsonb, ?, ?, null, null, ?, ?)
 		on conflict (coordinate_key) do update set
@@ -204,6 +206,11 @@ func (s *Service) Refresh(ctx context.Context, payload RefreshPayload) error {
 			last_error = null,
 			updated_at = excluded.updated_at
 	`, payload.CoordinateKey, payload.Latitude, payload.Longitude, providerID, city, body, now, now.Add(geocodeTTL), now, now).Error; err != nil {
+			return err
+		}
+		// Route projections carry the city name and have no expiry of their own.
+		return revisions.Bump(tx, revisions.NamespaceActivities, revisions.NamespacePublicRoutes)
+	}); err != nil {
 		return err
 	}
 	if s.cache != nil {
