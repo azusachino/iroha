@@ -2,9 +2,9 @@
 # a host prerequisite for the local backend stack.
 
 [tools]
-golangci-lint = "2.15"
+golangci-lint = "2.16"
 "cargo:sqlx-cli" = "0.9"
 ripgrep = "15"
-bun = "1.4"
+bun = "1.5"
 go = "1.27"
 rumdl = "0.4"
