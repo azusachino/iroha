@@ -2,9 +2,7 @@
 # a host prerequisite for the local backend stack.
 
 [tools]
-# golangci-lint stays 2.15 while mise 2026.11.6's Sigstore TUF client cannot verify
-# 2.16.0's attestations (nixpkgs-unstable still packages 2026.11.6).
-golangci-lint = "2.15"
+golangci-lint = "2.16"
 "cargo:sqlx-cli" = "0.9"
 ripgrep = "15"
 bun = "1.5"
