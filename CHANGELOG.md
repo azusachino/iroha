@@ -10,9 +10,11 @@ contract between minor versions.
 ### Changed
 
 - **The public archive no longer makes a visitor wait for a cold year.** The server rebuilds every public year in the background at startup and within five minutes of an import, and building one year reads only that year's route points instead of the whole table. A past year's activities, summary and routes no longer expire: only an activity change or a newly resolved city rebuilds them, while the current year keeps its 24 hours. A media import no longer clears cached activity reads.
+- **A cockpit read of a finished period stays cached for 7 days.** Yesterday, last month and previous years qualify; anything that includes today keeps 24 hours. New data still clears both at once.
 
 ### Fixed
 
+- **A Refresh button's result replaces the cached copy.** The cache store refused the reloaded data, so the next ordinary visit could show the older copy again.
 - **The public archive's distance total counts runs only, and each activity row shows both distance and duration.** The tile is now "Running distance", read from the same runs as "Running count" whatever the sport filter. The "Distance / Duration" column showed only the distance for distance sports.
 
 ## [0.7.0] - 2026-12-16

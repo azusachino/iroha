@@ -46,7 +46,16 @@ An import that carries only media is a `ChangeMedia`; every other import is a `C
 | Books, anime, games and manga | 24 hours | The media revision changes |
 
 Any write that changes a public activity part must bump `read_activities`, because a past year has no expiry to correct a missed one. The server checks every year at startup and every five minutes and rebuilds the stale ones.
-Private reads keep 24 hours in every scope: each invalidation strands the old generation in Valkey until it expires, so a longer lifetime would only accumulate dead entries.
+
+### Private lifetimes
+
+| Period a read names | Expires |
+| :--- | :--- |
+| Today, this month, this year, lifetime, or a range that includes today | 24 hours |
+| No period (lists, bounds, one record) | 24 hours |
+| Yesterday, last month, a previous year, or a range that ended before today | 7 days |
+
+"Today" is the reader's timezone. A data change clears every period of the namespaces it touches at once, so late data for yesterday shows immediately. Closed periods are bounded rather than permanent because Valkey keeps the copies a change left behind until they expire.
 
 ---
 
@@ -83,7 +92,7 @@ sequenceDiagram
     Note over SF: Client 2 joins existing flight and waits on channel
     I->>S: next.ServeHTTP(wrappedResponseWriter)
     S-->>I: 200 OK + JSON Body
-    I->>V: SetConditional(namespace, generation, key, body, 24h)
+    I->>V: SetConditional(namespace, generation, key, body, 24h or 7d)
     I->>SF: Close flight.done
     SF-->>C1: Return body (X-Iroha-Cache: MISS)
     SF-->>C2: Return body (X-Iroha-Cache: MISS)

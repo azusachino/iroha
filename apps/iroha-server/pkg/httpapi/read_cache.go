@@ -21,7 +21,13 @@ const (
 	// Bump whenever a cached wire representation or range interpretation
 	// changes; old Valkey entries must never satisfy the new contract.
 	readCacheKeyVersion = "v13"
-	readCacheTTL        = 24 * time.Hour
+	// readCacheTTL covers every read that includes today or names no period.
+	readCacheTTL = 24 * time.Hour
+	// closedReadCacheTTL covers a day, month, year or range that ended before
+	// today. A change still replaces it at once, through the revision in its
+	// key. The bound is for Valkey, which holds the copies a change left behind
+	// until they expire, in a small instance with no eviction.
+	closedReadCacheTTL = 7 * 24 * time.Hour
 )
 
 type readSnapshotContextKey struct{}
@@ -101,6 +107,7 @@ func (i *ReadCacheInterceptor) Intercept(next http.Handler) http.Handler {
 			return
 		}
 		key := cache.KeyWithRevisionVector(i.Key(request), vector)
+		ttl := i.TTL(request)
 		forceReload := isNoCacheRequest(r)
 		var (
 			body       []byte
@@ -108,8 +115,10 @@ func (i *ReadCacheInterceptor) Intercept(next http.Handler) http.Handler {
 			found      bool
 		)
 
+		// A reload needs the generation too: a store refuses a write that does
+		// not name the current one.
+		body, generation, found = cache.GetWithGeneration[[]byte](request.Context(), i.cache, namespace, key)
 		if !forceReload {
-			body, generation, found = cache.GetWithGeneration[[]byte](request.Context(), i.cache, namespace, key)
 			if found {
 				w.Header().Set("X-Iroha-Cache", "HIT")
 				w.Header().Set("Content-Type", "application/json")
@@ -127,14 +136,14 @@ func (i *ReadCacheInterceptor) Intercept(next http.Handler) http.Handler {
 				respBytes := wrapped.body.Bytes()
 				setCtx, cancel := context.WithTimeout(context.WithoutCancel(request.Context()), 5*time.Second)
 				defer cancel()
-				cache.SetAtGeneration(setCtx, i.cache, namespace, key, generation, readCacheTTL, respBytes)
+				cache.SetAtGeneration(setCtx, i.cache, namespace, key, generation, ttl, respBytes)
 			}
 			return
 		}
 
 		w.Header().Set("X-Iroha-Cache", "MISS")
 		loaded := false
-		body, err = cache.GetOrLoadAtGeneration(request.Context(), i.cache, namespace, key, generation, readCacheTTL, func() ([]byte, error) {
+		body, err = cache.GetOrLoadAtGeneration(request.Context(), i.cache, namespace, key, generation, ttl, func() ([]byte, error) {
 			loaded = true
 			wrapped := &readCacheResponseWriter{ResponseWriter: w}
 			next.ServeHTTP(wrapped, request)
@@ -266,6 +275,38 @@ func (i *ReadCacheInterceptor) Key(r *http.Request) string {
 	return key
 }
 
+// TTL is how long a read may be stored: longer once its period is over.
+func (i *ReadCacheInterceptor) TTL(r *http.Request) time.Duration {
+	scope, ok := i.resolveScope(r.URL.Query())
+	if !ok || scope.Kind == ScopeLifetime || scope.Instant.ToExclusive.After(i.startOfToday(scope)) {
+		return readCacheTTL
+	}
+	return closedReadCacheTTL
+}
+
+func (i *ReadCacheInterceptor) startOfToday(scope ReadScope) time.Time {
+	now := i.now().In(scope.Instant.ToExclusive.Location())
+	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+}
+
+func (i *ReadCacheInterceptor) now() time.Time {
+	if i.clock != nil {
+		return i.clock()
+	}
+	return time.Now()
+}
+
+// resolveScope reads the calendar period a query names; ok is false when it
+// names none or an invalid one.
+func (i *ReadCacheInterceptor) resolveScope(query url.Values) (ReadScope, bool) {
+	input, active, err := readScopeInput(query, i.timezone)
+	if err != nil || !active {
+		return ReadScope{}, false
+	}
+	scope, err := ResolveReadScope(input, i.now())
+	return scope, err == nil
+}
+
 func (s *Server) readCacheKey(r *http.Request) string {
 	return s.readCacheInterceptor().Key(r)
 }
@@ -275,16 +316,8 @@ func (i *ReadCacheInterceptor) CanonicalScopeQuery(r *http.Request) url.Values {
 	if location, err := scopeLocation(query, i.timezone); err == nil {
 		query.Set("timezone", location.String())
 	}
-	input, active, err := readScopeInput(query, i.timezone)
-	if err != nil || !active {
-		return query
-	}
-	now := time.Now()
-	if i.clock != nil {
-		now = i.clock()
-	}
-	scope, err := ResolveReadScope(input, now)
-	if err != nil {
+	scope, ok := i.resolveScope(query)
+	if !ok {
 		return query
 	}
 	for _, name := range []string{"date", "scope", "month", "year", "end", "from", "to"} {
