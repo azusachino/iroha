@@ -95,7 +95,7 @@ export function psqlScalar(container: string, statement: string): string | null 
       "podman", "exec", "--env", "PGPASSWORD=iroha_dev", container,
       "psql", "-h", "127.0.0.1", "-At", "-U", "iroha", "-d", "iroha", "-c", statement,
     ],
-    { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
+    { cwd: ROOT, env: process.env, stdout: "pipe", stderr: "pipe" },
   );
   return result.exitCode === 0 ? result.stdout.toString().trim() : null;
 }
