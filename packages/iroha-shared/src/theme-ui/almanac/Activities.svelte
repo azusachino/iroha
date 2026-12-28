@@ -53,6 +53,7 @@
     theme,
   }: ActivityThemeProps = $props();
 
+  let root = $state<HTMLElement>();
   let summaryPanel = $state<HTMLElement>();
 
   // One canonical view model, shared with Grapher's page.
@@ -93,6 +94,7 @@
   data-theme={theme}
   aria-label="Motion"
   tabindex="-1"
+  bind:this={root}
 >
   <Masthead
     kicker="The Iroha Daily"
@@ -105,6 +107,9 @@
       message={`Could not load the available date range: ${boundsError}. Your selected period is unchanged.`}
       onRetry={onRetryBounds}
       retryLabel="Retry activity date range"
+      focusTarget={root?.querySelector<HTMLElement>(
+        '[aria-label="Filter by year"]',
+      ) ?? undefined}
     />
   {:else if boundsLoading}
     <p class="status-note" role="status">
