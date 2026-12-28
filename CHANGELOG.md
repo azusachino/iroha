@@ -7,6 +7,8 @@ contract between minor versions.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-28
+
 ### Changed
 
 - **The public archive no longer makes a visitor wait for a cold year.** The server rebuilds every public year in the background at startup and within five minutes of an import, and building one year reads only that year's route points instead of the whole table. A past year's activities, summary and routes no longer expire: only an activity change or a newly resolved city rebuilds them, while the current year keeps its 24 hours. A media import no longer clears cached activity reads.
