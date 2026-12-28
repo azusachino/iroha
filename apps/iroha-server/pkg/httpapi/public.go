@@ -133,9 +133,9 @@ func (s *Server) servePublic(part string) http.HandlerFunc {
 		}
 		var snap map[string]publicRepresentation
 		if publicMediaParts[part] {
-			snap, err = s.publicMediaSnapshot(r, scope, loc)
+			snap, err = s.publicMediaSnapshot(r.Context(), scope, loc)
 		} else {
-			snap, err = s.publicSnapshot(r, scope, loc)
+			snap, err = s.publicSnapshot(r.Context(), scope, loc)
 		}
 		if err != nil {
 			s.deps.Logger.Error("build public projection", "error", err)

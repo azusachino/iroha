@@ -156,7 +156,7 @@ func TestPublicSnapshotValidator(t *testing.T) {
 	if w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("ETag") != "" || w.Header().Get("Content-Type") != "" || w.Body.Len() != 0 {
 		t.Fatal("412 must not be cached as a public representation")
 	}
-	reused, err := s.publicSnapshot(r, publicexport.Scope{Year: 2026}, time.UTC)
+	reused, err := s.publicSnapshot(r.Context(), publicexport.Scope{Year: 2026}, time.UTC)
 	if err != nil || &reused["meta"].body[0] != &encoded["meta"].body[0] {
 		t.Fatal("cache hit re-encoded representation")
 	}

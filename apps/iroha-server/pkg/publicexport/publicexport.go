@@ -341,20 +341,16 @@ type RouteFeatureProps struct {
 // triggering new background lookups. The undated scope has no routes: a route
 // line always belongs to a dated activity.
 func Routes(ctx context.Context, activitySvc *activities.Service, geocodeSvc *geocode.Service, refreshOnMiss bool, scope Scope) (RouteFeatureCollection, error) {
-	lines, err := activitySvc.RouteLines()
+	if scope.Undated {
+		return RouteFeatureCollection{Type: "FeatureCollection", Features: []RouteFeature{}}, nil
+	}
+	lines, err := activitySvc.RouteLines(scope.YearString())
 	if err != nil {
 		return RouteFeatureCollection{}, fmt.Errorf("route lines: %w", err)
 	}
 
-	year := scope.YearString()
 	features := make([]RouteFeature, 0, len(lines))
 	for _, line := range lines {
-		if scope.Undated {
-			continue
-		}
-		if year != "" && line.Year != year {
-			continue
-		}
 		city := "Unknown"
 		cityStatus := "pending"
 		if len(line.Points) > 0 && geocodeSvc != nil {

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"sort"
@@ -49,12 +50,12 @@ func (s *Server) parsePublicScope(r *http.Request) (publicexport.Scope, *time.Lo
 	return publicexport.Scope{Year: year}, loc, nil
 }
 
-func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *time.Location) (map[string]publicRepresentation, error) {
+func (s *Server) publicSnapshot(ctx context.Context, scope publicexport.Scope, loc *time.Location) (map[string]publicRepresentation, error) {
 	cache := s.publicCache
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	now := s.now()
-	vector, err := s.readCacheRevisionVector(r.Context(), readcache.NamespaceActivities)
+	vector, err := s.readCacheRevisionVector(ctx, readcache.NamespaceActivities)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +63,7 @@ func (s *Server) publicSnapshot(r *http.Request, scope publicexport.Scope, loc *
 	if entry, ok := cache.entries[scope.Key()]; ok && !entry.builtAt.IsZero() && now.Sub(entry.builtAt) < publicSnapshotTTL && revision == entry.revision {
 		return entry.encoded, nil
 	}
-	snap, err := publicexport.BuildSnapshot(r.Context(), s.deps.ActivityService, s.deps.GeocodeService, now, scope, loc)
+	snap, err := publicexport.BuildSnapshot(ctx, s.deps.ActivityService, s.deps.GeocodeService, now, scope, loc)
 	if err != nil {
 		return nil, err
 	}

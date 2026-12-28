@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -28,12 +29,12 @@ func encodePublicPart(value any) (publicRepresentation, error) {
 // publicMediaSnapshot builds every validated media part for one scope in one
 // pass, so the books, anime, games and manga parts share one revision check
 // and one cache entry.
-func (s *Server) publicMediaSnapshot(r *http.Request, scope publicexport.Scope, loc *time.Location) (map[string]publicRepresentation, error) {
+func (s *Server) publicMediaSnapshot(ctx context.Context, scope publicexport.Scope, loc *time.Location) (map[string]publicRepresentation, error) {
 	cache := s.publicMediaCache
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
 	now := s.now()
-	vector, err := s.readCacheRevisionVector(r.Context(), readcache.NamespaceMedia)
+	vector, err := s.readCacheRevisionVector(ctx, readcache.NamespaceMedia)
 	if err != nil {
 		return nil, err
 	}
