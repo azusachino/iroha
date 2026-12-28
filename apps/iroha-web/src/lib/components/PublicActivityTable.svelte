@@ -136,14 +136,11 @@
               </div>
             </td>
             {#if columns.length > 2}
-              <td>
-                {#if isNonDistanceSport(activity.sport_type, activity.distance_m)}
-                  {formatDuration(
-                    activity.duration_s ?? activity.moving_time_s,
-                  )}
-                {:else}
-                  {formatDistance(activity.distance_m)}
+              <td class="nowrap">
+                {#if !isNonDistanceSport(activity.sport_type, activity.distance_m)}
+                  {formatDistance(activity.distance_m)} ·
                 {/if}
+                {formatDuration(activity.duration_s ?? activity.moving_time_s)}
               </td>
               <td>
                 {#if isNonDistanceSport(activity.sport_type, activity.distance_m)}

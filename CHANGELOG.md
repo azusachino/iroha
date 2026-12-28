@@ -7,6 +7,10 @@ contract between minor versions.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The public archive's distance total counts runs only, and each activity row shows both distance and duration.** The tile is now "Running distance", read from the same runs as "Running count" whatever the sport filter. The "Distance / Duration" column showed only the distance for distance sports.
+
 ## [0.7.0] - 2026-12-16
 
 ### Added

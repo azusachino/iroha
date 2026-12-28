@@ -379,7 +379,7 @@ test("a figure's number and unit keep a normal word space", async ({
   // font size) at both widths, not Lora's 0.60em tabular space.
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    const figure = figureFor(panel, "Distance");
+    const figure = figureFor(panel, "Running distance");
     await expect(figure).toBeVisible();
     const gap = await figure.evaluate(measureNumberUnitGap);
     expect(gap, "the Distance figure carries a number and its unit").not.toBe(
@@ -409,7 +409,7 @@ test("run tab at 390px dark: the ruled figures wrap, nothing overflows", async (
   await expect(panel).toBeVisible();
   const statRow = panel.getByRole("region", { name: "Running in numbers" });
   await expect(statRow).toBeVisible();
-  const distanceFigure = figureFor(panel, "Distance");
+  const distanceFigure = figureFor(panel, "Running distance");
   await expect(distanceFigure).toBeVisible();
 
   const overflow = await page.evaluate(() => ({

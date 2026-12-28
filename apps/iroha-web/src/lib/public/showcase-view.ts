@@ -14,6 +14,7 @@ import {
   type PublicSortKey,
 } from "$lib/public/showcase-helpers";
 import { formatDistance, formatSport } from "$lib/format";
+import { canonicalSport } from "@iroha/shared/domain/sport";
 
 // The archive's readings, derived from one year of activities. Pure: no
 // resources, no URL, no state, so the state module only wires them up and the
@@ -51,15 +52,17 @@ export function distanceValueFor(totals: SelectedYearTotals): string {
     : formatDistance(totals.distance_m);
 }
 
-export function selectedYearRunningCountFor(
+// The year's runs alone, whatever the sport filter: a distance summed across
+// walks, rides and runs is not a figure this archive claims.
+export function selectedYearRunningTotalsFor(
   activities: Activity[],
   selectedYear: string,
-): number {
-  return activities.filter(
-    (activity) =>
-      activity.started_at.slice(0, 4) === selectedYear &&
-      activity.sport_type.toLowerCase().includes("run"),
-  ).length;
+): SelectedYearTotals {
+  return summarizePublicActivities(
+    filterByYearAndSport(activities, selectedYear, null).filter(
+      (activity) => canonicalSport(activity.sport_type) === "run",
+    ),
+  );
 }
 
 export function monthlyAllFor(
