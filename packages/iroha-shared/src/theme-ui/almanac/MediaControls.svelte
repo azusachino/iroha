@@ -60,9 +60,9 @@
       onchange={(event) =>
         onYear((event.currentTarget as HTMLSelectElement).value)}
       ><option value="">Lifetime</option
-      >{#each yearOptions as option (option.year)}<option value={option.year}
-        >{option.year}</option
-      >{/each}</select
+      >{#each yearOptions as option (option.year)}<option
+          value={String(option.year)}>{option.year}</option
+        >{/each}</select
     ></label
   >
   {#if onRefresh}

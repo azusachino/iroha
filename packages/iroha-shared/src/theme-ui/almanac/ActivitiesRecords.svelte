@@ -238,6 +238,19 @@
     min-width: 0;
   }
 
+  .activity-row {
+    transition: background-color var(--motion-micro);
+  }
+
+  /* The row paints, not its cells: the title is a th, the rest are td. */
+  .activity-row:hover {
+    background: color-mix(
+      in srgb,
+      var(--almanac-accent) 8%,
+      var(--almanac-paper)
+    );
+  }
+
   .activity-row a {
     display: inline-flex;
     align-items: center;

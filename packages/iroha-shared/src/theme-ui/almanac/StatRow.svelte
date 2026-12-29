@@ -52,8 +52,9 @@
 </script>
 
 <section class="stat-row" style={rowStyle} aria-label={ariaLabel}>
-  {#each figures as figure (figure.key)}
+  {#each figures as figure, index (figure.key)}
     <StatFigure
+      opensRow={index % columns === 0}
       label={figure.label}
       value={figure.value}
       sub={figure.sub}

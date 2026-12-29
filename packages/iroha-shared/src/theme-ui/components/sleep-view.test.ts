@@ -52,15 +52,23 @@ const bucket = (
 });
 
 describe("sleepStageSplits", () => {
-  it("reads deep, REM and core in the bucket's order and skips empty stages", () => {
+  it("reads each stage's share in the bucket's order and skips empty stages", () => {
     expect(sleepStageSplits(bucket())).toEqual([
-      "Deep 1:00:00",
-      "REM 1:00:00",
-      "Core 5:00:00",
+      "Deep 14%",
+      "REM 14%",
+      "Core 71%",
     ]);
     expect(sleepStageSplits(bucket({ deep_s: 0, rem_s: 0 }))).toEqual([
-      "Core 5:00:00",
+      "Core 100%",
     ]);
+  });
+
+  it("reads the same for a month as for a year of identical nights", () => {
+    expect(
+      sleepStageSplits(
+        bucket({ deep_s: 3600 * 12, rem_s: 3600 * 12, core_s: 18000 * 12 }),
+      ),
+    ).toEqual(sleepStageSplits(bucket()));
   });
 
   it("reads nothing without a summary", () => {
@@ -113,8 +121,8 @@ describe("sleepSecondaryItems", () => {
       },
       {
         label: "Stage splits",
-        value: "Deep 1:00:00",
-        detail: "REM 1:00:00 · Core 5:00:00",
+        value: "Deep 14%",
+        detail: "REM 14% · Core 71%",
       },
     ]);
   });
@@ -129,7 +137,7 @@ describe("sleepSecondaryItems", () => {
       ).find((item) => item.label === "Recorded sessions")?.detail,
     ).toBeUndefined();
     expect(
-      sleepSecondaryItems(0.9, bucket(), ["Core 5:00:00"]).find(
+      sleepSecondaryItems(0.9, bucket(), ["Core 100%"]).find(
         (item) => item.label === "Stage splits",
       )?.detail,
     ).toBeUndefined();

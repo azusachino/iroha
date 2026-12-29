@@ -157,6 +157,21 @@ test("almanac stored: Motion renders the Almanac composition, its figures, filte
     ).toBeVisible();
   }
 
+  // Hover tints the whole row: no cell, title included, paints its own.
+  const row = recordsTable.locator(".activity-row").first();
+  const paper = await row.evaluate((el) => getComputedStyle(el).background);
+  await row.hover();
+  await expect
+    .poll(() => row.evaluate((el) => getComputedStyle(el).background))
+    .not.toBe(paper);
+  const cellPaints = await row
+    .locator("th, td")
+    .evaluateAll((cells) =>
+      cells.map((cell) => getComputedStyle(cell).backgroundColor),
+    );
+  expect(new Set(cellPaints)).toEqual(new Set(["rgba(0, 0, 0, 0)"]));
+  await page.mouse.move(0, 0);
+
   expect(fixture.unknown).toEqual([]);
   await capture(page, "motion-almanac-1280-light");
 });

@@ -28,15 +28,6 @@
     onRefresh?: () => void | Promise<void>;
   } = $props();
 
-  let selectedYear = $state("");
-  let yearSelect = $state<HTMLSelectElement>();
-  $effect(() => {
-    selectedYear = completedYear;
-    if (yearSelect && yearSelect.value !== completedYear) {
-      yearSelect.value = completedYear;
-    }
-  });
-
   // The filter vocabularies are shared with Almanac's composition, so the
   // two languages render the same options under the same names.
   const families = MEDIA_FAMILY_FILTERS;
@@ -68,13 +59,12 @@
   >
   <label
     >Completed year<select
-      bind:this={yearSelect}
-      bind:value={selectedYear}
+      value={completedYear}
       onchange={(event) =>
         onYear((event.currentTarget as HTMLSelectElement).value)}
       ><option value="">Lifetime</option
-      >{#each yearOptions as option (option.year)}<option value={option.year}
-          >{option.year}</option
+      >{#each yearOptions as option (option.year)}<option
+          value={String(option.year)}>{option.year}</option
         >{/each}</select
     ></label
   >
