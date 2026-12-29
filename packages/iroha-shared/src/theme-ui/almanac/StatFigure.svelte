@@ -9,6 +9,7 @@
     value,
     sub,
     context,
+    opensRow = false,
   }: {
     /** The small-caps key above the figure. */
     label: string;
@@ -18,6 +19,9 @@
     sub?: string;
     /** An optional muted scope line under the figure. */
     context?: string;
+    /** The figure starts a row at the archive width, so it sits flush with
+        the page edge and draws no divider. */
+    opensRow?: boolean;
   } = $props();
 
   // Lora's tabular figures monospace the word space too, so a value like
@@ -44,7 +48,7 @@
   }
 </script>
 
-<p class="stat">
+<p class="stat" class:opens-row={opensRow}>
   <span class="stat-key">{label}</span>
   <span class="stat-value">
     {#each figureSegments(value) as segment}{#if segment.tabular}<span
@@ -64,9 +68,11 @@
     padding: var(--space-2) var(--space-4);
     border-inline-start: 1px solid var(--almanac-rule-soft);
   }
-  .stat:first-child {
-    border-inline-start: 0;
-    padding-inline-start: 0;
+  @media (min-width: 641px) {
+    .stat.opens-row {
+      border-inline-start: 0;
+      padding-inline-start: 0;
+    }
   }
   .stat-key {
     display: block;

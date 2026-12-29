@@ -122,6 +122,8 @@ test("almanac stored: /night renders the Almanac composition and its controls wo
   await expect(statRow).toContainText("Average main sleep");
   await expect(statRow).toContainText("7:00:00");
   await expect(statRow).toContainText("88%");
+  // Stages read as shares: a summed duration only grows with the scope.
+  await expect(statRow).toContainText(/Deep \d+%/);
 
   // The ruled figures fit their columns at the archive width too: the long
   // duration values ("Deep 2:00:00") once ran past their ruled column at

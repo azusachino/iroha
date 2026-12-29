@@ -61,8 +61,6 @@ export function createLibraryState() {
   let family = $state("");
   let status = $state("");
   let completedYear = $state("");
-  let selectedYear = $state("");
-  let yearSelect = $state<HTMLSelectElement>();
   let availableYears = $state<MediaCompletionBucket[]>([]);
   const aggregatesForView = $derived(aggregates);
 
@@ -126,13 +124,6 @@ export function createLibraryState() {
   const yearOptions = $derived(
     availableYears.toSorted((a, b) => b.year - a.year),
   );
-
-  $effect(() => {
-    selectedYear = completedYear;
-    if (yearSelect && yearSelect.value !== completedYear) {
-      yearSelect.value = completedYear;
-    }
-  });
 
   onMount(() => {
     void load();
@@ -305,18 +296,6 @@ export function createLibraryState() {
     },
     get completedYear() {
       return completedYear;
-    },
-    get selectedYear() {
-      return selectedYear;
-    },
-    set selectedYear(value: string) {
-      selectedYear = value;
-    },
-    get yearSelect() {
-      return yearSelect;
-    },
-    set yearSelect(value: HTMLSelectElement | undefined) {
-      yearSelect = value;
     },
     get aggregatesForView() {
       return aggregatesForView;

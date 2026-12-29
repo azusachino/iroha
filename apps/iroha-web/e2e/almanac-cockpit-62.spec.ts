@@ -234,7 +234,10 @@ test("almanac stored: the library renders the Almanac composition with working c
   await expect(
     page.getByText("1 visible titles", { exact: true }),
   ).toBeVisible();
+  // The control keeps showing the year it filtered by.
+  await expect(yearSelect).toHaveValue("2025");
   await yearSelect.selectOption({ label: "Lifetime" });
+  await expect(yearSelect).toHaveValue("");
 
   // The refresh control Grapher's header has is present.
   await expect(

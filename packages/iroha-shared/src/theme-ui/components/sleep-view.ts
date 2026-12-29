@@ -33,8 +33,10 @@ export function hasRecordedNights(
   );
 }
 
-/** The recorded stage splits, largest stage first in the bucket's own
- * order, as the short "Deep 1:00:00" strings the summaries show. */
+/** Each stage's share of the scope's staged sleep, as the short "Deep 14%"
+ * strings the summaries show. The bucket carries sums over every main sleep,
+ * and a sum only says how long the scope is; a share reads the same for a
+ * month, a year or a lifetime. */
 export function sleepStageSplits(
   sleepSummary: SleepAggregateBucket | null | undefined,
 ): string[] {
@@ -44,8 +46,9 @@ export function sleepStageSplits(
     { label: "REM", seconds: sleepSummary.rem_s },
     { label: "Core", seconds: sleepSummary.core_s },
   ].filter((stage) => stage.seconds > 0);
+  const total = stages.reduce((sum, stage) => sum + stage.seconds, 0);
   return stages.map(
-    (stage) => `${stage.label} ${formatDuration(stage.seconds)}`,
+    (stage) => `${stage.label} ${Math.round((stage.seconds / total) * 100)}%`,
   );
 }
 

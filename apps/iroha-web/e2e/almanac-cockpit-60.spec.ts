@@ -243,6 +243,17 @@ test("almanac stored: an indoor record renders the Almanac detail with working c
     await expect(figure.getByText(value, { exact: true })).toBeVisible();
   }
 
+  // Seven figures wrap at four columns: the fifth starts the second row, so
+  // its label lines up under the first and it draws no divider.
+  const figures = summary.locator(".stat");
+  const labels = summary.locator(".stat-key");
+  const first = (await labels.nth(0).boundingBox())!;
+  const fifth = (await labels.nth(4).boundingBox())!;
+  expect(fifth.y).toBeGreaterThan(first.y);
+  expect(fifth.x).toBe(first.x);
+  await expect(figures.nth(4)).toHaveCSS("border-left-width", "0px");
+  await expect(figures.nth(5)).toHaveCSS("border-left-width", "1px");
+
   // No map for a routeless record, in either language.
   await expect(page.getByText("Recorded route", { exact: true })).toHaveCount(
     0,
