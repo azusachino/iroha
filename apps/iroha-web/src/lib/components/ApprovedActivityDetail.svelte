@@ -15,6 +15,7 @@
     formatHr,
   } from "$lib/format";
   import RoutesMap from "$lib/components/RoutesMap.svelte";
+  import { DISPLAY_LOCALE } from "@iroha/shared/format/locale";
   import FusedActivityChart from "@iroha/shared/theme-ui/components/FusedActivityChart.svelte";
   import type { ActivityDetail } from "$lib/public/types";
 
@@ -105,7 +106,7 @@
       </p>
     </div>
     <div class="trace-count">
-      <strong>{route.length.toLocaleString()}</strong>
+      <strong>{route.length.toLocaleString(DISPLAY_LOCALE)}</strong>
       <span>trace points</span>
     </div>
   </header>
@@ -163,7 +164,9 @@
           <p class="kicker">Evidence stream</p>
           <h2>Pace, heart rate, elevation</h2>
         </div>
-        <span>Distance · {processedRoute.length.toLocaleString()} points</span>
+        <span>
+          Distance · {processedRoute.length.toLocaleString(DISPLAY_LOCALE)} points
+        </span>
       </div>
       <FusedActivityChart
         {xValues}

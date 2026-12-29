@@ -2,6 +2,7 @@ import type { ReportEvidenceRow, ReportThemeProps } from "../../domain/report";
 import { reportPeriodDays, reportSectionData } from "../../domain/report";
 import type { PanelRow } from "../../components/metric-panel";
 import { formatMetricValue } from "../../format/format";
+import { DISPLAY_LOCALE } from "../../format/locale";
 import { healthMetricLabel } from "../../domain/health-metric-labels";
 import { healthPanelRows } from "../../domain/health-panel-rows";
 import { sportColorVar, sportLabel } from "../../domain/sport";
@@ -54,7 +55,7 @@ export interface ReportView {
 }
 
 export function reportNumber(value: number): string {
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat(DISPLAY_LOCALE, {
     maximumFractionDigits: 1,
   }).format(value);
 }

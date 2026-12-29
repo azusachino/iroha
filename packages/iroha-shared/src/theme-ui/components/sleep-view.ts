@@ -10,6 +10,7 @@ import type {
 } from "../../components/FocalBand.svelte";
 import type { SleepAggregateBucket, SleepSession } from "../../domain/sleep";
 import { formatDateOnly, formatDuration } from "../../format/format";
+import { DISPLAY_LOCALE } from "../../format/locale";
 
 /** The per-night bar chart needs at least this many nights to be worth
  * drawing; fewer nights read as a sentence instead. */
@@ -59,7 +60,7 @@ export function sleepPrimaryMetric(
     value: averageAsleep == null ? "—" : formatDuration(averageAsleep),
     detail:
       sleepSummary && sleepSummary.main_sleep_count > 0
-        ? `${sleepSummary.main_sleep_count.toLocaleString()} main ${sleepSummary.main_sleep_count === 1 ? "sleep" : "sleeps"}`
+        ? `${sleepSummary.main_sleep_count.toLocaleString(DISPLAY_LOCALE)} main ${sleepSummary.main_sleep_count === 1 ? "sleep" : "sleeps"}`
         : undefined,
   };
 }
@@ -84,10 +85,10 @@ export function sleepSecondaryItems(
   if (sleepSummary && sleepSummary.session_count > 0) {
     items.push({
       label: "Recorded sessions",
-      value: sleepSummary.session_count.toLocaleString(),
+      value: sleepSummary.session_count.toLocaleString(DISPLAY_LOCALE),
       detail:
         sleepSummary.nap_count > 0
-          ? `${sleepSummary.main_sleep_count.toLocaleString()} main · ${sleepSummary.nap_count.toLocaleString()} ${sleepSummary.nap_count === 1 ? "nap" : "naps"}`
+          ? `${sleepSummary.main_sleep_count.toLocaleString(DISPLAY_LOCALE)} main · ${sleepSummary.nap_count.toLocaleString(DISPLAY_LOCALE)} ${sleepSummary.nap_count === 1 ? "nap" : "naps"}`
           : undefined,
     });
   }

@@ -1,10 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { ChevronLeft, ChevronRight } from "@lucide/svelte";
+  import { DISPLAY_LOCALE } from "../format/locale";
   import { currentMonth } from "../format/month";
 
   const monthNames = Array.from({ length: 12 }, (_, index) =>
-    new Date(Date.UTC(2026, index, 1)).toLocaleDateString(undefined, {
+    new Date(Date.UTC(2026, index, 1)).toLocaleDateString(DISPLAY_LOCALE, {
       month: "short",
       timeZone: "UTC",
     }),

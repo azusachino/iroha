@@ -1,10 +1,14 @@
 <script module lang="ts">
+  import { DISPLAY_LOCALE } from "../../format/locale";
+
   export function periodDrillAccessibleName(
     label: string,
     value: number | null,
   ): string {
     const evidence =
-      value === null ? "no steps recorded" : `${value.toLocaleString()} steps`;
+      value === null
+        ? "no steps recorded"
+        : `${value.toLocaleString(DISPLAY_LOCALE)} steps`;
     return `${label}, ${evidence}`;
   }
 </script>

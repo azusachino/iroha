@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DISPLAY_LOCALE } from "../../format/locale";
   import type { ActivityRing } from "../../view-contracts/daily-view";
   import { ringShape } from "./RingGauge";
   import { ringDetail } from "./daily-view-helpers";
@@ -16,7 +17,9 @@
   const gap = 4;
 
   function display(value: number): string {
-    return Number.isFinite(value) ? Math.round(value).toLocaleString() : "—";
+    return Number.isFinite(value)
+      ? Math.round(value).toLocaleString(DISPLAY_LOCALE)
+      : "—";
   }
 
   // Outermost ring first; each inner ring steps in by stroke+gap.

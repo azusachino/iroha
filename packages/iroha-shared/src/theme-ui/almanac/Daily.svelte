@@ -9,6 +9,7 @@
   // comes from the shared Daily helpers, and the sections, controls, tables
   // and notes keep Grapher's accessible names so the page reads the same in
   // either language.
+  import { DISPLAY_LOCALE } from "../../format/locale";
   import type { DailyThemeProps } from "../../view-contracts/daily-view";
   import EmptyNote from "../../components/EmptyNote.svelte";
   import MetricTable from "../../components/MetricTable.svelte";
@@ -123,7 +124,7 @@
           primary={{
             name: "Steps",
             values: chrono.map((item) => item.steps),
-            formatter: (value) => value.toLocaleString(),
+            formatter: (value) => value.toLocaleString(DISPLAY_LOCALE),
           }}
           secondary={{
             name: "Move closure",

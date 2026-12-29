@@ -8,6 +8,7 @@
 // these pieces exist so the Almanac compositions never fork a bar chart
 // with the bars swapped.
 import { formatDistance } from "../../format/format";
+import { DISPLAY_LOCALE } from "../../format/locale";
 import { chartFontSize } from "../../theme/chart-typography";
 
 /** ECharts' own animation duration for a reveal draw-in. */
@@ -192,7 +193,7 @@ export function monthlyObservationsChart(
       formatter: (value) =>
         distance
           ? formatDistance(value)
-          : `${value.toLocaleString()} activities`,
+          : `${value.toLocaleString(DISPLAY_LOCALE)} activities`,
       axis: {
         unit: distance ? "km" : "activities",
         scale: distance ? 0.001 : 1,

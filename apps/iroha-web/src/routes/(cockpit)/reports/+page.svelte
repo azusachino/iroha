@@ -16,6 +16,7 @@
   import PeriodSelector from "@iroha/shared/components/PeriodSelector.svelte";
   import PeriodToolbar from "@iroha/shared/components/PeriodToolbar.svelte";
   import { formatDate } from "$lib/format";
+  import { DISPLAY_LOCALE } from "@iroha/shared/format/locale";
   import {
     currentMonth,
     MONTH_OPTIONS,
@@ -147,7 +148,7 @@
     currency: string,
     exponent: number,
   ): string {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat(DISPLAY_LOCALE, {
       style: "currency",
       currency,
       minimumFractionDigits: exponent,
