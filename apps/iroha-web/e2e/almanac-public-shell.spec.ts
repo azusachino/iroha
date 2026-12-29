@@ -3,7 +3,7 @@
 // column, and a quiet footer — with Sign in still in the first viewport —
 // while the first load still pulls no cockpit chunk. With nothing stored the
 // archive still opens in Almanac: it is the public archive's default (ADR
-// 0014), and the last test pins the cockpit's Grapher default beside it.
+// 0014), and the last test pins the cockpit's same default beside it.
 import { expect, test, type Page, type ViewportSize } from "@playwright/test";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { measureRenderedContrast } from "./rendered-contrast";
@@ -228,7 +228,7 @@ test("with nothing stored, /showcase opens in the Almanac shell by default", asy
   expect(fixture.unknown).toEqual([]);
 });
 
-test("with nothing stored, a signed-in owner's /today keeps Grapher by default", async ({
+test("with nothing stored, a signed-in owner's /today opens in Almanac, and a reload keeps it", async ({
   page,
 }) => {
   await installPilotFixtures(page, "public");
@@ -250,11 +250,15 @@ test("with nothing stored, a signed-in owner's /today keeps Grapher by default",
 
   await expect(page.locator("html")).toHaveAttribute(
     "data-language",
-    "grapher",
+    "almanac",
   );
-  // The cockpit's Grapher shell: Almanac is a preview owning no cockpit
-  // routes, so Today renders the primary navigation as before.
   await expect(
     page.getByRole("navigation", { name: "Primary navigation" }),
   ).toBeVisible();
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-language",
+    "almanac",
+  );
 });

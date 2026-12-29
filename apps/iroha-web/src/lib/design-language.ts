@@ -9,7 +9,7 @@ export type { DesignLanguage } from "@iroha/shared/theme/themes";
 export const DESIGN_LANGUAGES = THEME_DEFINITIONS;
 
 const STORAGE_KEY = "iroha-design-language";
-const DEFAULT_LANGUAGE: DesignLanguage = "grapher";
+const DEFAULT_LANGUAGE: DesignLanguage = "almanac";
 
 export function getDesignLanguage(): DesignLanguage {
   if (typeof document === "undefined") return DEFAULT_LANGUAGE;

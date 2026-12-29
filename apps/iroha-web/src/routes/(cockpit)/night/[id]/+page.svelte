@@ -282,7 +282,7 @@
   }
   /* The nap badge reads --nap-badge-ink when the Almanac shell defines it
      (the slate accent-2 the shared sleep summaries paint naps with);
-     Grapher's hardcoded violet is the fallback, so the default language
+     Grapher's hardcoded violet is the fallback, so that language
      renders exactly its own paint. */
   .session-kind.nap {
     color: var(--nap-badge-ink, #8b6fd1);

@@ -3,6 +3,9 @@ import { PUBLIC_BASE_URL } from "../playwright.config";
 import { installPilotFixtures } from "./pilot-fixtures";
 import { useDesignLanguage } from "./design-language";
 
+// These specs pin Grapher's markup; Almanac is the default (ADR 0014).
+test.beforeEach(({ page }) => useDesignLanguage(page, "grapher"));
+
 for (const mode of ["light", "dark"] as const) {
   test(`private and public ${mode} preserve equivalent record quantities`, async ({
     page,

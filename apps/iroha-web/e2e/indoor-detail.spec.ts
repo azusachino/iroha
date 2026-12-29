@@ -1,5 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fakeSession } from "./session";
+import { useDesignLanguage } from "./design-language";
+
+// These specs pin Grapher's markup; Almanac is the default (ADR 0014).
+test.beforeEach(({ page }) => useDesignLanguage(page, "grapher"));
 
 // The indoor-run detail slice: a routeless activity reads its laps, its own
 // pace and heart-rate samples, and plain summary tiles, and never renders an

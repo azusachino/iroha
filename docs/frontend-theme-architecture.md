@@ -8,6 +8,8 @@ mechanism stays, so the history below describes the retired languages.
 
 **Amendment (2026-12-15): Almanac joins as a preview and defaults on the public archive.** The registry holds a second language, the `preview` Almanac ([ADR 0014](adr/0014-almanac-is-the-public-archive-default.md)): the public archive routes (`/`, `/showcase`) default to it at first paint, the cockpit keeps Grapher as its default, and a stored choice wins on every surface — where stored it selects Almanac's cockpit shell (the frame every page sits in, `theme-ui/almanac/Shell.svelte`, resolved through the registry's `getThemeShell`) and, since round 8, an Almanac composition for every cockpit page route.
 
+**Amendment (2026-12-28): Almanac is the default everywhere.** The cockpit now opens in Almanac as the public archive does, and Almanac is registered as `curated`. A stored choice still wins, so Grapher stays selectable from the user menu ([ADR 0014](adr/0014-almanac-is-the-public-archive-default.md)).
+
 ## Goal
 
 An Iroha design language is a complete visual and interaction language. Switching it may change the shell, navigation, page composition, typography, chart treatment, surface vocabulary, and motion. An

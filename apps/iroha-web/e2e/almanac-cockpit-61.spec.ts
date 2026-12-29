@@ -19,6 +19,7 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { installNightFixtures } from "./night-fixtures";
+import { useDesignLanguage } from "./design-language";
 
 // When E2E_SHOTS_DIR is set, the capture tests write their full-page
 // screenshots there, so a review can see the Night pages under Almanac
@@ -379,9 +380,10 @@ test("almanac stored at 390 dark: /night/[id] has no horizontal overflow", async
   await capture(page, "night-detail-390-dark");
 });
 
-test("with nothing stored, /night renders Grapher's composition", async ({
+test("with grapher stored, /night renders Grapher's composition", async ({
   page,
 }) => {
+  await useDesignLanguage(page, "grapher");
   await installNightFixtures(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });

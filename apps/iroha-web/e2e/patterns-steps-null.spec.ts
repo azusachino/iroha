@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { installPatternsFixtures } from "./patterns-fixtures";
+import { useDesignLanguage } from "./design-language";
+
+// These specs pin Grapher's markup; Almanac is the default (ADR 0014).
+test.beforeEach(({ page }) => useDesignLanguage(page, "grapher"));
 
 // Base 515c816d's focal band, captured verbatim by the steps-null DOM
 // parity probe (one 2026-08 bucket with steps absent, distance_km 1.5 and

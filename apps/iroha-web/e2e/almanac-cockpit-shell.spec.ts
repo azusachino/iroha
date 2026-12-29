@@ -206,7 +206,7 @@ for (const [route, name] of [
   }
 }
 
-test("with nothing stored, the cockpit renders Grapher's shell", async ({
+test("with nothing stored, the cockpit renders Almanac's shell", async ({
   page,
 }) => {
   await installAlmanacTodayFixtures(page);
@@ -217,11 +217,11 @@ test("with nothing stored, the cockpit renders Grapher's shell", async ({
 
   await expect(page.locator("html")).toHaveAttribute(
     "data-language",
-    "grapher",
+    "almanac",
   );
-  // Grapher's rail shell, and no Almanac frame anywhere.
-  await expect(page.locator(".grapher-site")).toBeVisible();
-  await expect(page.locator('[data-shell="almanac"]')).toHaveCount(0);
+  // Almanac's frame, and no Grapher rail anywhere.
+  await expect(page.locator('[data-shell="almanac"]')).toBeVisible();
+  await expect(page.locator(".grapher-site")).toHaveCount(0);
   await expect(
     page.getByRole("navigation", { name: "Primary navigation" }),
   ).toBeVisible();

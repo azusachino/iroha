@@ -1,6 +1,6 @@
 # ADR-0014: Almanac is the public archive's default design language
 
-- Status: Accepted (owner decided D1–D4 on 2026-12-15; amended later the same day — D3 reversed, Briefing removed, see below)
+- Status: Accepted (owner decided D1–D4 on 2026-12-15; amended later the same day — D3 reversed, Briefing removed; amended 2026-12-28 — the cockpit defaults to Almanac too, see below)
 - Date: 2026-12-15
 - Scope: the first-paint default on the public archive routes, the public theme registry, and the stored-choice preview
 
@@ -32,6 +32,16 @@ Owner feedback on the live rc10 Today preview, the same day D1–D4 were decided
 - **The "goal from <date>" provenance wording is removed** in both languages (Almanac's figure notes and Grapher's ring legend): a goal reads as the goal. The median and missing-goal notes stay.
 
 D1, D2 and D4 are unchanged.
+
+## 2026-12-28 amendment: Almanac is the cockpit default too
+
+The owner moved the cockpit to Almanac, so every route has one default.
+
+- **Why:** the default was chosen from the path, but only on a full page load. "Open cockpit" is a client navigation, so it carried the public page's Almanac into the cockpit, and the next reload of the same page showed Grapher.
+- **What changed:** the first-paint script no longer reads the path or keeps a public route list. Its default is pinned to `design-language.ts` by `theme-registry.test.ts`. Almanac is registered as `curated`, because it owns every page route, and the user menu drops its "(preview)" label.
+- **What did not:** a stored choice still wins on every route, so a browser that saved Grapher keeps it. The choice is stored per browser and per address.
+
+This replaces the per-surface default, the pinned public routes and the preview status described below, and reverses D1's "Today is a selectable preview".
 
 ## How it works
 

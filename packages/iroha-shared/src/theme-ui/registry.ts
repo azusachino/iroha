@@ -53,7 +53,7 @@ export const GRAPHER_THEME: ThemeDefinition<ThemeComponents> = {
   components: GRAPHER_COMPONENTS,
 };
 
-// Almanac is a preview: it owns the cockpit shell (the frame every page
+// Almanac is the default (ADR 0014): it owns the cockpit shell (the frame every page
 // sits in, slice 57) and a composition for every cockpit page route —
 // Today (slice 50), the Motion page (59), the Motion record detail (60),
 // the Media library and record detail (62), Sleep's Night overview (61),
@@ -64,7 +64,7 @@ export const GRAPHER_THEME: ThemeDefinition<ThemeComponents> = {
 // composition.
 export const ALMANAC_THEME: ThemeDefinition<ThemeComponents> = {
   identity: THEME_IDENTITIES.almanac,
-  implementation: "preview",
+  implementation: "curated",
   primitives: { periodControl: { appearance: "almanac" } },
   routes: [
     "today",

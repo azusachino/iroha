@@ -1,5 +1,9 @@
 import { test, expect } from "@playwright/test";
 import { installPilotFixtures } from "./pilot-fixtures";
+import { useDesignLanguage } from "./design-language";
+
+// These specs pin Grapher's markup; Almanac is the default (ADR 0014).
+test.beforeEach(({ page }) => useDesignLanguage(page, "grapher"));
 for (const mode of ["light", "dark"] as const)
   for (const dense of [false, true]) {
     test(`Overview ${mode} ${dense ? "dense" : "sparse"} first pattern starts within 900px`, async ({

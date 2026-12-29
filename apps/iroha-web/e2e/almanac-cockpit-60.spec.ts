@@ -12,6 +12,7 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Page, type ViewportSize } from "@playwright/test";
 import { storeAlmanac } from "./almanac-run-fixtures";
 import { fakeSession } from "./session";
+import { useDesignLanguage } from "./design-language";
 
 // When E2E_SHOTS_DIR is set, the capture tests write their full-page
 // screenshots there, so a review can see the Almanac detail page and the
@@ -439,9 +440,10 @@ for (const [label, id] of [
   });
 }
 
-test("with nothing stored, the detail renders Grapher's composition", async ({
+test("with grapher stored, the detail renders Grapher's composition", async ({
   page,
 }) => {
+  await useDesignLanguage(page, "grapher");
   await installDetailFixtures(page, indoorId);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });

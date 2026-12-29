@@ -1,5 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { installReportsFixtures } from "./reports-fixtures";
+import { useDesignLanguage } from "./design-language";
+
+// These specs pin Grapher's markup; Almanac is the default (ADR 0014).
+test.beforeEach(({ page }) => useDesignLanguage(page, "grapher"));
 
 async function expectRetainedAugust(page: Page) {
   await expect(

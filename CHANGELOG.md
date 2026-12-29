@@ -7,6 +7,14 @@ contract between minor versions.
 
 ## [Unreleased]
 
+### Changed
+
+- **The cockpit opens in Almanac, like the public archive.** The default used to depend on the page: "Open cockpit" carried Almanac in from the public page, and a reload of the same page showed Grapher. Every route now has one default. A browser that saved Grapher keeps it, and the user menu still switches between the two.
+
+### Fixed
+
+- **Retrying Motion's date range from the keyboard keeps your place in Almanac.** Focus returns to the year filter, as it does in Grapher; before, it was lost.
+
 ## [0.7.1] - 2026-12-28
 
 ### Changed
