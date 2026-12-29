@@ -5,6 +5,7 @@
 // reader switching languages loses no fact. DB-free and unit-testable;
 // every sentence states only what the scope's own records carry — never an
 // invented comparison.
+import { DISPLAY_LOCALE } from "../../format/locale";
 import type {
   ActivityRing,
   DailyPeriod,
@@ -20,7 +21,7 @@ export function figureValue(
   digits = 0,
 ): string {
   if (value == null || !Number.isFinite(value)) return DASH;
-  return value.toLocaleString(undefined, {
+  return value.toLocaleString(DISPLAY_LOCALE, {
     maximumFractionDigits: digits,
     minimumFractionDigits: digits,
   });

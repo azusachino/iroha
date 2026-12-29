@@ -1,4 +1,5 @@
 import type { DailyAggregateBucket, DailyRow } from "$lib/api";
+import { DISPLAY_LOCALE } from "@iroha/shared/format/locale";
 import type { SmallMultiple } from "@iroha/shared/theme-ui/components/DailySmallMultiples.svelte";
 import {
   formatDateOnly,
@@ -166,7 +167,7 @@ export function trendChartsFor(chrono: Disp[]): SmallMultiple[] {
 
 export function formatNumber(v: number | null | undefined, digits: number) {
   if (typeof v !== "number" || !Number.isFinite(v)) return "—";
-  return v.toLocaleString(undefined, {
+  return v.toLocaleString(DISPLAY_LOCALE, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });

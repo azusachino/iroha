@@ -13,6 +13,7 @@ contract between minor versions.
 
 ### Fixed
 
+- **Dates, numbers and currency no longer change with the browser's language.** The interface is English, but some labels followed the browser: a Chinese one showed `2026年11月` on the Overview chart, and `¥` for yuan with `JP¥` for yen. They now always read `November 2026`, `¥` for yen and `CN¥` for yuan.
 - **Retrying Motion's date range from the keyboard keeps your place in Almanac.** Focus returns to the year filter, as it does in Grapher; before, it was lost.
 
 ## [0.7.1] - 2026-12-28

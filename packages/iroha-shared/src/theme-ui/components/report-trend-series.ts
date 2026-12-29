@@ -1,5 +1,6 @@
 import type { MonthlyReportSeries } from "../../domain/report";
 import { formatCanonicalMonth } from "../../format/format";
+import { DISPLAY_LOCALE } from "../../format/locale";
 import { healthMetricLabel } from "../../domain/health-metric-labels";
 
 export type MonthlyReportPoint = MonthlyReportSeries["reports"][number];
@@ -27,7 +28,7 @@ export function trendColor(slot: number): string {
 }
 
 export function trendNumber(value: number): string {
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat(DISPLAY_LOCALE, {
     maximumFractionDigits: 1,
   }).format(value);
 }

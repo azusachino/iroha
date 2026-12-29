@@ -5,6 +5,7 @@ import {
   formatDistance,
   formatDuration,
 } from "../../format/format";
+import { DISPLAY_LOCALE } from "../../format/locale";
 import { sportLabel } from "../../domain/sport";
 
 const MOVEMENT_CHART_MIN_POINTS = 3;
@@ -167,7 +168,7 @@ function summaryView({
   if (displaySummary) {
     items.push({
       label: "Sessions",
-      value: displaySummary.activity_count.toLocaleString(),
+      value: displaySummary.activity_count.toLocaleString(DISPLAY_LOCALE),
     });
     if (displaySummary.distance_m != null && displaySummary.duration_s > 0) {
       items.push({
@@ -179,7 +180,7 @@ function summaryView({
   if (sportOptions.length > 0) {
     items.push({
       label: "Sports",
-      value: sportOptions.length.toLocaleString(),
+      value: sportOptions.length.toLocaleString(DISPLAY_LOCALE),
       detail: sportType ? `Filtered: ${sportLabel(sportType)}` : undefined,
     });
   }
@@ -187,7 +188,7 @@ function summaryView({
   const notes: string[] = [];
   if (summaryDistanceUnknownCount > 0) {
     notes.push(
-      `${summaryDistanceUnknownCount.toLocaleString()} ${summaryDistanceUnknownCount === 1 ? "session has" : "sessions have"} no observed distance.`,
+      `${summaryDistanceUnknownCount.toLocaleString(DISPLAY_LOCALE)} ${summaryDistanceUnknownCount === 1 ? "session has" : "sessions have"} no observed distance.`,
     );
   }
   if (displaySummary && displaySummary.activity_count === 0) {

@@ -2,6 +2,7 @@
   import type { DesignLanguage } from "../../theme/themes";
   import type { SleepAggregateBucket } from "../../domain/sleep";
   import { formatCanonicalMonth } from "../../format/format";
+  import { DISPLAY_LOCALE } from "../../format/locale";
 
   let {
     summary = null,
@@ -27,7 +28,7 @@
   <span class="scope-label">
     {scopeLabel(scope)}
     {#if summary}
-      · {summary.observed_wake_dates.toLocaleString()}
+      · {summary.observed_wake_dates.toLocaleString(DISPLAY_LOCALE)}
       {summary.observed_wake_dates === 1 ? "wake date" : "wake dates"}
     {/if}
   </span>

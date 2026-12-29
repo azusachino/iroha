@@ -1,5 +1,6 @@
 <script lang="ts">
   import EmptyNote from "@iroha/shared/components/EmptyNote.svelte";
+  import { DISPLAY_LOCALE } from "@iroha/shared/format/locale";
 
   let {
     activityCount,
@@ -48,7 +49,7 @@
     <div class="totals-grid">
       {#each populated as entry (entry.href)}
         <a href={entry.href}>
-          <strong>{entry.count.toLocaleString()}</strong>
+          <strong>{entry.count.toLocaleString(DISPLAY_LOCALE)}</strong>
           <span>{entry.label}</span>
         </a>
       {/each}

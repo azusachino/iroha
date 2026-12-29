@@ -13,6 +13,7 @@ import {
 import type { Ring } from "@iroha/shared/theme-ui/components/RingGauge.svelte";
 import { activityRings } from "@iroha/shared/theme-ui/components/RingGauge";
 import { todayInTimezone } from "@iroha/shared/format/date";
+import { DISPLAY_LOCALE } from "@iroha/shared/format/locale";
 import { IROHA_TIMEZONE } from "$lib/config";
 import { formatDateOnly } from "$lib/format";
 import { createAsyncResource } from "$lib/asyncResource.svelte";
@@ -199,7 +200,7 @@ export function createTodayState() {
   }
   function num(v: number | null | undefined, digits: number): string {
     if (typeof v !== "number" || !Number.isFinite(v)) return "—";
-    return v.toLocaleString(undefined, {
+    return v.toLocaleString(DISPLAY_LOCALE, {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     });

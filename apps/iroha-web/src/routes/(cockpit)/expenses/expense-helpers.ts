@@ -4,6 +4,7 @@ import {
   type ExpenseCurrency,
   type MetricSeriesResponse,
 } from "$lib/api";
+import { DISPLAY_LOCALE } from "@iroha/shared/format/locale";
 import { expenseCategoryLabel } from "@iroha/shared/view-contracts/expense-view";
 
 // The filter vocabulary the expenses screen offers, and the two derived
@@ -58,7 +59,7 @@ export function formatMoney(
   currency: string,
   exponent: number,
 ): string {
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat(DISPLAY_LOCALE, {
     style: "currency",
     currency,
     minimumFractionDigits: exponent,

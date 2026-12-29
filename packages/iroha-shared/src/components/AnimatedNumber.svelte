@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { tweened } from "svelte/motion";
+  import { DISPLAY_LOCALE } from "../format/locale";
 
   // Renders bare text (no wrapping element) so a caller can drop it into an
   // existing `<strong class="large-value">`/`<small>` layout unchanged.
@@ -46,7 +47,7 @@
 
   const display = $derived(
     isFiniteNumber(value)
-      ? $tween.toLocaleString(undefined, {
+      ? $tween.toLocaleString(DISPLAY_LOCALE, {
           minimumFractionDigits: digits,
           maximumFractionDigits: digits,
         })

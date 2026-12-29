@@ -1,4 +1,5 @@
 import { todayInTimezone } from "./date";
+import { DISPLAY_LOCALE } from "./locale";
 import type { DateBounds } from "./scope";
 
 export function currentMonth(date = new Date(), timezone?: string): string {
@@ -102,7 +103,7 @@ export function monthBounds(month: string): { from: string; to: string } {
 }
 
 export function formatMonth(month: string): string {
-  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(DISPLAY_LOCALE, {
     year: "numeric",
     month: "long",
     timeZone: "UTC",

@@ -7,6 +7,7 @@
   import type { ECharts } from "echarts/core";
   import { formatDistance } from "../format/format";
   import { axisRange, formatAxisTick } from "../format/axis";
+  import { DISPLAY_LOCALE } from "../format/locale";
   import { chartFontSize } from "../theme/chart-typography";
   import {
     attachChartInstance,
@@ -79,7 +80,7 @@
           if (!item) return "";
           const value = distance
             ? formatDistance(item.value)
-            : `${item.value.toLocaleString()} activities`;
+            : `${item.value.toLocaleString(DISPLAY_LOCALE)} activities`;
           return `${item.axisValue}<br/><span style="color:${item.color}">●</span> ${value}`;
         },
       },
