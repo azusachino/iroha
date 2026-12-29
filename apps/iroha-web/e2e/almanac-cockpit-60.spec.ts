@@ -231,7 +231,7 @@ test("almanac stored: an indoor record renders the Almanac detail with working c
   await expect(summary).toBeVisible();
   for (const [label, value] of [
     ["Distance", "4.20 km"],
-    ["Elapsed time", "6:30"],
+    ["Active time", "6:30"],
     ["Moving time", "6:12"],
     ["Average pace", "1:33 /km"],
     ["Average HR", "155 bpm"],

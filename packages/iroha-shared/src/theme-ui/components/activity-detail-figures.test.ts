@@ -37,14 +37,14 @@ describe("activity detail display helpers", () => {
     });
     expect(items.map((item) => [item.label, item.value])).toEqual([
       ["Distance", "4.20 km"],
-      ["Elapsed time", "6:30"],
+      ["Active time", "6:30"],
       ["Moving time", "6:12"],
       ["Average pace", "1:33 /km"],
       ["Average HR", "155 bpm"],
       ["Max HR", "165 bpm"],
       ["Source", "Apple Health"],
     ]);
-    expect(items[0].detail).toBe("6:30 total duration");
+    expect(items[0].detail).toBe("6:30 active");
     expect(items.slice(1).every((item) => item.detail === undefined)).toBe(
       true,
     );
@@ -60,7 +60,32 @@ describe("activity detail display helpers", () => {
     expect(pace?.value).toBe("0:09 /100m");
   });
 
-  it("a record without distance leads with Duration and keeps Elapsed time", () => {
+  it("shows elapsed time only for a session that was paused", () => {
+    const elapsed = (ended_at?: string) =>
+      activitySummaryItems({
+        activity: activity({ ended_at }),
+        swimming: false,
+        sourceLabel: "Apple Health",
+      }).find((item) => item.label === "Elapsed time")?.value;
+    expect(elapsed("2026-12-11T06:10:00Z")).toBe("10:00");
+    // Rounding, not a pause.
+    expect(elapsed("2026-12-11T06:06:32Z")).toBeUndefined();
+    expect(elapsed()).toBeUndefined();
+  });
+
+  it("evidence has no moving time without a route to measure it", () => {
+    expect(
+      activityEvidenceItems({
+        activity: activity({ moving_time_s: undefined }),
+        samplesReady: true,
+        sampleCount: 30,
+        routeReady: true,
+        routeCount: 0,
+      }).map((item) => item.label),
+    ).toEqual(["Samples", "Maximum HR", "Route points"]);
+  });
+
+  it("a record without distance leads with Duration and keeps Active time", () => {
     const items = activitySummaryItems({
       activity: activity({ distance_m: null, avg_pace_s_per_km: null }),
       swimming: false,
@@ -69,7 +94,7 @@ describe("activity detail display helpers", () => {
     expect(items[0].label).toBe("Duration");
     expect(items[0].value).toBe("6:30");
     expect(items[0].detail).toBeUndefined();
-    expect(items[1].label).toBe("Elapsed time");
+    expect(items[1].label).toBe("Active time");
     expect(items.some((item) => item.label === "Average pace")).toBe(false);
   });
 
@@ -123,7 +148,7 @@ describe("activity detail display helpers", () => {
     expect(elevation?.value).toBe("42 m");
     expect(thin.map((item) => item.label)).toEqual([
       "Distance",
-      "Elapsed time",
+      "Active time",
       "Elevation",
       "Source",
     ]);

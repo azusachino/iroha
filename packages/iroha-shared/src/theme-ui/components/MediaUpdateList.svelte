@@ -12,52 +12,34 @@
     onOpenMedia,
   }: {
     updates: MediaChange[];
-    onOpenMedia?: (id: string) => void;
+    onOpenMedia: (id: string) => void;
   } = $props();
 </script>
 
 <ul class="media-update-list">
   {#each updates as update (update.id)}
     <li>
-      {#if onOpenMedia}
-        <button
-          class="media-update-row"
-          type="button"
-          onclick={() => onOpenMedia?.(update.media_id)}
-        >
-          <span class="media-update-mark" aria-hidden="true"></span>
-          <span class="media-update-copy">
-            <strong>{update.title}</strong>
-            <span>
-              {[
-                secondaryOriginalTitle(update.title, update.original_title),
-                updateLabel(update),
-                basisLabel(update),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
+      <button
+        class="media-update-row"
+        type="button"
+        onclick={() => onOpenMedia(update.media_id)}
+      >
+        <span class="media-update-mark" aria-hidden="true"></span>
+        <span class="media-update-copy">
+          <strong>{update.title}</strong>
+          <!-- The line is cut to fit, so what changed comes first. -->
+          <span>
+            {[
+              updateLabel(update),
+              basisLabel(update),
+              secondaryOriginalTitle(update.title, update.original_title),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
-          <span class="media-update-date">{dateLabel(update)}</span>
-        </button>
-      {:else}
-        <div class="media-update-row static">
-          <span class="media-update-mark" aria-hidden="true"></span>
-          <span class="media-update-copy">
-            <strong>{update.title}</strong>
-            <span>
-              {[
-                secondaryOriginalTitle(update.title, update.original_title),
-                updateLabel(update),
-                basisLabel(update),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          </span>
-          <span class="media-update-date">{dateLabel(update)}</span>
-        </div>
-      {/if}
+        </span>
+        <span class="media-update-date">{dateLabel(update)}</span>
+      </button>
     </li>
   {/each}
 </ul>
@@ -87,9 +69,6 @@
   }
   .media-update-row:hover {
     border-color: color-mix(in srgb, var(--accent) 52%, var(--border));
-  }
-  .media-update-row.static {
-    cursor: default;
   }
   .media-update-mark {
     width: 0.48rem;

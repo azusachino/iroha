@@ -253,7 +253,7 @@ test("indoor run detail: laps first, samples charts, tiles, no map", async ({
   // Summary tiles say what they are, with a visible Indoor marker.
   const summary = article.locator("section.focal-band");
   for (const label of [
-    "Elapsed time",
+    "Active time",
     "Moving time",
     "Average pace",
     "Average HR",

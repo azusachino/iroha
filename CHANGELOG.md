@@ -10,11 +10,13 @@ contract between minor versions.
 ### Changed
 
 - **The cockpit opens in Almanac, like the public archive.** The default used to depend on the page: "Open cockpit" carried Almanac in from the public page, and a reload of the same page showed Grapher. Every route now has one default. A browser that saved Grapher keeps it, and the user menu still switches between the two.
-
+- **A Library title's page shows the work, not counts about it.** The cover sits beside the title, and the page now shows the description, credits and related titles it used to only count. One History replaces the event log and the provider list, with one line a day saying what changed.
+- **An activity's recorded duration is called Active time.** It was labelled Elapsed time, but Apple Health leaves pauses out of it. Elapsed time now means start to finish and shows only for a paused session. The public archive's total is renamed too. Indoor records no longer show an empty Moving time, which needs GPS.
 - **Night shows each sleep stage as a share, not a running total.** The stage splits added up every night in the period, so a year read `Deep 327:52:25`. They now read like `Deep 14%`, which compares across a month, a year or a lifetime.
 
 ### Fixed
 
+- **A total smaller than what you have read is ignored.** AniList can list fewer chapters than exist, which read as `Ch 65 / 29`.
 - **Library's year filter shows the year you picked in Almanac.** The filter worked, but its box went blank.
 - **Hovering a Motion record tints the whole row.** The activity name was left out in Almanac and lighter than the rest in Grapher.
 - **Almanac figures that wrap to a second row line up with the first.** Max HR on an activity page sat indented behind a stray divider.

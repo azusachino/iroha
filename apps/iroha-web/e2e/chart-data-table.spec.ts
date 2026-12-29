@@ -2,8 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { fakeSession } from "./session";
 
 // The BarChart exact-values table once keyed its rows by the category label,
-// and categories are caller data: MediaDetail labels progress events by day
-// (event_at.slice(0, 10)), so two events on one date threw Svelte's
+// and categories are caller data: MediaDetail labels progress events by the
+// owner's local day, so two events on one date threw Svelte's
 // each_key_duplicate at mount, where the pre-split unkeyed table rendered
 // both. The table keys by position, so equal labels render as two rows.
 const id = "00000000-0000-4000-8000-00000000d004";
@@ -43,7 +43,7 @@ async function fixtures(page: Page) {
         {
           id: "event-2",
           event_type: "progress",
-          event_at: "2026-09-14T18:00:00Z",
+          event_at: "2026-09-14T12:00:00Z",
           progress_percent: 45,
         },
       ],

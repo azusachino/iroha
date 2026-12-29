@@ -34,6 +34,18 @@ export type ActivitySummaryInput = {
   sourceLabel: string;
 };
 
+// Sources round their times, so a smaller gap is not a pause.
+const PAUSE_FLOOR_S = 5;
+
+/** Start to finish, when that is longer than the recorded duration. Apple's
+ * duration leaves pauses out, so the two differ only for a paused session. */
+function pausedElapsedSeconds(activity: Activity): number | undefined {
+  if (activity.duration_s == null || !activity.ended_at) return undefined;
+  const elapsedS =
+    (Date.parse(activity.ended_at) - Date.parse(activity.started_at)) / 1000;
+  return elapsedS - activity.duration_s > PAUSE_FLOOR_S ? elapsedS : undefined;
+}
+
 /** The session summary's items, in reading order: the primary distance
  * (or duration when the record carries no distance) first, then the
  * secondary stats, then the source. A field the record does not carry drops
@@ -58,7 +70,7 @@ export function activitySummaryItems(
           value: formatDistance(distance),
           detail:
             activity.duration_s != null
-              ? `${formatDuration(activity.duration_s)} total duration`
+              ? `${formatDuration(activity.duration_s)} active`
               : undefined,
         }
       : { label: "Duration", value: formatDuration(activity.duration_s) };
@@ -66,8 +78,15 @@ export function activitySummaryItems(
   const secondary: ActivityDetailItem[] = [];
   if (activity.duration_s != null) {
     secondary.push({
-      label: "Elapsed time",
+      label: "Active time",
       value: formatDuration(activity.duration_s),
+    });
+  }
+  const elapsedS = pausedElapsedSeconds(activity);
+  if (elapsedS != null) {
+    secondary.push({
+      label: "Elapsed time",
+      value: formatDuration(elapsedS),
     });
   }
   if (activity.moving_time_s != null) {
@@ -115,7 +134,8 @@ export type ActivityEvidenceInput = {
 };
 
 /** The exact record's evidence items: the source measurement counts the
- * page loaded, with the record's own moving time and maximum heart rate. */
+ * page loaded, with the record's own moving time and maximum heart rate.
+ * Moving time comes from GPS, so a record without a route has no such item. */
 export function activityEvidenceItems(
   input: ActivityEvidenceInput,
 ): ActivityDetailItem[] {
@@ -124,10 +144,14 @@ export function activityEvidenceItems(
       label: "Samples",
       value: input.samplesReady ? String(input.sampleCount) : DASH,
     },
-    {
-      label: "Moving time",
-      value: formatDuration(input.activity.moving_time_s),
-    },
+    ...(input.activity.moving_time_s == null
+      ? []
+      : [
+          {
+            label: "Moving time",
+            value: formatDuration(input.activity.moving_time_s),
+          },
+        ]),
     { label: "Maximum HR", value: formatHr(input.activity.max_hr) },
     {
       label: "Route points",
