@@ -30,9 +30,10 @@ function capture(page: Page, name: string) {
 const animeId = "00000000-0000-4000-8000-000000000003";
 
 // The detail payload the /library/[id] route reads through getMedia. The
-// rated, completed anime season carries a CJK original title, progress
-// events (one counted, one percent-only) and a provider update, so the
-// composition has every panel Grapher's detail renders.
+// rated, completed anime season carries a cover, a CJK original title, one
+// counted and two percent-only events, a provider update of the counted
+// event's day and a related title, so every panel renders. The provider
+// lists fewer episodes than were watched, as AniList does for some titles.
 function detailPayload() {
   return {
     item: {
@@ -44,8 +45,10 @@ function detailPayload() {
       status: "completed",
       rating: 8,
       position: 12,
-      total: 12,
+      total: 10,
       unit: "episodes",
+      cover_image_url:
+        "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='130'%3E%3Crect width='90' height='130' fill='teal'/%3E%3C/svg%3E",
       completed_on: "2026-08-14",
       last_update_at: "2026-09-15T12:00:00Z",
     },
@@ -55,20 +58,29 @@ function detailPayload() {
       primary_title: "Synthetic anime",
       original_title: "シノプティック・アニメ",
       original_language: "ja",
-      description: "A synthetic work record.",
+      description: "A <i>synthetic</i> work record.",
     },
     progress: {
       status: "completed",
       unit: "episodes",
       position: 12,
-      total: 12,
-      progress_percent: 100,
+      total: 10,
+      completed_on: "2026-08-14",
       play_count: 1,
     },
     creators: [
       { id: "creator-1", name: "Synthetic director", role: "direction" },
     ],
-    relations: [],
+    relations: [
+      {
+        id: "relation-1",
+        relation_type: "SEQUEL",
+        direction: "outgoing",
+        related_item_id: "media-2",
+        related_title: "Synthetic sequel",
+        related_type: "movie",
+      },
+    ],
     events: [
       {
         id: "event-1",
@@ -76,13 +88,19 @@ function detailPayload() {
         event_at: "2026-08-10T12:00:00Z",
         unit: "episodes",
         position: 12,
-        total: 12,
+        total: 10,
       },
       {
         id: "event-2",
         event_type: "progressed",
         event_at: "2026-08-01T12:00:00Z",
         progress_percent: 50,
+      },
+      {
+        id: "event-3",
+        event_type: "progressed",
+        event_at: "2026-07-20T12:00:00Z",
+        progress_percent: 20,
       },
     ],
     updates: [
@@ -92,18 +110,47 @@ function detailPayload() {
         title: "Synthetic anime",
         original_title: "シノプティック・アニメ",
         source_kind: "anilist",
-        change_kind: "progress",
-        time_basis: "observed",
+        change_kind: "provider_activity",
+        time_basis: "provider_activity",
         observed_at: "2026-09-15T12:00:00Z",
+        effective_at: "2026-08-10T12:00:00Z",
         status: "completed",
         unit: "episodes",
         position: 12,
-        total: 12,
-        progress_percent: 100,
+        total: 10,
         repeat_count: 0,
       },
     ],
   };
+}
+
+// What the detail says in either language.
+async function expectRecordFacts(page: Page) {
+  const article = page.locator("article");
+  // Finished past the listed total: the count alone, no total and no bar.
+  const standing = article.getByLabel("Progress through the record");
+  await expect(standing).toContainText("12 episodes");
+  await expect(standing).toContainText("Finished 2026-08-14");
+  await expect(standing).not.toContainText(/\/|%/);
+  await expect(article.getByText("A synthetic work record.")).toBeVisible();
+
+  // One row a day: the event and the provider update of 10 August are one,
+  // and no row repeats the page's own title.
+  const rows = article.locator(".history li");
+  await expect(rows).toHaveText([
+    /2026-08-10\s*Completed · Ep 12$/,
+    /2026-08-01\s*50%$/,
+    /2026-07-20\s*20%$/,
+  ]);
+  await expect(article.getByText("3 events · 1 provider update")).toBeVisible();
+
+  await expect(
+    article.getByRole("link", { name: "Synthetic sequel" }),
+  ).toHaveAttribute("href", "/library/media-2");
+  await expect(article.getByText("Sequel · Movie")).toBeVisible();
+  await expect(
+    article.getByText("Synthetic director (direction)"),
+  ).toBeVisible();
 }
 
 async function installDetailFixture(page: Page) {
@@ -305,41 +352,17 @@ test("almanac stored: the record detail renders the Almanac composition", async 
     composition.getByText("シノプティック・アニメ", { exact: true }),
   ).toBeVisible();
 
-  // The progress section keeps Grapher's heading, percent and count.
-  const progress = page.getByRole("region", {
-    name: "Progress through the record",
-  });
-  await expect(progress).toBeVisible();
-  await expect(progress.getByText("100%", { exact: true })).toBeVisible();
-  await expect(progress.getByText("12 / 12 episodes")).toBeVisible();
+  // The cover sits beside the title, not in a row of its own.
+  const cover = (await composition.locator("img.cover").boundingBox())!;
+  const title = (await h1.boundingBox())!;
+  expect(title.x).toBeGreaterThan(cover.x + cover.width);
+  expect(title.y).toBeLessThan(cover.y + cover.height);
+
+  await expectRecordFacts(page);
 
   // The progress history chart draws.
   await expect(
     page.getByRole("region", { name: "Progress history" }).locator("canvas"),
-  ).toBeVisible();
-
-  // The event log keeps Grapher's heading, count and event wording.
-  const log = page.getByRole("region", { name: "Event log" });
-  await expect(log).toBeVisible();
-  await expect(log.getByText("2 exact events")).toBeVisible();
-  await expect(log.getByText("Ep 12 / 12", { exact: true })).toBeVisible();
-  await expect(log.getByText("50%", { exact: true })).toBeVisible();
-
-  // The provider record and provenance keep their headings and values.
-  const provenance = page.getByRole("region", { name: "Held in context" });
-  await expect(provenance).toBeVisible();
-  for (const [label, value] of [
-    ["People", "1"],
-    ["Events", "2"],
-    ["Provider updates", "1"],
-    ["Work kind", "anime"],
-  ] as const) {
-    const row = provenance.locator("div").filter({ hasText: label });
-    await expect(row.getByText(label, { exact: true })).toBeVisible();
-    await expect(row.getByText(value, { exact: true })).toBeVisible();
-  }
-  await expect(
-    page.getByRole("region", { name: "Provider record" }),
   ).toBeVisible();
 
   await capture(page, "library-detail-almanac-1280-light");
@@ -406,6 +429,7 @@ test("with grapher stored, the library routes render Grapher's compositions", as
   await installDetailFixture(page);
   await page.goto(`/library/${animeId}`);
   await expect(page.locator("article.grapher-media-detail")).toBeVisible();
+  await expectRecordFacts(page);
   await expect(
     page.locator('[data-composition="almanac-media-detail"]'),
   ).toHaveCount(0);

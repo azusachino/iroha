@@ -1,15 +1,11 @@
 // One definition of the Media compositions' display derivations, shared by
 // Grapher's tiles and Almanac's ruled figures: the filter vocabularies
 // MediaHeader renders (so both languages show the same options under the
-// same names), the library summary's figures and its empty-statuses note,
-// and the detail's provenance rows. Neither composition re-derives them,
-// so the two renderings cannot disagree about a record.
+// same names), and the library summary's figures and its empty-statuses
+// note. Neither composition re-derives them, so the two renderings cannot
+// disagree about the library.
 
-import type {
-  MediaAggregates,
-  MediaDetail,
-  MediaScoreBucket,
-} from "../../domain/media";
+import type { MediaAggregates, MediaScoreBucket } from "../../domain/media";
 
 /** The family tabs' options, in reading order, with Grapher's labels. */
 export const MEDIA_FAMILY_FILTERS = [
@@ -117,20 +113,4 @@ export function mediaEmptyStatusesNote(input: MediaSummaryInput): string {
     missing.push("no ratings recorded");
   }
   return missing.length ? `Empty statuses: ${missing.join(" · ")}` : "";
-}
-
-/** The detail's provenance rows — people, relations, events, provider
- * updates — plus the work kind, with zero-count rows dropped. */
-export function mediaProvenanceRows(detail: MediaDetail): {
-  label: string;
-  value: string;
-}[] {
-  return [
-    { label: "People", value: String(detail.creators.length) },
-    { label: "Relations", value: String(detail.relations.length) },
-    { label: "Events", value: String(detail.events.length) },
-    { label: "Provider updates", value: String(detail.updates.length) },
-  ]
-    .filter((row) => row.value !== "0")
-    .concat([{ label: "Work kind", value: detail.work.work_kind }]);
 }

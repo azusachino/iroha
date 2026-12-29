@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   mediaEventProgress,
   mediaEventVerb,
-  mediaEventWording,
+  mediaProgressSummary,
+  progressPercent,
   type MediaHomeEvent,
 } from "./media";
 
@@ -100,27 +101,34 @@ describe("mediaEventVerb", () => {
   });
 });
 
-describe("mediaEventWording", () => {
-  it("says how far a progressed event got", () => {
-    expect(mediaEventWording(event({ unit: "volumes", position: 3 }))).toBe(
-      "Vol 3",
-    );
-    expect(mediaEventWording(event({ unit: "chapters", position: 120 }))).toBe(
-      "Ch 120",
-    );
-    expect(mediaEventWording(event({ progress_percent: 42 }))).toBe("42%");
-  });
+describe("a listed total below the position", () => {
+  const read = { position: 65, total: 29, unit: "chapters" };
 
-  it("falls back to Progressed only when the event records no amount", () => {
-    expect(mediaEventWording(event({}))).toBe("Progressed");
-  });
-
-  it("leaves every other event type saying its own type", () => {
-    expect(mediaEventWording(event({ event_type: "started" }))).toBe("started");
+  it("is dropped wherever a count is worded", () => {
+    expect(mediaEventProgress(read)).toBe("Ch 65");
+    expect(mediaProgressSummary({ ...read, mediaType: "manga" })).toEqual({
+      label: "65 chapters read",
+      bar: null,
+    });
     expect(
-      mediaEventWording(
-        event({ event_type: "completed", unit: "episodes", position: 12 }),
-      ),
-    ).toBe("completed");
+      mediaProgressSummary({ ...read, status: "completed", workTotal: 29 })
+        ?.label,
+    ).toBe("65/65 chapters");
+  });
+
+  it("still counts when it equals the position", () => {
+    expect(
+      mediaEventProgress({ position: 12, total: 12, unit: "episodes" }),
+    ).toBe("Ep 12 / 12");
+    expect(progressPercent("in_progress", 12, 12)).toBe(100);
+  });
+
+  it("gives way to the work's own count when that one is usable", () => {
+    expect(progressPercent("in_progress", 65, 29, null, 130)).toBe(50);
+  });
+
+  it("measures no percentage in progress", () => {
+    expect(progressPercent("in_progress", 65, 29, null, 29)).toBe(0);
+    expect(progressPercent("completed", 65, 29)).toBe(100);
   });
 });

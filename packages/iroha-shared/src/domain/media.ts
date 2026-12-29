@@ -57,7 +57,7 @@ const EVENT_UNIT_PREFIXES: Record<string, string> = {
   volumes: "Vol",
 };
 
-function eventUnitPrefix(unit?: string | null): string | null {
+export function eventUnitPrefix(unit?: string | null): string | null {
   const key = unit?.trim().toLowerCase() ?? "";
   return EVENT_UNIT_PREFIXES[key] ?? null;
 }
@@ -87,9 +87,7 @@ export function mediaEventProgress(
   const position = event.position;
   const prefix = eventUnitPrefix(event.unit);
   if (prefix && position != null && Number.isFinite(position)) {
-    const total = event.total;
-    const known =
-      total != null && Number.isFinite(total) && total > 0 ? total : null;
+    const known = effectiveTotal(null, position, event.total);
     return known == null
       ? `${prefix} ${position}`
       : `${prefix} ${position} / ${known}`;
@@ -97,19 +95,6 @@ export function mediaEventProgress(
   if (event.progress_percent != null && Number.isFinite(event.progress_percent))
     return `${Math.round(event.progress_percent)}%`;
   return null;
-}
-
-/**
- * What one event says in a log row: a progressed event says how far it got, and
- * says "Progressed" when it recorded no amount; every other event says its own
- * type.
- */
-export function mediaEventWording(
-  event: MediaEventAmount & { event_type: string },
-): string {
-  if (event.event_type !== "progressed")
-    return mediaEventLabel(event.event_type);
-  return mediaEventProgress(event) ?? "Progressed";
 }
 
 export function mediaEventVerb(event: MediaHomeEvent): string {
@@ -187,13 +172,23 @@ export function mediaTypeColor(type: string): string {
 
 const DASH = "—";
 
-function effectiveTotal(
+/**
+ * The total a count can be measured against, or undefined. A listed total below
+ * the position is out of date (AniList kept 29 chapters for a manga read to
+ * 65), so it is no total at all.
+ */
+export function effectiveTotal(
   status?: string | null,
   position?: number | null,
   total?: number | null,
   workTotal?: number | null,
 ): number | undefined {
-  if (total != null && Number.isFinite(total) && total > 0) return total;
+  const usable = (value?: number | null): value is number =>
+    value != null &&
+    Number.isFinite(value) &&
+    value > 0 &&
+    value >= (position ?? 0);
+  if (usable(total)) return total;
   if (
     status === "completed" &&
     position != null &&
@@ -202,10 +197,7 @@ function effectiveTotal(
   ) {
     return position;
   }
-  if (workTotal != null && Number.isFinite(workTotal) && workTotal > 0) {
-    return workTotal;
-  }
-  return undefined;
+  return usable(workTotal) ? workTotal : undefined;
 }
 
 export function formatProgressCount(

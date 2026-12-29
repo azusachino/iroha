@@ -2,6 +2,7 @@
   import { page } from "$app/state";
   import { getMedia, type MediaDetail } from "$lib/api";
   import { mediaWorkTotal, progressPercent } from "$lib/format";
+  import { effectiveTotal } from "@iroha/shared/domain/media";
   import { useTheme } from "@iroha/shared/theme-ui/context.svelte";
   import { getThemeComponent } from "@iroha/shared/theme-ui/registry";
   import { createAsyncResource } from "$lib/asyncResource.svelte";
@@ -64,11 +65,8 @@
   // progressValue() already uses internally.
   function hasKnownTotal(): boolean {
     if (!detail?.progress) return false;
-    if (detail.progress.total != null) return true;
-    if (workTotal() != null) return true;
-    return (
-      detail.progress.status === "completed" && detail.progress.position != null
-    );
+    const { status, position, total } = detail.progress;
+    return effectiveTotal(status, position, total, workTotal()) != null;
   }
 </script>
 

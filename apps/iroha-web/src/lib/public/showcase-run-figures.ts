@@ -64,13 +64,13 @@ export function runStatFigures(state: ShowcaseState): RunStatFigure[] {
       value: formatHumanDuration(state.selectedYearTotals.moving_time_s),
     },
     {
-      key: "elapsed",
-      label: "Elapsed time",
+      key: "active",
+      label: "Active time",
       accent: "#a78bfa",
       sub: populationCaption(
         state.selectedYearTotals.duration_known_count,
         state.selectedYearTotals.activity_count,
-        "Elapsed time",
+        "Active time",
       ),
       context: state.summaryContext,
       value: formatHumanDuration(state.selectedYearTotals.duration_s),

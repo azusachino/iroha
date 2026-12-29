@@ -367,8 +367,8 @@ test("time tiles say what they measure, and a gym filter drops the distance colu
   const moving = page.locator(".stat-tile-wrap", { hasText: "Moving time" });
   await expect(moving).toContainText("Moving time for 2 of 3 activities");
   await expect(moving).toContainText("1 h 15 min");
-  const elapsed = page.locator(".stat-tile-wrap", { hasText: "Elapsed time" });
-  await expect(elapsed).toContainText("1 h 50 min");
+  const active = page.locator(".stat-tile-wrap", { hasText: "Active time" });
+  await expect(active).toContainText("1 h 50 min");
   await expect(page.getByText("Total time", { exact: true })).toHaveCount(0);
 
   // A device title that only names the sport is not repeated beside the badge:

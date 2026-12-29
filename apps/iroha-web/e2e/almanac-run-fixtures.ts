@@ -18,7 +18,7 @@ export const runStatLabels = [
   "Activities",
   "Running count",
   "Moving time",
-  "Elapsed time",
+  "Active time",
 ] as const;
 
 // The six section labels the tab shows: the heatmap's, the three ruled
