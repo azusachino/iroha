@@ -133,7 +133,7 @@ paths:
       tags: [imports]
       summary: Queue an automated Health Auto Export snapshot.
       description: |
-        Accepts Health Auto Export Format v2 JSON up to 10 MiB, stores the raw
+        Accepts Health Auto Export Format v2 JSON up to 32 MiB, stores the raw
         payload as evidence, and queues an import job with bounded replacement
         semantics. Every request requires the `healthIntakeBearer` credential,
         regardless of network origin. The endpoint fails closed with 503 until a

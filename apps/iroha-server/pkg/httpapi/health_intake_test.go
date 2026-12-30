@@ -113,6 +113,32 @@ func TestHealthIntakeVerifierFailureIsServerError(t *testing.T) {
 	}
 }
 
+func TestHealthIntakeBodyLimit(t *testing.T) {
+	server := NewServer(Dependencies{
+		Config:                  config.Config{Server: config.ServerConfig{Timezone: "Asia/Tokyo"}},
+		HealthIntakeCredentials: fakeIntakeVerifier{token: "secret"},
+	})
+	// A blank body that is read in full fails payload validation instead.
+	for _, tc := range []struct {
+		name string
+		size int64
+		want string
+	}{
+		{"full-day walk", 30 << 20, "invalid_health_payload"},
+		{"over limit", healthIntakeMaxBytes + 1, "invalid_body"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/intake/health", strings.NewReader(strings.Repeat(" ", int(tc.size))))
+			request.Header.Set("Authorization", "Bearer secret")
+			server.ServeHTTP(recorder, request)
+			if recorder.Code != http.StatusBadRequest || !strings.Contains(recorder.Body.String(), `"`+tc.want+`"`) {
+				t.Fatalf("status = %d, body = %s; want 400 %s", recorder.Code, recorder.Body.String(), tc.want)
+			}
+		})
+	}
+}
+
 type fakeTestEnqueuer struct{}
 
 func (f *fakeTestEnqueuer) EnqueueTx(tx *gorm.DB, kind string, payload any) (models.Job, error) {

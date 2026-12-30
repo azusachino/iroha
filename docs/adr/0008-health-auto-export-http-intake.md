@@ -84,7 +84,7 @@ security settings. Iroha adopts that workflow's useful shape without adopting Ki
 
 ### Ingestion semantics
 
-13. Keep the 10 MiB HAE request-body limit to accommodate workout GPS trackpoints and heart-rate series.
+13. Cap the HAE request body to accommodate workout GPS trackpoints and heart-rate series. The cap was 10 MiB until 2026-12-30, when an 8-hour walk exceeded it; it is now 32 MiB.
 14. **Continuous daily intake** processes rolling 2–3 day HAE payloads with `bounded_replacement` semantics, leaving historical records outside the declared window untouched.
 15. **Historical bulk backfill** retains `POST /api/v1/raw-files` and `POST /api/v1/imports` for full Apple Health exports, FIT, TCX, and GPX archives, but these private routes require an
     authenticated session.

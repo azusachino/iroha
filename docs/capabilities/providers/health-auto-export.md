@@ -64,7 +64,7 @@ and is stored correctly.
 ### Limits
 
 - iOS allows background work about **30 seconds**. Route data and second-level grouping are the usual reasons an automation times out.
-- Iroha accepts at most **10 MiB** per request; larger requests are rejected with `400 invalid_body`.
+- Iroha accepts at most **32 MiB** per request; larger requests are rejected with `400 invalid_body`. A proxy that enforces its own limit may cut the connection instead, which HAE reports as a lost connection.
 - HealthKit is unreadable while the iPhone is locked. Automations run only after the phone has been unlocked, and Low Power Mode or disabled Background App Refresh delays or stops them.
 - Timing is best-effort. HAE states that automations are not guaranteed to run at the configured time.
 

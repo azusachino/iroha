@@ -65,7 +65,7 @@ Reprocessing is modeled as another import job for the same raw file, not as muta
 POST /api/v1/intake/health
 ```
 
-Accepts automated Health Auto Export Format v2 JSON payloads up to 10 MiB (`healthIntakeMaxBytes`). The endpoint validates the payload and capture timestamp; the source instance is
+Accepts automated Health Auto Export Format v2 JSON payloads up to 32 MiB (`healthIntakeMaxBytes`). The endpoint validates the payload and capture timestamp; the source instance is
 `iphone-hae:<credential name>`, taken from the authenticated credential, and bounded date range before storing raw JSON and enqueuing a `health_auto_export` import job.
 
 Every request must carry the intake credential as `Authorization: Bearer <token>`, regardless of network origin. The `requireIntakeCredential` middleware checks it before the handler reads the body.
