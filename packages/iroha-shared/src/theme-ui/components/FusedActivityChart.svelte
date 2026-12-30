@@ -65,7 +65,7 @@
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    chart.setOption({
+    const option = {
       animation: !reducedMotion,
       animationDuration: reducedMotion ? 0 : 500,
       grid: { top: 34, right: 52, bottom: 52, left: 48 },
@@ -108,7 +108,10 @@
       },
       yAxis: buildYAxes(chartColors()),
       series: buildSeries(chartColors()),
-    });
+    };
+    // Replace, never merge: heart rate can load after the route, and a merge
+    // matches axes by name, leaving yAxisIndex pointing at the wrong scale.
+    chart.setOption(option, { notMerge: true });
     chart.off("updateAxisPointer");
     chart.on("updateAxisPointer", (rawEvent) => {
       const event = rawEvent as { axesInfo?: Array<{ value?: number }> };
@@ -211,7 +214,9 @@
       yAxisIndex,
       showSymbol: false,
       smooth: 0.12,
-      connectNulls: false,
+      // Heart rate is sampled more sparsely than route fixes, so its line joins
+      // the samples; a pace gap is a stop and stays open.
+      connectNulls: name === "Heart rate",
       lineStyle: { color, width: 2 },
       itemStyle: { color },
       data: xValues.map((x, i) => [x, values[i] ?? null]),

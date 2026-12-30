@@ -28,7 +28,6 @@
     hasData,
     hasRouteLineFor,
     hrSamplingChartFor,
-    paceSeriesFor,
     processRoute,
     sampleRouteFromSamplings,
     xAxisFor,
@@ -144,7 +143,7 @@
   const derivedDistanceM = $derived(distanceFallbackM(activity, route));
   const xAxis = $derived<XAxis>(xAxisFor(processedRoute));
   const paceSeries = $derived<(number | null)[]>(
-    paceSeriesFor(processedRoute, activity?.sport_type),
+    smoothedPaceFor(processedRoute, activity?.sport_type),
   );
   const hrSeries = $derived(columnFor(processedRoute, (p) => p.heart_rate));
   const elevationSeries = $derived(
@@ -188,11 +187,13 @@
   // only when a pace line is actually plotted: a run whose samples carry no
   // distance or speed stream (every Health Auto Export workout) draws heart
   // rate alone and must not caption a pace it does not show. A routed
-  // record derives nothing and carries no caption.
+  // record's pace is smoothed the same way and says so.
   const paceCaption = $derived(
-    indoor && (detailChart?.pace.some((v) => v != null) ?? false)
-      ? paceCaptionFor(samplings)
-      : "",
+    !hasData(detailChart?.pace ?? [])
+      ? ""
+      : indoor
+        ? paceCaptionFor(samplings)
+        : "Pace from the GPS route: 30 s rolling mean, blank where stopped",
   );
   // The run's other per-sample series (power, stride, energy), each its own
   // elapsed-time panel when the samples carry it. Indoor records only in
@@ -296,6 +297,7 @@
                   paceLabel={isSwimming(activity?.sport_type)
                     ? "Pace / 100m"
                     : "Pace / km"}
+                  caption={paceCaption}
                   onHover={(index) => (selectedRouteIndex = index)}
                 />
               {/if}

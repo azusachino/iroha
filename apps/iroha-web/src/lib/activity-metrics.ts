@@ -1,5 +1,9 @@
 import type { RoutePoint } from "$lib/api";
 
+// Slower than this per pace unit (20 min) is standing still with GPS drift,
+// not a pace: one such fix would stretch the pace axis over every real one.
+export const MAX_PACE_S = 1_200;
+
 function haversineDistanceM(
   lat1: number,
   lon1: number,

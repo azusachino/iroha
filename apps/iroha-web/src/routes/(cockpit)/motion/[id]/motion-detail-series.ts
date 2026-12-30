@@ -226,22 +226,6 @@ export function hasData(values: (number | null)[]): boolean {
   return values.some((v) => v != null);
 }
 
-// Pace derived from speed (s/km = 1000 / m/s); guard against zero/idle speed.
-export function paceSeriesFor(
-  processedRoute: RoutePoint[],
-  sportType: string | undefined,
-): (number | null)[] {
-  return processedRoute.map((p) => {
-    if (
-      p.speed_mps == null ||
-      !Number.isFinite(p.speed_mps) ||
-      p.speed_mps <= 0
-    )
-      return null;
-    return (isSwimming(sportType) ? 100 : 1000) / p.speed_mps;
-  });
-}
-
 // Fallback heart-rate series from samplings when route points carry no HR.
 export function hrSamplingChartFor(
   samplings: SamplingPoint[],

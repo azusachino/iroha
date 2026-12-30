@@ -116,6 +116,38 @@ describe("smoothedPaceFor", () => {
   });
 });
 
+describe("smoothedPaceFor on a GPS route", () => {
+  // One fix per second at the given speeds.
+  const route = (speeds: number[]) =>
+    speeds.map((speed_mps, seq) => ({
+      seq,
+      ts: new Date(Date.UTC(2026, 11, 11, 6, 0, seq)).toISOString(),
+      lat: 35,
+      lon: 139,
+      speed_mps,
+    }));
+
+  test("one near-stationary fix does not distort the walk's pace", () => {
+    const speeds = Array.from({ length: 120 }, () => 1.5);
+    speeds[60] = 0.0001;
+    const pace = smoothedPaceFor(route(speeds), "walk");
+    expect(pace.every((value) => value != null && value < 700)).toBe(true);
+  });
+
+  test("a long stop leaves a gap instead of an extreme pace", () => {
+    const speeds = Array.from({ length: 180 }, (_, i) =>
+      i >= 60 && i < 120 ? 0.0001 : 1.5,
+    );
+    const pace = smoothedPaceFor(route(speeds), "walk");
+    expect(pace[90]).toBeNull();
+    expect(pace[10]).toBeCloseTo(1000 / 1.5);
+    expect(pace[170]).toBeCloseTo(1000 / 1.5);
+    expect(Math.max(...pace.map((value) => value ?? 0))).toBeLessThanOrEqual(
+      1200,
+    );
+  });
+});
+
 describe("samplingElapsedChartFor", () => {
   test("anchors at the run's start and keeps exact values including zero", () => {
     const chart = samplingElapsedChartFor(

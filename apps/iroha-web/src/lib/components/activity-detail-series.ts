@@ -5,6 +5,7 @@ import type {
   ActivityDetailSampling,
   RouteFeatureCollection,
 } from "$lib/public/types";
+import { MAX_PACE_S } from "$lib/activity-metrics";
 import {
   formatDistance,
   formatDuration,
@@ -100,7 +101,7 @@ export function paceSeries(
   return processedRoute.map((point) => {
     if (point.speed_mps == null || point.speed_mps <= 0) return null;
     const pace = paceUnitMeters / point.speed_mps;
-    return pace <= 1_200 ? pace : null;
+    return pace <= MAX_PACE_S ? pace : null;
   });
 }
 
