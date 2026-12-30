@@ -17,7 +17,10 @@ import (
 	"github.com/azusachino/iroha/apps/iroha-server/pkg/intakecredential"
 )
 
-const healthIntakeMaxBytes int64 = 10 << 20
+// healthIntakeMaxBytes fits a full day of per-second GPS (an 8.5-hour walk is
+// about 10 MiB). The body is buffered in memory: two concurrent uploads at this
+// size peak near 310 MB, within the server's 512 MiB budget; 64 MiB is not.
+const healthIntakeMaxBytes int64 = 32 << 20
 
 type healthIntakeResponse struct {
 	RawFileID string `json:"raw_file_id"`

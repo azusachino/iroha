@@ -16,6 +16,7 @@ contract between minor versions.
 
 ### Fixed
 
+- **A full-day walk uploads from Health Auto Export.** More than about 8 hours of GPS passed the 10 MiB request limit, and the phone reported a lost connection. The limit is now 32 MiB; a proxy in front of Iroha with its own body limit needs the same change.
 - **A total smaller than what you have read is ignored.** AniList can list fewer chapters than exist, which read as `Ch 65 / 29`.
 - **Library's year filter shows the year you picked in Almanac.** The filter worked, but its box went blank.
 - **Hovering a Motion record tints the whole row.** The activity name was left out in Almanac and lighter than the rest in Grapher.
