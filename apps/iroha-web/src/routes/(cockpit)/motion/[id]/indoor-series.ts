@@ -1,6 +1,8 @@
 import type { RoutePoint, SamplingPoint } from "$lib/api";
+import { MAX_PACE_S } from "$lib/activity-metrics";
+import { isSwimming } from "$lib/sport";
 import {
-  paceSeriesFor,
+  columnFor,
   type SamplingChart,
   type XAxis,
 } from "./motion-detail-series";
@@ -41,42 +43,55 @@ export function elapsedXAxisFor(processedRoute: RoutePoint[]): XAxis {
 // Centered rolling mean over a time window: each value is averaged with the
 // values whose timestamps fall within windowMs/2 of its own. A sample
 // sparser than the window keeps its own value; nulls never contribute.
+// Times must ascend: the window slides once over the series, because a
+// day-long route carries tens of thousands of fixes.
 export function rollingMeanByTime(
   timesMs: number[],
   values: (number | null)[],
   windowMs: number,
 ): (number | null)[] {
+  const samples = values.flatMap((value, i) =>
+    value != null && Number.isFinite(timesMs[i])
+      ? [{ t: timesMs[i], value }]
+      : [],
+  );
+  let start = 0;
+  let end = 0;
+  let sum = 0;
   return values.map((value, i) => {
-    if (value == null) return null;
     const center = timesMs[i];
-    if (!Number.isFinite(center)) return value;
-    let sum = 0;
-    let count = 0;
-    for (let j = 0; j < values.length; j++) {
-      const t = timesMs[j];
-      if (values[j] == null || !Number.isFinite(t)) continue;
-      if (Math.abs(t - center) <= windowMs / 2) {
-        sum += values[j] as number;
-        count += 1;
-      }
-    }
-    return count > 0 ? sum / count : null;
+    if (value == null || !Number.isFinite(center)) return value;
+    while (end < samples.length && samples[end].t <= center + windowMs / 2)
+      sum += samples[end++].value;
+    while (samples[start].t < center - windowMs / 2)
+      sum -= samples[start++].value;
+    return sum / (end - start);
   });
 }
 
-// Pace over elapsed time from the sample route's speeds, smoothed with a
-// 30 s centered rolling mean: minute-scale distance deltas are noisy enough
-// that a single interval misreads a treadmill surge as the run's pace.
+// Pace (s/km, or s/100m for a swim) for routed and routeless records alike,
+// from speeds smoothed with a 30 s centered rolling mean. Speed is averaged,
+// not pace: pace is its reciprocal, so one near-stationary fix would swamp
+// the mean. A window too slow to be movement has no pace.
 export function smoothedPaceFor(
   processedRoute: RoutePoint[],
   sportType: string | undefined,
   windowS = 30,
 ): (number | null)[] {
-  const pace = paceSeriesFor(processedRoute, sportType);
   const timesMs = processedRoute.map((p) =>
     p.ts ? new Date(p.ts).getTime() : NaN,
   );
-  return rollingMeanByTime(timesMs, pace, windowS * 1000);
+  const speeds = rollingMeanByTime(
+    timesMs,
+    columnFor(processedRoute, (p) => p.speed_mps),
+    windowS * 1000,
+  );
+  const unitM = isSwimming(sportType) ? 100 : 1000;
+  return speeds.map((speed) =>
+    speed != null && speed > 0 && unitM / speed <= MAX_PACE_S
+      ? unitM / speed
+      : null,
+  );
 }
 
 // One stored per-sample series over elapsed time, anchored at the run's
