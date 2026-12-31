@@ -35,7 +35,7 @@
 		"@internationalized/date": "3.12.4",
 		"@iroha/shared": "workspace:*",
 		"@lucide/svelte": "1.94.0",
-		"bits-ui": "2.24.3",
+		"bits-ui": "2.24.4",
 		"echarts": "6.1.0",
 		"maplibre-gl": "6.23.0",
 		"zrender": "6.1.0"
